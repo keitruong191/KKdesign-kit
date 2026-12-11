@@ -10,8 +10,9 @@
   unexpected file. Only regular files directly under the top-level `.in_use/`
   directory are excluded; any other extra or modified file still fails.
 - New version so providers do not keep serving the cached `0.5.0a2` bytes.
-  Marketplace install docs keep pointing at the published `0.5.0a2` snapshot
-  until the `0.5.0a3` distribution refs exist.
+- Published `review/codex-0.5.0a3` and `review/claude-0.5.0a3` snapshots built
+  from `df2e7ab`; install and upgrade guides now target them. The `0.5.0a2`
+  refs remain unchanged for historical review.
 
 ### Marketplace upgrade guidance
 

@@ -3,7 +3,7 @@
 ## Installation availability
 
 The distribution channel for new users is a provider-native marketplace plugin.
-Author-operated **review/prerelease** sources for version `0.5.0a2` are available
+Author-operated **review/prerelease** sources for version `0.5.0a3` are available
 in the existing public repository; production release approval and official
 listings remain pending. Git and HTTPS access to GitHub are needed for these
 native Git sources; the provider must already be installed. No manual source
@@ -19,25 +19,25 @@ registration cannot be followed by installation from the old source.
 ### Codex
 
 ```sh
-codex plugin marketplace add https://github.com/keitruong191/KKdesign-kit.git --ref f49151a3b21501f52843385f5fce769009df39d2 &&
+codex plugin marketplace add https://github.com/keitruong191/KKdesign-kit.git --ref 000139161d35dd65b0178aba0fb6fc8dd8a13692 &&
 codex plugin add kkdesign-kit@kkdesign-kit-codex
 ```
 
-This source is pinned to the immutable a2 distribution commit.
+This source is pinned to the immutable a3 distribution commit.
 
 ### Claude Code
 
 ```sh
-claude plugin marketplace add 'https://github.com/keitruong191/KKdesign-kit.git#review/claude-0.5.0a2' --scope user &&
-test "$(git -C "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/kkdesign-kit-marketplace" rev-parse HEAD)" = ec7fd565558b8adb065557382aa68d547dec13c6 &&
+claude plugin marketplace add 'https://github.com/keitruong191/KKdesign-kit.git#review/claude-0.5.0a3' --scope user &&
+test "$(git -C "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/kkdesign-kit-marketplace" rev-parse HEAD)" = 657594011d3d694b055eab48d4f6f1623a1f6799 &&
 claude plugin install kkdesign-kit@kkdesign-kit-marketplace --scope user
 ```
 
 Claude requires a named branch, which is mutable. The `test` gate must succeed
 before installation: a Git error or different HEAD stops the chain. Do not
 bypass it or install separately. The expected SHA comes from the
-[`keitruong191`-authored release PR #22 description](https://github.com/keitruong191/KKdesign-kit/pull/22),
-section **0.5.0a2 distribution commits**, not comments. Stop and ask the owner if
+[`keitruong191`-authored release PR #27 description](https://github.com/keitruong191/KKdesign-kit/pull/27),
+section **0.5.0a3 distribution commits**, not comments. Stop and ask the owner if
 that version is missing or the clone differs. [Source provenance](marketplace-sources.md)
 explains the pin limits.
 
@@ -52,18 +52,18 @@ Use the same provider profile that owns the installation. Inspect installed
 plugins and marketplace sources first, then follow the concrete native recipe:
 
 - [Codex source migration](codex-marketplace.md#upgrade-an-existing-installation):
-  remove the old plugin and marketplace, register the a2 SHA, then install.
+  remove the old plugin and marketplace, register the a3 SHA, then install.
   `marketplace upgrade` refreshes the existing source; it cannot move an old
   immutable pin to a different commit.
 - [Claude source migration and scope selection](claude-marketplace.md#upgrade-an-existing-installation):
   inspect `user` / `project` / `local` copies and the marketplace declaration
   scope separately. The user-scope recipe preserves plugin data with `--keep-data`,
-  checks a2 HEAD before install, and ends disabled until you explicitly enable it.
+  checks a3 HEAD before install, and ends disabled until you explicitly enable it.
   Do not remove unrelated scopes or override managed settings.
 
 If `marketplace add` reports a different source or an `extraKnownMarketplaces`
 source mismatch, **stop**. The old registration remains; running install
-separately can install a1 again. Do not use same-source refresh as a source
+separately can install a2 again. Do not use same-source refresh as a source
 migration or delete provider caches by hand.
 
 Product design data and private runtimes remain separate. After the migration

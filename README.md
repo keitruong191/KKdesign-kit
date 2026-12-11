@@ -16,7 +16,7 @@ Figma, HTML or React. Keep decisions, feedback and evidence with the project.
 
 ## Install
 
-Current version: `0.5.0a2`, an author-operated review/prerelease. Production
+Current version: `0.5.0a3`, an author-operated review/prerelease. Production
 approval and official directory listings are still pending.
 
 You need Codex or Claude Code, Git, and HTTPS access to GitHub. Choose your
@@ -26,7 +26,7 @@ build this repository.
 **Choose [New installation](#new-installation) for a clean profile, or
 [Upgrade an existing installation](#upgrade-an-existing-installation) if you
 already installed KKdesign-kit.** Run upgrades in the profile that owns the
-installation. An old marketplace registration does not automatically select a2.
+installation. An old marketplace registration does not automatically select a3.
 
 Commands below use a POSIX shell. Keep each `&&` chain intact: if marketplace
 registration fails, do not run the install command separately. Codex's
@@ -39,7 +39,7 @@ remains registered; use the upgrade path instead.
 #### Codex
 
 ```sh
-codex plugin marketplace add https://github.com/keitruong191/KKdesign-kit.git --ref f49151a3b21501f52843385f5fce769009df39d2 &&
+codex plugin marketplace add https://github.com/keitruong191/KKdesign-kit.git --ref 000139161d35dd65b0178aba0fb6fc8dd8a13692 &&
 codex plugin add kkdesign-kit@kkdesign-kit-codex
 ```
 
@@ -54,8 +54,8 @@ does not run. Stop and ask the owner to review the snapshot; do not bypass the
 check or run the final command separately.
 
 ```sh
-claude plugin marketplace add 'https://github.com/keitruong191/KKdesign-kit.git#review/claude-0.5.0a2' --scope user &&
-test "$(git -C "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/kkdesign-kit-marketplace" rev-parse HEAD)" = ec7fd565558b8adb065557382aa68d547dec13c6 &&
+claude plugin marketplace add 'https://github.com/keitruong191/KKdesign-kit.git#review/claude-0.5.0a3' --scope user &&
+test "$(git -C "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/kkdesign-kit-marketplace" rev-parse HEAD)" = 657594011d3d694b055eab48d4f6f1623a1f6799 &&
 claude plugin install kkdesign-kit@kkdesign-kit-marketplace --scope user
 ```
 
@@ -81,11 +81,11 @@ After confirming this profile owns the old installation:
 ```sh
 codex plugin remove kkdesign-kit@kkdesign-kit-codex &&
 codex plugin marketplace remove kkdesign-kit-codex &&
-codex plugin marketplace add https://github.com/keitruong191/KKdesign-kit.git --ref f49151a3b21501f52843385f5fce769009df39d2 &&
+codex plugin marketplace add https://github.com/keitruong191/KKdesign-kit.git --ref 000139161d35dd65b0178aba0fb6fc8dd8a13692 &&
 codex plugin add kkdesign-kit@kkdesign-kit-codex
 ```
 
-The final installed path must end in `kkdesign-kit/0.5.0a2`. Refreshing an old
+The final installed path must end in `kkdesign-kit/0.5.0a3`. Refreshing an old
 immutable pin with `marketplace upgrade` does not select the new commit.
 
 #### Claude Code upgrade
@@ -108,13 +108,13 @@ disable step and do not open a new session until it succeeds.
 ```sh
 claude plugin uninstall kkdesign-kit@kkdesign-kit-marketplace --scope user --keep-data &&
 claude plugin marketplace remove kkdesign-kit-marketplace --scope user &&
-claude plugin marketplace add 'https://github.com/keitruong191/KKdesign-kit.git#review/claude-0.5.0a2' --scope user &&
-test "$(git -C "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/kkdesign-kit-marketplace" rev-parse HEAD)" = ec7fd565558b8adb065557382aa68d547dec13c6 &&
+claude plugin marketplace add 'https://github.com/keitruong191/KKdesign-kit.git#review/claude-0.5.0a3' --scope user &&
+test "$(git -C "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/kkdesign-kit-marketplace" rev-parse HEAD)" = 657594011d3d694b055eab48d4f6f1623a1f6799 &&
 claude plugin install kkdesign-kit@kkdesign-kit-marketplace --scope user &&
 claude plugin disable kkdesign-kit@kkdesign-kit-marketplace --scope user
 ```
 
-Check `claude plugin list --json` for user-scope `0.5.0a2` with
+Check `claude plugin list --json` for user-scope `0.5.0a3` with
 `enabled: false`. If you want to use the plugin now, enable it explicitly:
 
 ```sh
@@ -128,8 +128,8 @@ should use [Setup's consented migration flow](references/setup.md), not reinstal
 standalone as an onboarding fallback.
 
 Exact commits and checksums are recorded in the
-[`keitruong191`-authored PR #22 description](https://github.com/keitruong191/KKdesign-kit/pull/22),
-under **0.5.0a2 distribution commits**, not public comments. That description is
+[`keitruong191`-authored PR #27 description](https://github.com/keitruong191/KKdesign-kit/pull/27),
+under **0.5.0a3 distribution commits**, not public comments. That description is
 authoritative if a copied evidence page differs. See
 [source provenance and pin limits](docs/marketplace-sources.md) for details.
 
@@ -275,15 +275,15 @@ integrity, not live design-tool behavior or approval.
 For a source-package smoke, choose fresh output and extraction paths:
 
 ```sh
-python3 -I -B scripts/kkdesign_install.py package --output ../kkdesign-kit-0.5.0a2.zip
-python3 -m zipfile -e ../kkdesign-kit-0.5.0a2.zip ../kkdesign-kit-extracted
+python3 -I -B scripts/kkdesign_install.py package --output ../kkdesign-kit-0.5.0a3.zip
+python3 -m zipfile -e ../kkdesign-kit-0.5.0a3.zip ../kkdesign-kit-extracted
 python3 -I -B ../kkdesign-kit-extracted/kkdesign-kit/scripts/kkdesign_install.py verify --source ../kkdesign-kit-extracted/kkdesign-kit
 ```
 
 These commands build and inspect a source artifact; they do not install a plugin,
 authenticate the publisher or authorize publication. Use the
 [marketplace handoff](docs/verification/onboarding.md) for native builders and
-installed-package smoke. Published a2 snapshots remain frozen at their recorded
+installed-package smoke. Published a3 snapshots remain frozen at their recorded
 canonical build commit; do not rebuild/re-publish them from later source edits.
 
 Packaging collects reusable skill resources, not the surrounding product project,

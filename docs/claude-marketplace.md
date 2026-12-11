@@ -4,7 +4,7 @@ This adapter loads the canonical root `SKILL.md` as
 `/kkdesign-kit:kkdesign-kit`. It does not copy or fork the workflow into a
 provider-specific skill. `.claude-plugin/plugin.json` declares `skills: ["./"]`;
 the source repository also supplies `.claude-plugin/marketplace.json`.
-The canonical version and both descriptors must agree (`0.5.0a2`).
+The canonical version and both descriptors must agree (`0.5.0a3`).
 
 Native install makes instructions available; it does not provision Python,
 verify helpers, authenticate design tools or grant approval. The menu needs
@@ -17,7 +17,7 @@ Linux acquisition is implemented; [native Linux acceptance](verification/linux-r
 
 ## Fresh installation
 
-Version `0.5.0a2` is available for owner/tester review from the persistent
+Version `0.5.0a3` is available for owner/tester review from the persistent
 Git source below. This is an author-operated review/prerelease channel, not a
 production release or official directory listing. Git and GitHub HTTPS access
 are required. For isolated testing use a clean HOME, USERPROFILE and
@@ -26,16 +26,16 @@ CLAUDE_CONFIG_DIR; these commands otherwise affect the current native profile.
 Claude Code 2.1.308 treats `#ref` as a branch and rejects raw-SHA refs. The
 versioned branch is mutable, so verify the cloned marketplace's HEAD against
 the immutable Claude distribution commit recorded by the owner in
-[release PR #22](https://github.com/keitruong191/KKdesign-kit/pull/22), section
-**0.5.0a2 distribution commits**, authored by `keitruong191` (not comments).
-That published record is authoritative; the expected a2 commit is
-`ec7fd565558b8adb065557382aa68d547dec13c6`. Stop if the release record does
+[release PR #27](https://github.com/keitruong191/KKdesign-kit/pull/27), section
+**0.5.0a3 distribution commits**, authored by `keitruong191` (not comments).
+That published record is authoritative; the expected a3 commit is
+`657594011d3d694b055eab48d4f6f1623a1f6799`. Stop if the release record does
 not identify that commit or if any command below fails. Keep source registration,
 the HEAD gate and installation in one fail-fast chain:
 
 ```sh
-claude plugin marketplace add 'https://github.com/keitruong191/KKdesign-kit.git#review/claude-0.5.0a2' --scope user &&
-test "$(git -C "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/kkdesign-kit-marketplace" rev-parse HEAD)" = ec7fd565558b8adb065557382aa68d547dec13c6 &&
+claude plugin marketplace add 'https://github.com/keitruong191/KKdesign-kit.git#review/claude-0.5.0a3' --scope user &&
+test "$(git -C "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/kkdesign-kit-marketplace" rev-parse HEAD)" = 657594011d3d694b055eab48d4f6f1623a1f6799 &&
 claude plugin install kkdesign-kit@kkdesign-kit-marketplace --scope user &&
 claude plugin list --json
 ```
@@ -54,16 +54,16 @@ install command.
 Inventory first with `claude plugin list --json` and
 `claude plugin marketplace list`. Use the recipe below only when both the
 installed plugin declaration and its marketplace source are user-scoped and
-you intend to migrate that installation to a2. It uninstalls only the user
+you intend to migrate that installation to a3. It uninstalls only the user
 plugin while keeping its data, replaces only the user marketplace source, gates
-installation on the recorded a2 HEAD, and leaves the newly installed plugin
+installation on the recorded a3 HEAD, and leaves the newly installed plugin
 disabled:
 
 ```sh
 claude plugin uninstall kkdesign-kit@kkdesign-kit-marketplace --scope user --keep-data &&
 claude plugin marketplace remove kkdesign-kit-marketplace --scope user &&
-claude plugin marketplace add 'https://github.com/keitruong191/KKdesign-kit.git#review/claude-0.5.0a2' --scope user &&
-test "$(git -C "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/kkdesign-kit-marketplace" rev-parse HEAD)" = ec7fd565558b8adb065557382aa68d547dec13c6 &&
+claude plugin marketplace add 'https://github.com/keitruong191/KKdesign-kit.git#review/claude-0.5.0a3' --scope user &&
+test "$(git -C "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/kkdesign-kit-marketplace" rev-parse HEAD)" = 657594011d3d694b055eab48d4f6f1623a1f6799 &&
 claude plugin install kkdesign-kit@kkdesign-kit-marketplace --scope user &&
 claude plugin disable kkdesign-kit@kkdesign-kit-marketplace --scope user
 ```
@@ -73,7 +73,7 @@ succeeds. A fresh install does not preserve the old enabled/disabled state;
 after reviewing the installed version, explicitly enable it with
 `claude plugin enable kkdesign-kit@kkdesign-kit-marketplace --scope user` only
 if you choose to do so.
-Check `claude plugin list --json` for the intended scope, version `0.5.0a2` and
+Check `claude plugin list --json` for the intended scope, version `0.5.0a3` and
 `enabled: false` before choosing whether to enable. If disable fails, finish
 that step before opening another session.
 
@@ -115,17 +115,17 @@ standalone installer or create another skill copy.
 For a refresh of the already-registered same source (not a source migration or
 pin upgrade), use native lifecycle controls:
 
-For a source already registered at the a2 branch, verify HEAD again before
+For a source already registered at the a3 branch, verify HEAD again before
 updating the plugin:
 
 ```sh
 claude plugin marketplace update kkdesign-kit-marketplace &&
-test "$(git -C "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/kkdesign-kit-marketplace" rev-parse HEAD)" = ec7fd565558b8adb065557382aa68d547dec13c6 &&
+test "$(git -C "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/kkdesign-kit-marketplace" rev-parse HEAD)" = 657594011d3d694b055eab48d4f6f1623a1f6799 &&
 claude plugin update kkdesign-kit@kkdesign-kit-marketplace --scope user
 ```
 
 The update follows the registered source's current state; it does not change a
-mutable branch registration into the a2 distribution. To migrate an existing
+mutable branch registration into the a3 distribution. To migrate an existing
 user installation to that distribution, use the scoped recipe above. Do not
 assume fresh installation preserves a prior enabled/disabled state.
 

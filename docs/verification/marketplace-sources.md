@@ -1,5 +1,38 @@
 # Marketplace source verification
 
+## 0.5.0a3 — author-operated prerelease, 2026-12-11
+
+The owner requested this publication after PR #26 merged. The authoritative
+version-specific record is the [`keitruong191`-authored PR #27 description](https://github.com/keitruong191/KKdesign-kit/pull/27),
+section **0.5.0a3 distribution commits**, not public comments. That description
+wins if a copied verification page differs.
+
+Canonical build commit: `df2e7ab369441bb9c2c499ae13dbf454dd80a1c9`.
+Both parentless generated snapshots were atomically pushed as new refs; the
+`0.5.0a1` and `0.5.0a2` refs were checked unchanged afterwards.
+
+| Provider | Review ref | Immutable distribution commit | Deterministic ZIP SHA-256 |
+| --- | --- | --- | --- |
+| Codex | `review/codex-0.5.0a3` | `000139161d35dd65b0178aba0fb6fc8dd8a13692` | `e2b3fff046ae57a7eed0a0066e36e5ccbacdef6d2de418903538d7d1d8f829ba` |
+| Claude Code | `review/claude-0.5.0a3` | `657594011d3d694b055eab48d4f6f1623a1f6799` | `1b20f2ca1a390149343722d17e7934184afbcdb12df45f6c7cf96850c6004d1f` |
+
+Public provenance: [Codex](https://github.com/keitruong191/KKdesign-kit/blob/000139161d35dd65b0178aba0fb6fc8dd8a13692/PROVENANCE.json),
+[Claude](https://github.com/keitruong191/KKdesign-kit/blob/657594011d3d694b055eab48d4f6f1623a1f6799/PROVENANCE.json).
+
+### Pre-publication checks (Linux, Python 3.13)
+
+| Check | Observed result |
+| --- | --- |
+| Deterministic build | Each builder run twice from the clean canonical commit produced byte-identical ZIPs. |
+| Payload | 88 catalog/plugin files per provider plus provenance; same path set as `0.5.0a2`. Changed files are the version descriptors, guides and `scripts/kkdesign_install.py`. No links, binaries, `.git`, environment files, local paths or credential patterns. |
+| Provenance | The generator reproduced the published `0.5.0a2` Claude `PROVENANCE.json` byte-for-byte before use. Committed blob SHA-256 values, path sets and `100644` modes match each `0.5.0a3` inventory. Both commits use the existing synthetic contributor identity. |
+| Bundle verification | Both extracted bundles verify at `0.5.0a3`: Codex 85 / Claude 86 skill files, 51 required resources each. |
+| Setup integrity fix | The extracted Claude plugin with an added `.in_use/<pid>` marker still verifies. |
+
+Native provider installs, discovery, Setup and migration were **not** measured
+for `0.5.0a3` in this publication. Those results stay pending until run on a
+native surface and recorded here.
+
 ## Upgrade guidance verification — 2026-11-12
 
 Source-only guide/probe changes; published a1/a2 snapshots were not rebuilt or
