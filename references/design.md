@@ -51,6 +51,13 @@ user's selected project kit; the generic synthetic example is
    If it rejects the record, resolve the reported preflight item before invoking
    `begin` again.
 
+   End-to-end synthetic example: the minimal kit's
+   [Figma source registry](../examples/minimal/design/sources.json) (fake file
+   key `EXAMPLEKEY123`), [demo task](../examples/minimal/design/tasks/demo/task.json)
+   and [handoff record](../examples/minimal/design/handoff-demo.json). Keep
+   handoff records outside `design/tasks/`, where every JSON file is validated
+   as a task or evidence record.
+
 ## 2. Execute and verify the design
 
 1. Follow the agreed scope. Reuse existing components/assets, retain semantic
@@ -106,27 +113,10 @@ user's selected project kit; the generic synthetic example is
      --record /path/to/evidence-linked-handoff.json --status design_delivered
    ```
    A handoff record has the standard task `handoff` fields plus
-   `requirementStateMapping`, for example:
-
-   ```json
-   {
-     "frameLinks": ["https://www.figma.com/file/example?node-id=10%3A20"],
-     "createdNodeIds": ["10:20"],
-     "modifiedNodeIds": [],
-     "requirementStateMapping": [
-       {"requirement": "brief-1", "state": "empty", "evidence": ["evidence-0001.json"]}
-     ],
-     "checks": [
-       {"check": "Persisted empty-state geometry and semantic bindings",
-        "evidence": ["evidence-0001.json"]}
-     ],
-     "remainingGaps": []
-   }
-   ```
-
-   These sample IDs and URLs are placeholders, not evidence. For unavailable
-   tools, keep status `in_progress` and add a specific `blockedDisposition` to
-   the handoff.
+   `requirementStateMapping`; see the synthetic
+   [handoff example](../examples/minimal/design/handoff-demo.json). Its IDs and
+   URLs are placeholders, not evidence. For unavailable tools, keep status
+   `in_progress` and add a specific `blockedDisposition` to the handoff.
 
    `design_delivered` requires at least one recorded evidence record; no check
    result is generated. Keep status `in_progress` while the handoff is partial.

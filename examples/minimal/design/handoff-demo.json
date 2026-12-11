@@ -1,0 +1,16 @@
+{
+  "frameLinks": ["https://www.figma.com/design/EXAMPLEKEY123/Example-Library?node-id=10-20"],
+  "createdNodeIds": ["10:20"],
+  "modifiedNodeIds": [],
+  "requirementStateMapping": [
+    {"requirement": "demo-1", "state": "empty", "evidence": ["audit.json"]}
+  ],
+  "checks": [
+    {"check": "Synthetic snapshot cited to show the evidence-link shape; no design was inspected",
+     "evidence": ["audit.json"]}
+  ],
+  "remainingGaps": [
+    "Synthetic example: EXAMPLEKEY123 is not a real Figma file, no canvas was read back and no requirement is verified."
+  ],
+  "blockedDisposition": "Example only; keep the task in_progress."
+}
