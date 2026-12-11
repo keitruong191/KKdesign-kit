@@ -3,6 +3,25 @@
 
 Review provides evidence-backed recommendations. No Impeccable launcher, detector, browser overlay, Hoangsa service, or network access is needed. Attribution, source/version, adaptations, and the complete upstream license are recorded in [review attribution](../docs/review-attribution.md).
 
+## Quick review (no `init`)
+
+Review works on an empty project with no Setup, `init` or helper. Given only a
+screenshot, a Figma link or a URL:
+
+1. Inspect what the supplied input actually shows: an image file, the linked
+   frame through an already-connected Figma tool, or the page through an
+   already-available browser. If the needed tool is not connected, review only
+   what was supplied and record the missing inspection as a gap.
+2. Record `Design system: not provided` and `Product context: not provided`
+   under scope and evidence. Apply the dimensions and lenses below against
+   general UX, platform and accessibility criteria; do not invent DS tokens,
+   components or product rules.
+3. Report with the [report template](review/report-template.md). Write nothing
+   into the project.
+4. Mark findings that depend on DS conformance (tokens, component anatomy,
+   variants, bindings) as `not assessed` and suggest `init` only for those, so a
+   later review can check them against declared sources.
+
 ## Establish scope and authority
 
 1. Identify the specific surface, user goal, principal task, platform(s), viewport/device, themes/modes, and flows/states requested. Mark unknowns instead of inventing them. Choose mode per surface (Operate, Read, Persuade, Experience), not per product.
