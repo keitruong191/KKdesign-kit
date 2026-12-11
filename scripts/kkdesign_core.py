@@ -12,6 +12,7 @@ import socket
 import sys
 from typing import NamedTuple
 from urllib.parse import unquote, urlsplit
+import time
 import uuid
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -308,11 +309,30 @@ def _take_stale_lock(path, seen, unverifiable):
             raise ValueError(unverifiable + ' (displaced lock kept at ' + str(aside) + ')')
         return False
     finally:
+        _unlink_owned(guard, record)
+
+
+def _unlink_owned(path, expected):
+    """Unlink path if it still holds expected bytes.
+
+    On Windows a concurrent reader (another process checking the lock) briefly holds the
+    file open without delete sharing, so unlink raises PermissionError; retry for a short
+    bounded time instead of leaving the entry behind.
+    """
+    for attempt in range(100):
         try:
-            if guard.read_bytes() == record:
-                guard.unlink()
+            if path.read_bytes() != expected:
+                return
+            path.unlink()
+            return
+        except FileNotFoundError:
+            return
+        except PermissionError:
+            if os.name != 'nt' or attempt == 99:
+                return
+            time.sleep(0.01)
         except OSError:
-            pass
+            return
 
 
 def acquire_lock(path, busy, unverifiable):
@@ -349,11 +369,7 @@ def acquire_lock(path, busy, unverifiable):
 
 def release_lock(handle):
     """Remove the lock only if it still holds this owner's record."""
-    try:
-        if handle.path.read_bytes() == handle.record:
-            handle.path.unlink()
-    except OSError:
-        pass
+    _unlink_owned(handle.path, handle.record)
 
 
 def local_path(base, reference, boundary):
