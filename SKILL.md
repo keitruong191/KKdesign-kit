@@ -1,6 +1,6 @@
 ---
 name: kkdesign-kit
-description: Initialize or refresh a project design kit, execute and verify a scoped design task, review UX and design-system conformance, explicitly create prototypes, capture lessons, or package the portable kit through Codex or Claude Code.
+description: Design-system-aware UX workflows. Use when the user wants to design a screen in Figma, review a UI, screenshot or Figma frame for UX, accessibility or design-system conformance, build an HTML/React/Figma prototype from a brief using the project's components and tokens, set up or refresh a project design kit from DS sources, or record design lessons.
 ---
 
 # KKdesign-kit
