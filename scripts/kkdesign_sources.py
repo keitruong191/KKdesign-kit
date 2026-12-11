@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """Read-only, DS-neutral adapters for local, Git and Figma sources."""
+import argparse
 import hashlib
 import json
 import os
 from pathlib import Path, PurePosixPath
 import re
 import subprocess
+import sys
 from datetime import datetime, timezone
 from urllib.error import HTTPError, URLError
-from urllib.parse import parse_qsl, urlsplit
+from urllib.parse import parse_qsl, urlencode, urlsplit
 from urllib.request import Request, urlopen
 
 CATEGORIES = ('tokens', 'styles', 'components', 'variants', 'modes')
@@ -165,16 +167,21 @@ def _merge_file_payload(ds_raw, tokens_raw, source_id):
         try:
             assets = _canonical_doc(json.loads(ds_raw.decode('utf-8')), source_id)
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-            raise ValueError('Invalid ds.json: ' + str(exc))
+            raise ValueError('Invalid ds.json: ' + str(exc)) from exc
     if tokens_raw is not None:
         content_parts.append(('tokens.json', tokens_raw))
         try:
             token_assets = _dtcg_flatten(json.loads(tokens_raw.decode('utf-8')), source_id)
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-            raise ValueError('Invalid tokens.json: ' + str(exc))
+            raise ValueError('Invalid tokens.json: ' + str(exc)) from exc
         for category in CATEGORIES:
             if category == 'tokens' and assets[category]:
                 raise ValueError('Use either ds.json or tokens.json for tokens, not both')
+            existing = {asset['id'] for asset in assets[category]}
+            for asset in token_assets[category]:
+                if asset['id'] in existing:
+                    raise ValueError('Duplicate asset id in ' + category + ': ' + asset['id'] +
+                                     ' is defined in both ds.json and tokens.json')
             assets[category].extend(token_assets[category])
     # hash bytes and names with length framing, independent of discovery time.
     digest = hashlib.sha256()
@@ -251,6 +258,74 @@ def _git_source(declaration, base):
     return assets, digest, revision, [], _coverage(assets, declared)
 
 
+_FIGMA_KEY = re.compile(r'^[A-Za-z0-9_-]+$')
+
+
+def _figma_file_key(url):
+    """Return the file key of a Figma design/file URL; branch URLs yield the branch key."""
+    parts = [part for part in urlsplit(url).path.split('/') if part]
+    if len(parts) < 2 or parts[0] not in ('design', 'file') or not _FIGMA_KEY.fullmatch(parts[1]):
+        raise ValueError('Figma location must be a design/file URL with a file key')
+    if len(parts) >= 3 and parts[2] == 'branch':
+        if len(parts) < 4 or not _FIGMA_KEY.fullmatch(parts[3]):
+            raise ValueError('Figma branch URL must include a branch key')
+        return parts[3]
+    return parts[1]
+
+
+def _rows(value, label):
+    if isinstance(value, dict):
+        return list(value.values())
+    if isinstance(value, list):
+        return value
+    raise ValueError(label + ' must be an array or an object')
+
+
+def _figma_variables(meta, source_id, label):
+    """Normalize Figma variable metadata into mode and token assets with strict type checks."""
+    if not isinstance(meta, dict):
+        raise ValueError(label + ' variable metadata must be an object')
+    modes, tokens = [], []
+    seen_modes, seen_tokens = set(), set()
+    for collection in _rows(meta.get('variableCollections', {}), label + ' variableCollections'):
+        if not isinstance(collection, dict):
+            raise ValueError(label + ' variable collections must be objects')
+        collection_id = collection.get('id')
+        if not isinstance(collection_id, str) or not collection_id:
+            raise ValueError(label + ' variable collection requires a string id')
+        collection_modes = collection.get('modes', [])
+        if not isinstance(collection_modes, list):
+            raise ValueError(label + ' variable collection modes must be an array: ' + collection_id)
+        for mode in collection_modes:
+            if not isinstance(mode, dict):
+                raise ValueError(label + ' variable modes must be objects: ' + collection_id)
+            mode_id = mode.get('modeId') or mode.get('id')
+            if not isinstance(mode_id, str) or not mode_id:
+                raise ValueError(label + ' variable mode requires a string modeId: ' + collection_id)
+            identity = collection_id + '/' + mode_id
+            if identity in seen_modes:
+                raise ValueError(label + ' duplicate variable mode id: ' + identity)
+            seen_modes.add(identity)
+            modes.append(_asset('modes', identity, mode.get('name'), source_id,
+                                {'collectionId': collection_id, 'modeId': mode_id}))
+    for variable in _rows(meta.get('variables', {}), label + ' variables'):
+        if not isinstance(variable, dict):
+            raise ValueError(label + ' variables must be objects')
+        identity = variable.get('id')
+        if not isinstance(identity, str) or not identity:
+            raise ValueError(label + ' variable requires a string id')
+        if identity in seen_tokens:
+            raise ValueError(label + ' duplicate variable id: ' + identity)
+        seen_tokens.add(identity)
+        if 'valuesByMode' in variable and not isinstance(variable['valuesByMode'], dict):
+            raise ValueError(label + ' variable valuesByMode must be an object: ' + identity)
+        tokens.append(_asset('tokens', identity, variable.get('name'), source_id,
+                             {key: variable[key] for key in (
+                                 'key', 'variableCollectionId', 'resolvedType', 'valuesByMode', 'scopes')
+                              if key in variable}))
+    return modes, tokens
+
+
 def _figma_capture(declaration, base):
     root = Path(base).resolve()
     relative = _safe_relative(declaration.get('capture'), 'Figma capture path')
@@ -268,17 +343,17 @@ def _figma_capture(declaration, base):
     try:
         capture = json.loads(raw.decode('utf-8'))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise ValueError('Invalid Figma capture JSON: ' + str(exc))
+        raise ValueError('Invalid Figma capture JSON: ' + str(exc)) from exc
     if not isinstance(capture, dict) or capture.get('schemaVersion') != '1.0.0' or capture.get('kind') != 'figma-capture':
         raise ValueError('Capture must have schemaVersion 1.0.0 and kind figma-capture')
-    expected_key = urlsplit(declaration['location']).path.split('/')[2]
-    if capture.get('fileKey') != expected_key:
+    if capture.get('fileKey') != _figma_file_key(declaration['location']):
         raise ValueError('Figma capture fileKey does not match the declared source')
     assets = {key: [] for key in CATEGORIES}
     def native_rows(key, category, id_keys):
         rows = capture.get(key, [])
         if not isinstance(rows, list):
             raise ValueError('Figma capture ' + key + ' must be an array')
+        seen = {row['id'] for row in assets[category]}
         for row in rows:
             if not isinstance(row, dict):
                 raise ValueError('Figma capture ' + key + ' records must be objects')
@@ -287,6 +362,9 @@ def _figma_capture(declaration, base):
             name = row.get('name')
             if identity is None or not isinstance(name, str) or not name:
                 raise ValueError('Figma capture ' + key + ' record requires its native id and name')
+            if identity in seen:
+                raise ValueError('Figma capture duplicate ' + key + ' id: ' + identity)
+            seen.add(identity)
             allowed = ('key', 'node_id', 'nodeId', 'id', 'name', 'description', 'component_set_id',
                        'componentSetId', 'containing_frame', 'containingFrame', 'containing_page',
                        'containingPage', 'style_type', 'styleType', 'file_key', 'fileKey',
@@ -326,38 +404,14 @@ def _figma_capture(declaration, base):
     limitations = list(limitations)
     if any(not isinstance(value, str) for value in limitations):
         raise ValueError('Figma capture limitations must be strings')
+    coverage_tokens = None
     if variables is None:
-        coverage_tokens = coverage_modes = 'unavailable'
         limitations.append('Variables unavailable in supplied Figma capture.')
     else:
         if not isinstance(variables, dict):
             raise ValueError('Figma capture variables must be an object')
-        meta = variables.get('meta', variables)
-        if not isinstance(meta, dict):
-            raise ValueError('Figma capture variables metadata must be an object')
-        collections = meta.get('variableCollections', {})
-        variable_rows = meta.get('variables', {})
-        collection_rows = list(collections.values()) if isinstance(collections, dict) else collections
-        variable_rows = list(variable_rows.values()) if isinstance(variable_rows, dict) else variable_rows
-        if not isinstance(collection_rows, list) or not isinstance(variable_rows, list):
-            raise ValueError('Figma capture variable collections and variables must be arrays or objects')
-        for collection in collection_rows:
-            if isinstance(collection, dict):
-                for mode in collection.get('modes', []):
-                    if isinstance(mode, dict):
-                        mode_id = mode.get('modeId') or mode.get('id')
-                        if mode_id and mode.get('name'):
-                            assets['modes'].append(_asset(
-                                'modes', collection['id'] + '/' + mode_id, mode['name'], declaration['id'],
-                                {'collectionId': collection['id'], 'modeId': mode_id}))
-        for variable in variable_rows:
-            if isinstance(variable, dict) and variable.get('id') and variable.get('name'):
-                assets['tokens'].append(_asset('tokens', variable['id'], variable['name'], declaration['id'],
-                                               {key: variable[key] for key in (
-                                                   'key', 'variableCollectionId', 'resolvedType',
-                                                   'valuesByMode', 'scopes') if key in variable}))
-        coverage_tokens = 'available'
-        coverage_modes = 'available'
+        assets['modes'], assets['tokens'] = _figma_variables(
+            variables.get('meta', variables), declaration['id'], 'Figma capture')
     counts = capture.get('captureCounts', {})
     if not isinstance(counts, dict):
         raise ValueError('Figma capture captureCounts must be an object')
@@ -393,15 +447,18 @@ def _figma_capture(declaration, base):
         coverage['tokens'] = 'partial'
     if partial_styles:
         coverage['styles'] = 'partial'
-    if capture.get('truncatedValues'):
+    truncated = capture.get('truncatedValues', 0)
+    if not isinstance(truncated, int) or truncated < 0:
+        raise ValueError('Figma capture truncatedValues must be a boolean or non-negative integer count')
+    if truncated:
         limitations.append('Figma capture omitted values exceeding its serialization budget.')
     if any('subtree' in value.lower() for value in limitations):
         coverage['components'] = coverage['variants'] = 'partial'
-    if coverage_tokens == 'partial':
+    if coverage_tokens == 'partial' and variables is not None:
         coverage['modes'] = 'partial'
     if missing_nodes:
         coverage['components'] = 'partial'
-    if unavailable:
+    if unavailable or truncated:
         for category in CATEGORIES:
             if assets[category] and coverage[category] == 'available':
                 coverage[category] = 'partial'
@@ -414,8 +471,7 @@ def _figma(declaration, base):
     return _figma_source(declaration)
 
 def _figma_source(declaration):
-    from urllib.parse import urlencode
-    file_key = urlsplit(declaration['location']).path.split('/')[2]
+    file_key = _figma_file_key(declaration['location'])
     token = os.environ.get('FIGMA_ACCESS_TOKEN')
     if not token:
         raise ValueError('FIGMA_ACCESS_TOKEN is required to read Figma sources')
@@ -432,13 +488,13 @@ def _figma_source(declaration):
             with urlopen(request, timeout=_TIMEOUT) as response:
                 raw = response.read(_MAX_RESPONSE + 1)
         except (HTTPError, URLError, TimeoutError, OSError) as exc:
-            raise ValueError('Figma API request failed: ' + exc.__class__.__name__)
+            raise ValueError('Figma API request failed: ' + exc.__class__.__name__) from exc
         if len(raw) > _MAX_RESPONSE:
             raise ValueError('Figma API response exceeds 10 MiB limit')
         try:
             document = json.loads(raw.decode('utf-8'))
-        except (UnicodeDecodeError, json.JSONDecodeError):
-            raise ValueError('Figma API returned invalid JSON')
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ValueError('Figma API returned invalid JSON') from exc
         if not isinstance(document, dict) or document.get('error'):
             raise ValueError('Figma API returned an unsuccessful document')
         return document, raw
@@ -494,20 +550,9 @@ def _figma_source(declaration):
         limitations.append('Variables unavailable: ' + str(exc))
         variables_raw = b''
         variables_doc = {}
-    meta = variables_doc.get('meta', {})
-    if not isinstance(meta, dict):
-        raise ValueError('Figma variable metadata must be an object')
-    for collection in meta.get('variableCollections', {}).values():
-        for mode in collection.get('modes', []):
-            assets['modes'].append(_asset(
-                'modes', collection['id'] + '/' + mode['modeId'], mode.get('name'), declaration['id'],
-                {'collectionId': collection['id'], 'modeId': mode['modeId']}))
-    for variable in meta.get('variables', {}).values():
-        assets['tokens'].append(_asset(
-            'tokens', variable.get('id'), variable.get('name'), declaration['id'],
-            {key: variable[key] for key in (
-                'key', 'variableCollectionId', 'resolvedType', 'valuesByMode', 'scopes')
-             if key in variable}))
+    if variables_raw:
+        assets['modes'], assets['tokens'] = _figma_variables(
+            variables_doc.get('meta'), declaration['id'], 'Figma API')
     content_hash = hashlib.sha256(file_raw + b'\0' + variables_raw).hexdigest()
     revision = file_doc.get('version') or 'unknown'
     coverage = _coverage(assets)
@@ -533,11 +578,15 @@ def _validate_declaration(declaration, index):
     if provider == 'figma':
         parsed = urlsplit(location)
         parts = [part for part in parsed.path.split('/') if part]
-        if (parsed.scheme != 'https' or parsed.hostname != 'www.figma.com' or
-                parsed.username or parsed.password or parsed.port not in (None, 443) or
+        try:
+            _figma_file_key(location)
+            port_ok = parsed.port in (None, 443)
+        except ValueError:
+            port_ok = False
+        if (not port_ok or parsed.scheme != 'https' or parsed.hostname != 'www.figma.com' or
+                parsed.username or parsed.password or
                 any(_SECRET_KEY.fullmatch(key) for key, _ in parse_qsl(parsed.query)) or
-                len(parts) < 3 or parts[0] not in ('design', 'file') or
-                not re.fullmatch(r'[A-Za-z0-9_-]+', parts[1])):
+                len(parts) < 3):
             raise ValueError('Figma location must be a credential-free HTTPS design/file URL')
         if 'capture' in declaration:
             _safe_relative(declaration['capture'], 'Figma capture path')
@@ -727,3 +776,44 @@ def validate_registry(registry):
     if registry.get('overrides') != expected_overrides:
         errors.append('Overrides do not match ordered source snapshots')
     return errors
+
+
+def _load_json(path, label):
+    path = Path(path)
+    if path.is_symlink():
+        raise ValueError(label + ' must not be a symlink')
+    try:
+        return json.loads(path.read_text(encoding='utf-8'))
+    except json.JSONDecodeError as exc:
+        raise ValueError('Invalid ' + label + ' JSON: ' + str(exc)) from exc
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest='command', required=True)
+    scan = sub.add_parser('scan', help='Scan declared sources and print the source registry JSON')
+    scan.add_argument('--config', required=True, help='source configuration JSON with a sources array')
+    scan.add_argument('--base', help='directory that source locations resolve against (default: config directory)')
+    validate = sub.add_parser('validate', help='Check a source registry and print pass/fail diagnostics')
+    validate.add_argument('--registry', required=True, help='source registry JSON')
+    args = parser.parse_args(argv)
+    try:
+        if args.command == 'scan':
+            config_path = Path(args.config).absolute()
+            base = Path(args.base) if args.base else config_path.parent
+            if not base.is_dir():
+                raise ValueError('Base directory is unavailable: ' + str(base))
+            result = scan_sources(_load_json(config_path, 'source config'), base)
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return 0
+        errors = validate_registry(_load_json(args.registry, 'source registry'))
+        print(json.dumps({'status': 'fail' if errors else 'pass', 'errors': errors},
+                         ensure_ascii=False, indent=2))
+        return int(bool(errors))
+    except (ValueError, OSError, UnicodeError, subprocess.SubprocessError) as exc:
+        print(json.dumps({'status': 'fail', 'errors': [str(exc)]}, ensure_ascii=False), file=sys.stderr)
+        return 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -207,6 +207,110 @@ class SourceAdapterTests(unittest.TestCase):
                 scan_sources({'sources': [{'id': 'figma', 'provider': 'figma',
                                            'location': 'https://www.figma.com/design/abc123/Synthetic'}]}, self.base)
 
+    def write_pair(self, name, ds, tokens):
+        root = self.base / name
+        root.mkdir()
+        (root / 'ds.json').write_text(json.dumps(ds), encoding='utf-8')
+        (root / 'tokens.json').write_text(json.dumps(tokens), encoding='utf-8')
+        return {'id': name, 'provider': 'local', 'location': name}
+
+    def test_ds_and_tokens_duplicate_ids_in_any_category_fail_at_scan(self):
+        ds = {'schemaVersion': '1.0.0', 'tokens': [], 'styles': [], 'components': [], 'variants': [],
+              'modes': [{'id': 'light', 'name': 'Light', 'data': {}}]}
+        tokens = {'color': {'$type': 'color', 'brand': {'$value': '#000'}}, '$modes': {'light': {}}}
+        source = self.write_pair('dup', ds, tokens)
+        with self.assertRaisesRegex(ValueError, r'modes: light .*ds\.json and tokens\.json'):
+            scan_sources({'sources': [source]}, self.base)
+        distinct = self.write_pair('distinct', ds, dict(tokens, **{'$modes': {'dark': {}}}))
+        registry = scan_sources({'sources': [distinct]}, self.base)
+        self.assertEqual([mode['id'] for mode in registry['assets']['modes']], ['light', 'dark'])
+        self.assertEqual(validate_registry(registry), [])
+        both = self.write_pair('both', dict(ds, tokens=[{'id': 'x', 'name': 'X', 'data': {}}], modes=[]), tokens)
+        with self.assertRaisesRegex(ValueError, 'either ds.json or tokens.json'):
+            scan_sources({'sources': [both]}, self.base)
+
+    def capture(self, **extra):
+        value = {'schemaVersion': '1.0.0', 'kind': 'figma-capture', 'fileKey': 'branch-key',
+                 'document': {'type': 'DOCUMENT'}, 'components': [], 'componentSets': [], 'styles': [],
+                 'variables': {'variables': [{'id': 'v1', 'name': 'color/brand', 'valuesByMode': {'m': '#000'}}],
+                               'variableCollections': [{'id': 'c', 'modes': [{'modeId': 'm', 'name': 'Light'}]}]}}
+        value.update(extra)
+        (self.base / 'capture.json').write_text(json.dumps(value), encoding='utf-8')
+        return {'id': 'figma', 'provider': 'figma', 'capture': 'capture.json',
+                'location': 'https://www.figma.com/design/main-key/branch/branch-key/Library'}
+
+    def test_figma_branch_and_double_slash_urls_resolve_the_branch_key(self):
+        registry = scan_sources({'sources': [self.capture()]}, self.base)
+        self.assertEqual(validate_registry(registry), [])
+        declaration = self.capture()
+        declaration['location'] = 'https://www.figma.com//design//main-key//branch//branch-key//Library'
+        self.assertEqual(scan_sources({'sources': [declaration]}, self.base)['assets']['tokens'][0]['id'], 'v1')
+        requested = []
+
+        def response(request, timeout):
+            requested.append(request.full_url)
+            if request.full_url.endswith('/variables/local'):
+                return BytesIO(json.dumps({'status': 200, 'error': False, 'meta': {
+                    'variableCollections': {'c': {'id': 'c', 'modes': [{'modeId': 'm', 'name': 'Light'}]}},
+                    'variables': {'v1': {'id': 'v1', 'name': 'brand', 'valuesByMode': {'m': 1}}}}}).encode())
+            return BytesIO(json.dumps({'version': 'r1', 'document': {'type': 'DOCUMENT'}}).encode())
+
+        for location in ('https://www.figma.com/design/main-key/branch/branch-key/Library',
+                         'https://www.figma.com//file//branch-key//Library'):
+            requested.clear()
+            with self.subTest(location=location), \
+                    patch.dict(os.environ, {'FIGMA_ACCESS_TOKEN': 'synthetic-not-a-credential'}), \
+                    patch('kkdesign_sources.urlopen', side_effect=response):
+                registry = scan_sources({'sources': [{'id': 'rest', 'provider': 'figma',
+                                                      'location': location}]}, self.base)
+                self.assertTrue(all('/files/branch-key' in url for url in requested), requested)
+                self.assertEqual(registry['assets']['modes'][0]['id'], 'c/m')
+                self.assertEqual(validate_registry(registry), [])
+        bad = self.capture()
+        bad['location'] = 'https://www.figma.com/design/main-key/branch/'
+        with self.assertRaisesRegex(ValueError, 'Figma location'):
+            scan_sources({'sources': [bad]}, self.base)
+
+    def test_figma_variables_wrong_types_fail_clearly_on_both_paths(self):
+        for variables in ({'variables': 'nope'}, {'variableCollections': [{'id': 'c', 'modes': 'x'}]},
+                          {'variables': [{'id': 'v', 'name': 'n', 'valuesByMode': []}]},
+                          {'variables': [{'id': 'v', 'name': 'n'}, {'id': 'v', 'name': 'n'}]}):
+            with self.subTest(variables=variables), self.assertRaisesRegex(ValueError, 'Figma capture'):
+                scan_sources({'sources': [self.capture(variables=variables)]}, self.base)
+
+        for meta in ('not-an-object', {'variableCollections': [42]}, None):
+            def response(request, timeout, meta=meta):
+                if request.full_url.endswith('/variables/local'):
+                    body = {'status': 200, 'error': False}
+                    if meta is not None:
+                        body['meta'] = meta
+                    return BytesIO(json.dumps(body).encode())
+                return BytesIO(json.dumps({'document': {'type': 'DOCUMENT'}}).encode())
+            with self.subTest(meta=meta), \
+                    patch.dict(os.environ, {'FIGMA_ACCESS_TOKEN': 'synthetic-not-a-credential'}), \
+                    patch('kkdesign_sources.urlopen', side_effect=response), \
+                    self.assertRaisesRegex(ValueError, 'Figma API'):
+                scan_sources({'sources': [{'id': 'rest', 'provider': 'figma',
+                                           'location': 'https://www.figma.com/design/abc/Lib'}]}, self.base)
+
+    def test_figma_capture_duplicate_native_ids_fail_at_scan(self):
+        rows = [{'nodeId': '1:2', 'name': 'Button'}, {'nodeId': '1:2', 'name': 'Button copy'}]
+        with self.assertRaisesRegex(ValueError, 'duplicate components id: 1:2'):
+            scan_sources({'sources': [self.capture(components=rows)]}, self.base)
+
+    def test_figma_capture_truncated_values_mark_coverage_partial(self):
+        registry = scan_sources({'sources': [self.capture(truncatedValues=3)]}, self.base)
+        snapshot = registry['sources'][0]
+        self.assertEqual(snapshot['coverage']['tokens'], 'partial')
+        self.assertEqual(snapshot['coverage']['modes'], 'partial')
+        self.assertEqual(snapshot['coverage']['components'], 'empty')
+        self.assertTrue(any('serialization budget' in item for item in snapshot['limitations']))
+        self.assertEqual(validate_registry(registry), [])
+        clean = scan_sources({'sources': [self.capture(truncatedValues=0)]}, self.base)
+        self.assertEqual(clean['sources'][0]['coverage']['tokens'], 'available')
+        with self.assertRaisesRegex(ValueError, 'truncatedValues'):
+            scan_sources({'sources': [self.capture(truncatedValues='many')]}, self.base)
+
     def test_registry_validator_reports_bad_hash_source_and_merge_tampering(self):
         valid = self.source('valid', self.document('#000'))
         registry = scan_sources({'sources': [valid]}, self.base)
