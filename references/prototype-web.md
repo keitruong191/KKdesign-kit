@@ -7,10 +7,21 @@ and artifact root.
 
 This guide supplements the shared [design workflow](design.md), [prototype
 workflow](prototype.md), and [source adapter contract](../docs/source-adapters.md).
-Reuse their task, evidence, lesson-review, and handoff contracts; do not create a
-second schema or a generator. The existing launcher and Python helpers record,
-validate, and check supplied records. They do not generate, render, launch, or
-execute prototype code or task-supplied commands.
+Reuse their task, evidence, lesson-review, and handoff contracts; add no second
+schema or generator. Helpers only record and check supplied records; they never
+generate, render, launch, or execute prototype code or task-supplied commands.
+
+## Quick HTML prototype (no `init`)
+
+When the user explicitly asks for an HTML prototype in a project without a kit,
+build it without Setup, `init` or helpers. Resolve the brief as below, write one
+self-contained HTML route (see [HTML route](#html-route)) under a folder the
+user names, and record `Design system: not provided`. Use neutral, accessible
+styling; do not imitate a DS or invent product rules. Its README lists the
+simulated behavior and every gap: no DS sources, no task record, no lesson
+review, and browser observation only if actually performed. Suggest `init` when
+the user wants DS fidelity or a tracked handoff; the rest of this guide applies
+to initialized projects.
 
 ## Choose the route and resolve the brief
 
@@ -101,19 +112,15 @@ design/
     package.json, source entry, ...         # React only when needed
 ```
 
-Do not overwrite existing output for a create request. An edit to an existing
-root requires explicit scope and a fresh inspection. Stop and re-read if another
-writer changed the destination after inspection; do not merge or retry an
-overwrite blindly. The helper's task-ID ownership check must not replace an
-existing task: if concurrent begin attempts race for one ID, only one may create
-it and the other must fail without overwriting. This does not make concurrent
-artifact editing safe; coordinate one writer per artifact/task.
+A create request never overwrites existing output; editing an existing root
+needs explicit scope and a fresh inspection. If another writer changed the
+destination after inspection, stop and re-read rather than merging or retrying.
+Concurrent `begin` calls for one task ID let only one succeed; that does not make
+concurrent artifact editing safe, so keep one writer per artifact/task.
 
-If the permitted React launch port is already occupied, report the conflict and
-the exact launch prerequisite. Do not silently change the project/runtime, retry
-indefinitely, or switch renderer. Helpers validate and record metadata only; they
-do not create app files, run a launch command, or execute source or registry
-contents.
+If the permitted React launch port is occupied, report the conflict and exact
+launch prerequisite; do not silently change the runtime, retry indefinitely, or
+switch renderer.
 
 Build only the shell/navigation needed to make the feature understandable in the
 product. Reuse or recreate the selected DS for the scoped UI; do not clone the
@@ -141,12 +148,11 @@ needed, isolate it in a demo-only namespace and reset only that namespace.
 
 ### HTML route
 
-Keep the demo dependency-free and directly openable as a local HTML artifact.
-Use local CSS/JavaScript and project-supplied assets only; no Node, CDN, Figma,
-external API, or network fetch is required for this route. Avoid browser features
-that make local opening impossible unless the need and a permitted local launch
-method are documented. Do not claim browser behavior was checked just because
-files exist or a browser can theoretically open them.
+Keep the demo dependency-free and directly openable as a local file: local
+CSS/JavaScript and project-supplied assets only, with no Node, CDN, Figma,
+external API, or network fetch. Avoid browser features that prevent local
+opening unless a permitted local launch method is documented. Files existing is
+not evidence that browser behavior was checked.
 
 ### React route
 
