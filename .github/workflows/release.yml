@@ -3,6 +3,10 @@ name: Approved portable release
 on:
   workflow_dispatch:
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
@@ -10,19 +14,28 @@ jobs:
   package:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, Node 24
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0, Node 24
         with:
           python-version: '3.12'
+      - name: Read version from manifest.json
+        id: version
+        run: |
+          VERSION=$(python -c "import json; print(json.load(open('manifest.json'))['version'])")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
       - name: Build deterministic portable package and checksum
         run: |
-          python scripts/kkdesign_install.py package --output ../release-assets/kkdesign-kit-0.5.0a3.zip
-          python -c "import hashlib,pathlib; p=pathlib.Path('../release-assets/kkdesign-kit-0.5.0a3.zip'); p.with_suffix(p.suffix+'.sha256').write_text(hashlib.sha256(p.read_bytes()).hexdigest()+'  '+p.name+'\\n')"
+          python scripts/kkdesign_install.py package --output "../release-assets/kkdesign-kit-$VERSION.zip"
+          python -c "import hashlib,os,pathlib; p=pathlib.Path('../release-assets/kkdesign-kit-'+os.environ['VERSION']+'.zip'); p.with_suffix(p.suffix+'.sha256').write_text(hashlib.sha256(p.read_bytes()).hexdigest()+'  '+p.name+'\\n')"
           cp install.sh ../release-assets/
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: kkdesign-kit-0.5.0a3-release-assets
+          name: kkdesign-kit-${{ steps.version.outputs.version }}-release-assets
           path: ../release-assets/
           if-no-files-found: error
           retention-days: 7
@@ -34,11 +47,12 @@ jobs:
       matrix:
         os: [ubuntu-22.04, macos-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, Node 24
       - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
         with:
-          name: kkdesign-kit-0.5.0a3-release-assets
+          name: kkdesign-kit-${{ needs.package.outputs.version }}-release-assets
           path: release-assets
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0, Node 24
         with:
@@ -50,19 +64,21 @@ jobs:
     needs: [package, bootstrap-smoke]
     runs-on: ubuntu-22.04
     environment: release-approval
+    timeout-minutes: 15
     steps:
       - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
         with:
-          name: kkdesign-kit-0.5.0a3-release-assets
+          name: kkdesign-kit-${{ needs.package.outputs.version }}-release-assets
           path: release-assets
       - name: Create a new draft only; never overwrite a release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_COMMIT: ${{ github.sha }}
+          VERSION: ${{ needs.package.outputs.version }}
         run: |
-          if gh release view v0.5.0a3 >/dev/null 2>&1; then
-            echo 'Release v0.5.0a3 already exists; refusing to overwrite it.' >&2
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "Release v$VERSION already exists; refusing to overwrite it." >&2
             exit 1
           fi
-          gh release create v0.5.0a3 release-assets/* --target "$RELEASE_COMMIT" --draft --title 'KKdesign-kit 0.5.0a3' --notes 'Portable package and pinned bootstrap. Publish only after owner approval and release verification.'
+          gh release create "v$VERSION" release-assets/* --target "$RELEASE_COMMIT" --draft --title "KKdesign-kit $VERSION" --notes 'Portable package and pinned bootstrap. Publish only after owner approval and release verification.'

@@ -219,5 +219,26 @@ class AtomicWriteTests(unittest.TestCase):
         self.assertEqual(self.path.read_bytes(), b'old\n')
 
 
+class VersionSourceTests(unittest.TestCase):
+    """manifest.json is the single version source; CI and install.sh must not drift."""
+
+    root = Path(__file__).resolve().parents[1]
+
+    def manifest_version(self):
+        return json.loads((self.root / 'manifest.json').read_text(encoding='utf-8'))['version']
+
+    def test_install_sh_version_matches_manifest(self):
+        text = (self.root / 'install.sh').read_text(encoding='utf-8')
+        versions = [line.split('=', 1)[1].strip() for line in text.splitlines()
+                    if line.startswith('VERSION=')]
+        self.assertEqual(versions, [self.manifest_version()])
+
+    def test_workflows_do_not_hard_code_the_version(self):
+        version = self.manifest_version()
+        for workflow in sorted((self.root / '.github' / 'workflows').glob('*.yml')):
+            with self.subTest(workflow=workflow.name):
+                self.assertNotIn(version, workflow.read_text(encoding='utf-8'))
+
+
 if __name__ == '__main__':
     unittest.main()
