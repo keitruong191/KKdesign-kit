@@ -88,6 +88,26 @@ class InstallationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Missing required resource'):
             kit.payload(source)
 
+    def test_verification_ignores_only_host_in_use_markers(self):
+        source = self.source_copy()
+        markers = source / '.in_use'
+        markers.mkdir()
+        (markers / '21355').write_text('{"pid":21355}')
+        self.assertEqual(kit.verify(source)['status'], 'verified')
+        kit.payload(source)
+        (markers / 'nested').mkdir()
+        (markers / 'nested/extra').write_text('not a marker')
+        with self.assertRaisesRegex(ValueError, 'integrity'):
+            kit.verify(source)
+        shutil.rmtree(markers / 'nested')
+        (source / '.in_use_extra').write_text('unexpected')
+        with self.assertRaisesRegex(ValueError, 'integrity'):
+            kit.verify(source)
+        (source / '.in_use_extra').unlink()
+        (source / 'references/commands.md').write_text('tampered')
+        with self.assertRaisesRegex(ValueError, 'integrity'):
+            kit.verify(source)
+
     def test_update_rollback_and_repeat_update(self):
         source = self.source_copy()
         # Modify checkout-style source rather than an integrity-protected artifact.

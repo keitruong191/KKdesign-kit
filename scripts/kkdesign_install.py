@@ -32,6 +32,10 @@ _PRIVATE_FILENAMES = frozenset((
     'id_rsa', 'id_dsa', 'id_ecdsa', 'id_ed25519', 'kubeconfig',
 ))
 _PRIVATE_SUFFIXES = ('.pyc', '.pyo', '.log', '.zip', '.pem', '.key', '.p12', '.pfx')
+# Claude Code writes per-process lock markers (`.in_use/<pid>`) into the
+# installed plugin cache while a session uses it. They are host state, never
+# package content, so distribution integrity ignores exactly that shape.
+_HOST_MARKER_DIRECTORY = '.in_use'
 
 
 def canonical(path):
@@ -67,6 +71,18 @@ def hashes(root):
     return result
 
 
+def _host_marker(name):
+    parts = name.split('/')
+    return len(parts) == 2 and parts[0] == _HOST_MARKER_DIRECTORY
+
+
+def distribution_hashes(root):
+    """Hash an extracted distribution, excluding provider lock markers only."""
+    actual = hashes(root)
+    actual.pop('bundle.json', None)
+    return {name: digest for name, digest in actual.items() if not _host_marker(name)}
+
+
 def _private_resource(name):
     for part in Path(name).parts:
         folded = part.casefold()
@@ -92,8 +108,7 @@ def payload(source):
     no_links(source)
     source = source.resolve()
     if (source / 'bundle.json').exists():
-        actual = hashes(source)
-        actual.pop('bundle.json', None)
+        actual = distribution_hashes(source)
         bundle = read_json(source / 'bundle.json')
         if bundle.get('identifier') != IDENTIFIER or actual != bundle.get('files'):
             raise ValueError('Bundle integrity mismatch')
@@ -154,8 +169,7 @@ def verify(source):
         raise ValueError('Verification requires an extracted bundle.json')
     bundle = read_json(source / 'bundle.json')
     manifest = read_json(source / 'manifest.json')
-    actual = hashes(source)
-    actual.pop('bundle.json', None)
+    actual = distribution_hashes(source)
     if (bundle.get('identifier') != IDENTIFIER
             or manifest.get('identifier') != IDENTIFIER
             or bundle.get('version') != manifest.get('version')
