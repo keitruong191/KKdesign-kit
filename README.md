@@ -113,6 +113,7 @@ namespaced skill command.
 | `design` | Execute an agreed design task with authorized tools and inspect the result. | [Design](references/design.md) |
 | `review` | Report UX, visual and DS findings; edit only when requested. | [Review](references/review.md) |
 | `prototype` | Create or change an explicitly requested Figma, HTML or React prototype. | [Prototype](references/prototype.md) |
+| `doctor` | Check what is ready and what is missing, without installing anything. | [Doctor](references/doctor.md) |
 | `learn` | Capture feedback and evidence-backed lessons without rewriting history. | [Learning](references/learn.md) |
 | `package` | Maintainer only: build a portable skill ZIP with a manifest and checksums (not an install channel). | [Packaging](references/packaging.md) |
 

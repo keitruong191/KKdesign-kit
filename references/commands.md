@@ -21,6 +21,7 @@ External tools only after the specific tool is connected and tested.
 | design | Available; canvas changes need a live design tool | Execute a scoped task; read back structure and inspect renders. | [design.md](design.md) |
 | review | Available; quick review of a screenshot, Figma link or URL needs no Setup or `init` | UX, visual, accessibility and DS findings; no edits. | [review.md](review.md) |
 | prototype | Available on explicit request; Figma needs its authenticated tool, HTML a local file/browser (quick HTML needs no `init`), React a suitable runtime and DS | Create or edit one selected prototype target: Figma, HTML or React. | [prototype.md](prototype.md), then [prototype-web.md](prototype-web.md) for HTML/React only |
+| doctor | Available; read-only, installs nothing | Report what is ready (runtime, Figma MCP, browser, project kit), what is missing and what to do next. | [doctor.md](doctor.md) |
 | learn | Available | Capture feedback and lessons with evidence; regenerate the index. | [learn.md](learn.md) |
 | package | Maintainer only | Build a portable ZIP for inspection or archive; not an install, Setup or release channel. | [packaging.md](packaging.md) |
 
