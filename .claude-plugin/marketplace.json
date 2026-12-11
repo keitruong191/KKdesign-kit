@@ -5,7 +5,7 @@
     {
       "name": "kkdesign-kit",
       "source": "./",
-      "version": "0.5.0a2",
+      "version": "0.5.0a3",
       "description": "Design workflows. Explicit agent Setup required; publication and native acceptance tracked separately."
     }
   ]

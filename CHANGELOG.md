@@ -1,6 +1,17 @@
 # Changelog
 
-## Unreleased
+## 0.5.0a3 — Setup integrity fix prerelease
+
+### Setup bundle integrity
+
+- Ignore Claude Code's per-process `.in_use/<pid>` lock markers when verifying
+  an installed bundle. Setup on an intact `0.5.0a2` plugin cache failed with
+  `Bundle integrity or version mismatch` because the marker was hashed as an
+  unexpected file. Only regular files directly under the top-level `.in_use/`
+  directory are excluded; any other extra or modified file still fails.
+- New version so providers do not keep serving the cached `0.5.0a2` bytes.
+  Marketplace install docs keep pointing at the published `0.5.0a2` snapshot
+  until the `0.5.0a3` distribution refs exist.
 
 ### Marketplace upgrade guidance
 
