@@ -1,9 +1,7 @@
 #!/usr/bin/env python3
 """Capture design feedback and author canonical lessons without fabricating verification."""
 import argparse
-import hashlib
 import json
-import os
 from pathlib import Path
 import re
 import sys
@@ -12,16 +10,13 @@ import tempfile
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'scripts'))
-from kkdesign_core import build_lesson_index, local_path, schema_errors
+from kkdesign_core import (acquire_lock, atomic_write_bytes, build_lesson_index, json_bytes, local_path,
+                           release_lock, schema_errors, sha256)
 from kkdesign_install import no_links
 
 PLATFORMS = {'any', 'web', 'macos', 'ios', 'android', 'windows'}
 LESSON = re.compile(r'^### (DL-\d{3}) · (.+)$', re.M)
 META = re.compile(r'<!-- kkdesign-lesson (\{[^\n]+\}) -->')
-
-
-def _json_bytes(value):
-    return (json.dumps(value, ensure_ascii=False, indent=2) + '\n').encode('utf-8')
 
 
 def _required(value, name):
@@ -58,27 +53,15 @@ def _load_feedback(path):
 
 def _lock(design):
     lock = design / '.kkdesign-learn.lock'
-    try:
-        lock.mkdir()
-    except FileExistsError:
-        raise ValueError('Another learn operation is in progress (lock: ' + str(lock) + ')')
-    (lock / 'owner').write_text(str(os.getpid()), encoding='ascii')
-    return lock
+    no_links(lock)
+    return acquire_lock(lock, 'Another learn operation is in progress (lock: ' + str(lock) + ')',
+                        'Learn lock exists; owner cannot be verified safely')
 
 
 def _atomic_write(path, data):
     no_links(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    fd, name = tempfile.mkstemp(prefix='.' + path.name + '.', dir=str(path.parent))
-    try:
-        with os.fdopen(fd, 'wb') as stream:
-            stream.write(data)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(name, path)
-    finally:
-        if os.path.exists(name):
-            os.unlink(name)
+    atomic_write_bytes(path, data)
 
 
 def _commit(design, replacements, expected):
@@ -106,12 +89,7 @@ def _commit(design, replacements, expected):
                     _atomic_write(path, content)
             raise
     finally:
-        try:
-            (lock / 'owner').unlink(missing_ok=True)
-            lock.rmdir()
-        except OSError:
-            pass
-
+        release_lock(lock)
 
 
 def _checked_index(design, source_bytes):
@@ -134,7 +112,7 @@ def _history_snapshot(design, source_bytes):
     source_path = history / 'LESSON.md'
     index_path = history / 'lessons-index.json'
     source_data = source_bytes
-    index_data = _json_bytes({'$schema': 'schemas/lesson-index.schema.json', **index})
+    index_data = json_bytes({'$schema': 'schemas/lesson-index.schema.json', **index})
     expected = {}
     for path, data in ((source_path, source_data), (index_path, index_data)):
         no_links(path)
@@ -148,8 +126,8 @@ def _history_snapshot(design, source_bytes):
 
 def _feedback_identity(content, evidence, scope, origin):
     body = {'content': content, 'evidence': evidence, 'scope': scope, 'origin': origin}
-    return hashlib.sha256(json.dumps(body, sort_keys=True, ensure_ascii=False,
-                                     separators=(',', ':')).encode('utf-8')).hexdigest()
+    return sha256(json.dumps(body, sort_keys=True, ensure_ascii=False,
+                             separators=(',', ':')).encode('utf-8'))
 
 
 def capture_feedback(design, content, evidence, scope, origin):
@@ -174,7 +152,7 @@ def capture_feedback(design, content, evidence, scope, origin):
               'evidence': evidence, 'scope': scope, 'origin': origin,
               'fingerprint': fingerprint}
     records.append(record)
-    _commit(design, {path: _json_bytes(records)}, {path: original})
+    _commit(design, {path: json_bytes(records)}, {path: original})
     return {'status': 'captured', 'id': feedback_id, 'changed': True}
 
 
@@ -257,7 +235,7 @@ def author_lesson(design, title, body, verification, evidence, scope, tags,
     index_data = {'$schema': 'schemas/lesson-index.schema.json', **index}
     history_replacements, history_expected = _history_snapshot(design, original)
     replacements = dict(history_replacements)
-    replacements.update({source: new_source, index_path: _json_bytes(index_data)})
+    replacements.update({source: new_source, index_path: json_bytes(index_data)})
     expected = {source: original, index_path: index_path.read_bytes() if index_path.exists() else None,
                 feedback_path: feedback_original}
     expected.update(history_expected)
@@ -306,7 +284,7 @@ def supersede_lesson(design, lesson_id, replacement_id):
     history_replacements, history_expected = _history_snapshot(design, original)
     replacements = dict(history_replacements)
     replacements.update({source: updated.encode('utf-8'),
-                         index_path: _json_bytes({'$schema': 'schemas/lesson-index.schema.json', **index})})
+                         index_path: json_bytes({'$schema': 'schemas/lesson-index.schema.json', **index})})
     expected = {source: original, index_path: index_path.read_bytes() if index_path.exists() else None}
     expected.update(history_expected)
     _commit(design, replacements, expected)

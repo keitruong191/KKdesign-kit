@@ -1,5 +1,38 @@
 # Changelog
 
+## Unreleased — Stability and data integrity
+
+### Source scanning
+
+- Reject an asset id that `ds.json` and `tokens.json` both define, in any
+  category, at scan time. Before, such a scan succeeded and produced a
+  registry that `validate` rejected. Duplicate native ids in Figma captures
+  and variable payloads are rejected too.
+- `kkdesign_sources` now has a CLI: `scan --config PATH [--base DIR]` and
+  `validate --registry PATH`, with JSON output and a non-zero exit on error.
+- One Figma file-key parser handles branch URLs and `//` in paths. Capture
+  and REST share one type-checked variables parser; truncated capture values
+  mark coverage `partial`.
+
+### Writes and locks
+
+- One shared atomic write (unique temp file, fsync, replace) for project,
+  task, learn and the lessons index. A leftover `task.json.tmp` no longer
+  blocks handoff, and evidence can no longer be left truncated.
+- Project and learn locks record nonce, host, pid and time, and recover a
+  stale lock left by a dead process on the same host without racing a new
+  owner. Old lock formats are still recognised.
+- Task, evidence and lessons-index files are written with LF line endings on
+  every platform.
+- `validate` reports the package version from `manifest.json`.
+
+### CI
+
+- Add a lint job (`ruff check`, `compileall`), Python 3.13 in the test
+  matrix, job timeouts, and cancellation of superseded runs.
+- Workflows read the version from `manifest.json`; a test keeps
+  `install.sh` in step with it.
+
 ## 0.5.0a3 — Setup integrity fix prerelease
 
 ### Setup bundle integrity

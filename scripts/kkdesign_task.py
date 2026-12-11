@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Record scoped design tasks and evidence without executing design tools."""
 import argparse
-import hashlib
 import json
 from pathlib import Path
 import re
@@ -12,7 +11,8 @@ sys.dont_write_bytecode = True
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'scripts'))
-from kkdesign_core import _validate_web_artifacts, build_lesson_index, load, schema_errors
+from kkdesign_core import (_validate_web_artifacts, atomic_write_bytes, build_lesson_index, json_bytes,
+                           load, schema_errors, sha256)
 
 TASK_SCHEMA = ROOT / 'schemas/task.schema.json'
 EVIDENCE_SCHEMA = ROOT / 'schemas/task-evidence.schema.json'
@@ -23,7 +23,7 @@ EVIDENCE_TYPES = {'snapshot', 'audit', 'style-review', 'correction'}
 
 def _canonical_hash(value):
     encoded = json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
-    return hashlib.sha256(encoded).hexdigest()
+    return sha256(encoded)
 
 
 def _safe_task_id(task_id):
@@ -180,12 +180,10 @@ def begin(project, record_file):
     task_dir.mkdir()
     try:
         path = task_dir / 'task.json'
-        with path.open('x', encoding='utf-8') as stream:
-            json.dump(record, stream, ensure_ascii=False, indent=2)
-            stream.write('\n')
+        atomic_write_bytes(path, json_bytes(record), overwrite=False)
     except Exception:
         try:
-            path.unlink()
+            path.unlink(missing_ok=True)
             task_dir.rmdir()
         except OSError:
             pass
@@ -262,9 +260,7 @@ def add_evidence(project, task_id, evidence_type, description, payload_file, ref
     issues = schema_errors(wrapper, EVIDENCE_SCHEMA)
     if issues:
         raise ValueError('Invalid wrapped task evidence: ' + '; '.join(issues))
-    with path.open('x', encoding='utf-8') as stream:
-        json.dump(wrapper, stream, ensure_ascii=False, indent=2)
-        stream.write('\n')
+    atomic_write_bytes(path, json_bytes(wrapper), overwrite=False)
     return {'status': 'recorded', 'taskId': task_id, 'evidence': str(path.relative_to(project))}
 
 
@@ -312,15 +308,7 @@ def update_handoff(project, task_id, handoff_file, status):
     issues = schema_errors(task, TASK_SCHEMA)
     if issues:
         raise ValueError('Invalid updated task record: ' + '; '.join(issues))
-    temp = task_path.with_name(task_path.name + '.tmp')
-    with temp.open('x', encoding='utf-8') as stream:
-        json.dump(task, stream, ensure_ascii=False, indent=2)
-        stream.write('\n')
-    try:
-        temp.replace(task_path)
-    except Exception:
-        temp.unlink(missing_ok=True)
-        raise
+    atomic_write_bytes(task_path, json_bytes(task))
     return {'status': 'updated', 'taskId': task_id, 'taskStatus': status}
 
 

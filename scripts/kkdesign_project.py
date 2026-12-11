@@ -3,7 +3,6 @@
 import argparse
 import copy
 import datetime as dt
-import hashlib
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -16,7 +15,8 @@ from urllib.parse import parse_qsl, unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'scripts'))
-from kkdesign_core import _validate_web_artifacts, build_lesson_index, load, local_path, validate_foundation
+from kkdesign_core import (_validate_web_artifacts, acquire_lock, atomic_write_bytes, build_lesson_index,
+                           json_bytes, load, local_path, release_lock, sha256, validate_foundation)
 
 CATEGORIES = ('tokens', 'styles', 'components', 'variants', 'modes')
 PLATFORMS = {'web', 'macos', 'ios', 'android', 'windows', 'adaptive'}
@@ -28,11 +28,10 @@ def utcnow():
 
 
 def _json_bytes(value):
-    return (json.dumps(value, ensure_ascii=False, indent=2, sort_keys=True) + '\n').encode()
+    return json_bytes(value, sort_keys=True)
 
 
-def _hash(data):
-    return hashlib.sha256(data).hexdigest()
+_hash = sha256
 
 
 def _safe_rel(value):
@@ -48,7 +47,7 @@ def _no_symlink(path, boundary):
     try:
         rel = path.relative_to(boundary)
     except ValueError:
-        raise ValueError('Path escapes project: ' + str(path))
+        raise ValueError('Path escapes project: ' + str(path)) from None
     cursor = boundary
     if cursor.is_symlink():
         raise ValueError('Symlink boundary is not allowed: ' + str(cursor))
@@ -295,7 +294,7 @@ def _build_files(project, registry, context, platforms):
         try:
             index = build_lesson_index(current_lessons.parent)
         except Exception as exc:
-            raise ValueError('Cannot regenerate lesson index from existing history: ' + str(exc))
+            raise ValueError('Cannot regenerate lesson index from existing history: ' + str(exc)) from exc
     else:
         with tempfile.TemporaryDirectory() as directory:
             d = Path(directory) / 'design'; d.mkdir(); (d / 'LESSON.md').write_bytes(lesson)
@@ -620,8 +619,8 @@ def _validate_plan_integrity(project, plan, plan_id):
             try:
                 document = json.loads(content.decode('utf-8'))
                 _validate_context_safety(document)
-            except (UnicodeDecodeError, json.JSONDecodeError):
-                raise ValueError('Planned JSON is malformed: ' + rel)
+            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                raise ValueError('Planned JSON is malformed: ' + rel) from exc
         normalized[rel] = record
         changes.append({'path': rel, 'action': action, 'beforeHash': before_hash, 'afterHash': after_hash,
                         'diff': _unified(rel, current or b'', content) if action not in ('unchanged',) else ''})
@@ -648,7 +647,7 @@ def _validate_plan_integrity(project, plan, plan_id):
         if registry_errors:
             raise ValueError('Invalid planned registry: ' + '; '.join(registry_errors))
     except (KeyError, TypeError, json.JSONDecodeError) as exc:
-        raise ValueError('Malformed planned registry: ' + str(exc))
+        raise ValueError('Malformed planned registry: ' + str(exc)) from exc
     current_registry = _read_old_registry(project)
     expected_source_changes = []
     if current_registry:
@@ -691,50 +690,7 @@ def _plan_path(project, plan_id):
 def _durable_json(path, value):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_name(path.name + '.tmp-' + uuid.uuid4().hex)
-    with temp.open('xb') as stream:
-        stream.write(_json_bytes(value))
-        stream.flush()
-        os.fsync(stream.fileno())
-    os.replace(temp, path)
-    if os.name != 'nt':
-        fd = os.open(str(path.parent), os.O_RDONLY)
-        try:
-            os.fsync(fd)
-        finally:
-            os.close(fd)
-
-
-def _owner_alive(pid):
-    if pid <= 0:
-        raise ValueError('Lifecycle lock has an invalid process owner')
-    if os.name != 'nt':
-        try:
-            os.kill(pid, 0)
-        except ProcessLookupError:
-            return False
-        return True
-    # os.kill(pid, 0) terminates processes on Windows; query a handle instead.
-    import ctypes
-    from ctypes import wintypes
-    kernel = ctypes.WinDLL('kernel32', use_last_error=True)
-    kernel.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
-    kernel.OpenProcess.restype = wintypes.HANDLE
-    kernel.GetExitCodeProcess.argtypes = (wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD))
-    kernel.GetExitCodeProcess.restype = wintypes.BOOL
-    kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
-    handle = kernel.OpenProcess(0x1000, False, pid)
-    if not handle:
-        if ctypes.get_last_error() == 87:
-            return False
-        raise OSError('Lifecycle lock owner cannot be queried')
-    try:
-        status = wintypes.DWORD()
-        if not kernel.GetExitCodeProcess(handle, ctypes.byref(status)):
-            raise OSError('Lifecycle lock owner status is unavailable')
-        return status.value == 259
-    finally:
-        kernel.CloseHandle(handle)
+    atomic_write_bytes(path, _json_bytes(value))
 
 
 def _acquire_lock(project):
@@ -744,30 +700,12 @@ def _acquire_lock(project):
     parent.mkdir(parents=True, exist_ok=True)
     lock = parent / 'lock'
     _no_symlink(lock, project)
-    try:
-        with lock.open('xb') as stream:
-            stream.write((str(os.getpid()) + '\n').encode('ascii'))
-            stream.flush()
-            os.fsync(stream.fileno())
-        return lock
-    except FileExistsError:
-        try:
-            owner = int(lock.read_text(encoding='ascii').strip())
-            alive = _owner_alive(owner)
-        except (ValueError, OSError):
-            raise ValueError('Lifecycle lock exists; owner cannot be verified safely')
-        if not alive:
-            lock.unlink()
-            return _acquire_lock(project)
-        raise ValueError('Another lifecycle update is in progress')
+    return acquire_lock(lock, 'Another lifecycle update is in progress',
+                        'Lifecycle lock exists; owner cannot be verified safely')
 
 
 def _release_lock(lock):
-    try:
-        if int(Path(lock).read_text(encoding='ascii').strip()) == os.getpid():
-            Path(lock).unlink()
-    except (OSError, ValueError):
-        pass
+    release_lock(lock)
 
 
 def _validate_journal_entries(project, entries):
@@ -804,6 +742,8 @@ def _validate_journal_entries(project, entries):
         current_hash = _hash(current) if current is not None else None
         if current_hash not in (before_hash, after_hash):
             raise ValueError('Recovery conflict: current file matches neither journal state: ' + rel)
+
+
 def apply_plan(project, plan_id):
     project = Path(project).absolute()
     lock = _acquire_lock(project)
@@ -830,8 +770,6 @@ def apply_plan(project, plan_id):
             current = path.read_bytes() if path.is_file() else None
             if (_hash(current) if current is not None else None) != record['beforeHash']:
                 raise ValueError('Stale plan precondition failed for ' + rel)
-            if record['state'] == 'conflict':
-                continue
         journal_dir = project / '.kkdesign-kit/project/recovery'
         journal_dir.mkdir(parents=True, exist_ok=True)
         journal = {'schemaVersion': '1.0.0', 'planId': plan_id, 'status': 'applying', 'entries': []}
@@ -849,10 +787,9 @@ def apply_plan(project, plan_id):
             _durable_json(journal_path, journal)
             path.parent.mkdir(parents=True, exist_ok=True)
             _no_symlink(path, project)
-            temp = path.with_name(path.name + '.kkdesign-tmp-' + plan_id)
-            with temp.open('xb') as stream:
-                stream.write(record['content'].encode('utf-8')); stream.flush(); os.fsync(stream.fileno())
-            os.replace(temp, path)
+            # The plan-scoped temporary name lets recover() remove a temp left by a crash.
+            atomic_write_bytes(path, record['content'].encode('utf-8'),
+                               temp=path.with_name(path.name + '.kkdesign-tmp-' + plan_id))
             entry['written'] = True
             _durable_json(journal_path, journal)
         managed_path = project / '.kkdesign-kit/project/managed.json'
@@ -872,14 +809,14 @@ def apply_plan(project, plan_id):
         _durable_json(managed_path, managed)
         managed_entry['written'] = True
         _durable_json(journal_path, journal)
-        plan['status'] = 'applied'; _durable_json(plan_path, plan)
-        journal['status'] = 'complete'; _durable_json(journal_path, journal)
+        plan['status'] = 'applied'
+        _durable_json(plan_path, plan)
+        journal['status'] = 'complete'
+        _durable_json(journal_path, journal)
         return {'status': 'applied', 'planId': plan_id, 'written': [e['path'] for e in journal['entries']],
                 'conflicts': [c['path'] for c in plan.get('conflicts', [])]}
-    except Exception:
-        # Keep the durable journal for recover(); never hide a partial-write diagnostic.
-        raise
     finally:
+        # On failure the durable journal is kept for recover(); the error propagates unchanged.
         _release_lock(lock)
 
 
@@ -889,12 +826,7 @@ def _atomic_restore(path, data):
         if path.exists():
             path.unlink()
         return
-    temp = path.with_name(path.name + '.kkdesign-restore-' + uuid.uuid4().hex)
-    with temp.open('xb') as stream:
-        stream.write(data)
-        stream.flush()
-        os.fsync(stream.fileno())
-    os.replace(temp, path)
+    atomic_write_bytes(path, data)
 
 
 def recover(project, plan_id=None):
@@ -1012,7 +944,9 @@ def rollback(project, plan_id=None):
         record['status'] = 'rolled-back'
         _durable_json(jp, record)
         plan_path = _plan_path(project, plan_id)
-        plan = load(plan_path); plan['status'] = 'rolled-back'; _durable_json(plan_path, plan)
+        plan = load(plan_path)
+        plan['status'] = 'rolled-back'
+        _durable_json(plan_path, plan)
         return {'status': 'rolled-back', 'planId': plan_id, 'restored': [entry['path'] for entry in rollback_entries]}
     finally:
         _release_lock(lock)
@@ -1060,7 +994,7 @@ def main(argv=None):
     sub = parser.add_subparsers(dest='command', required=True)
     for name in ('init', 'refresh'):
         p = sub.add_parser(name); p.add_argument('--project', required=True); p.add_argument('--sources', required=True)
-        p.add_argument('--context');
+        p.add_argument('--context')
         if name == 'refresh': p.add_argument('--migration')
     p = sub.add_parser('apply'); p.add_argument('--project', required=True); p.add_argument('--plan', required=True)
     p = sub.add_parser('plan'); p.add_argument('--project', required=True); p.add_argument('--plan', required=True)

@@ -1,0 +1,8 @@
+# Lint configuration for CI (plan item 2.1). Kept deliberately small:
+# real bugs (pyflakes, syntax), bugbear's exception chaining and loop-variable
+# capture, and E9 runtime errors. Style rules are left to review.
+target-version = "py39"
+line-length = 120
+
+[lint]
+select = ["E9", "F", "B904", "B006", "B008"]

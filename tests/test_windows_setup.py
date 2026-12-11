@@ -58,7 +58,6 @@ class WindowsSetupTests(unittest.TestCase):
         self.assertEqual(list(self.product.iterdir()), [self.sentinel])
 
     def test_helper_missing_bootstrap_never_provisions(self):
-        output = self.product / 'forbidden'
         result = self.invoke('-Helper', 'materialize_example')
         self.assertNotEqual(result.returncode, 0)
         self.assertFalse((self.home / '.kkdesign-kit').exists())
