@@ -1,6 +1,6 @@
 # Author-operated marketplace review sources
 
-Version `0.5.0a2` is distributed as two generated Git snapshots in
+Version `0.5.0a3` is distributed as two generated Git snapshots in
 [keitruong191/KKdesign-kit](https://github.com/keitruong191/KKdesign-kit).
 These review/prerelease sources remain reachable independently of maintainer
 sessions. They do not require a local server, checkout or end-user build.
@@ -8,16 +8,16 @@ Production release approval and official listings remain pending.
 
 | Provider | Repository URL | Review branch | Catalog |
 | --- | --- | --- | --- |
-| Codex | https://github.com/keitruong191/KKdesign-kit.git | `review/codex-0.5.0a2` | `.agents/plugins/marketplace.json` |
-| Claude Code | https://github.com/keitruong191/KKdesign-kit.git | `review/claude-0.5.0a2` | `.claude-plugin/marketplace.json` |
+| Codex | https://github.com/keitruong191/KKdesign-kit.git | `review/codex-0.5.0a3` | `.agents/plugins/marketplace.json` |
+| Claude Code | https://github.com/keitruong191/KKdesign-kit.git | `review/claude-0.5.0a3` | `.claude-plugin/marketplace.json` |
 
 Copyable commands are in [Codex](codex-marketplace.md),
 [Claude Code](claude-marketplace.md) and [onboarding](installation.md).
 Branches are mutable Git refs, even when named for a version. The immutable
 snapshot/provenance record is in each distribution root's `PROVENANCE.json`;
 the final distribution commit IDs and native measurements are recorded in
-[the release PR description](https://github.com/keitruong191/KKdesign-kit/pull/22),
-section **0.5.0a2 distribution commits**, authored by `keitruong191` (not comments).
+[the release PR description](https://github.com/keitruong191/KKdesign-kit/pull/27),
+section **0.5.0a3 distribution commits**, authored by `keitruong191` (not comments).
 
 ## Snapshot identity and artifact integrity
 
@@ -29,7 +29,7 @@ as the current expected revision.
 
 Codex CLI 0.167.0 accepts both a slash-named branch and an immutable commit for
 `--ref`. A branch is a mutable review channel. For an immutable installation,
-take the Codex commit for `0.5.0a2` from the published record and use it as
+take the Codex commit for `0.5.0a3` from the published record and use it as
 `--ref`. If the record does not list that version, stop and ask the owner.
 Claude Code 2.1.308 accepts a named `#ref` branch and rejects raw SHAs as
 nonexistent branch names. Do not create a fake SHA-named branch.
@@ -38,12 +38,12 @@ For Claude on the measured POSIX surface, keep registration, the expected-HEAD
 gate and installation in one fail-fast chain:
 
 ```sh
-claude plugin marketplace add 'https://github.com/keitruong191/KKdesign-kit.git#review/claude-0.5.0a2' --scope user &&
-test "$(git -C "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/kkdesign-kit-marketplace" rev-parse HEAD)" = ec7fd565558b8adb065557382aa68d547dec13c6 &&
+claude plugin marketplace add 'https://github.com/keitruong191/KKdesign-kit.git#review/claude-0.5.0a3' --scope user &&
+test "$(git -C "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/kkdesign-kit-marketplace" rev-parse HEAD)" = 657594011d3d694b055eab48d4f6f1623a1f6799 &&
 claude plugin install kkdesign-kit@kkdesign-kit-marketplace --scope user
 ```
 
-The expected SHA is the Claude `0.5.0a2` distribution commit in the owner's
+The expected SHA is the Claude `0.5.0a3` distribution commit in the owner's
 published record. A Git failure or mismatching HEAD blocks installation. Stop
 if that version is absent or the clone differs; obtain owner review rather
 than bypassing the gate. Do not run install separately after an add/check
@@ -55,6 +55,20 @@ This verifies registration-time identity, not immutable client-side pinning.
 Inspect HEAD again after marketplace update. Native commands affect the chosen
 profile; maintainer probes use fresh private profiles and copy no credentials.
 No end-user source clone/build is needed.
+
+## Historical 0.5.0a2 snapshots — retained, not current install targets
+
+Canonical build source: `7d083e35e099b2b88cdf26ea9f279a1d1f0d4143`.
+The `review/codex-0.5.0a2` and `review/claude-0.5.0a2` refs remain unchanged
+for historical review. Their bundle verifier rejects the host's `.in_use/`
+marker in an installed Claude plugin cache; that is fixed in `0.5.0a3`.
+The owner's record is the [PR #22 description](https://github.com/keitruong191/KKdesign-kit/pull/22),
+section **0.5.0a2 distribution commits**.
+
+| Provider | Immutable distribution commit | Deterministic builder ZIP SHA-256 |
+| --- | --- | --- |
+| Codex | `f49151a3b21501f52843385f5fce769009df39d2` | `f43df3730f10cd8cf0ae7c2f08a02238374349f5e4454d0c3b0f5ba2e146b2e5` |
+| Claude Code | `ec7fd565558b8adb065557382aa68d547dec13c6` | `a3b51041523a1ecde4547f454db0abe17e088fa6a2be9a8de19a778e1c94b74a` |
 
 ## Historical 0.5.0a1 snapshots — retained, not current install targets
 
