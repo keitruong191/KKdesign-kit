@@ -46,14 +46,12 @@ applicable lessons before beginning the mutation (see [design.md](design.md)).
 The task CLI's `begin` command refuses an unresolved destination, planning record,
 or incomplete/stale lesson review.
 
-For Figma `NAVIGATE`, inspect parent/page identity before mutation: destinations
-must be different top-level frames on the same page. A state nested under a
-layout board is not a valid navigation destination. If the requested frames are
-nested, record the limitation and resolve their placement before applying edges.
-For authorized acceptance copies, promoting the existing frames to the page
-while preserving absolute geometry and resolved modes avoids creating duplicate
-prototype screens. Never silently reparent a product frame or redirect an edge
-to a wrapper; record the placement decision in the task first.
+For Figma `NAVIGATE`, destinations must be different top-level frames on the
+same page; a state nested under a layout board is not valid. If requested frames
+are nested, record the limitation and resolve placement in the task before
+applying edges; for authorized copies, promoting the frames to the page while
+preserving geometry and modes avoids duplicate screens. Never silently reparent a product frame or redirect an edge to a
+wrapper.
 
 A concrete transfer-flow graph should name its page and entry point, cover normal
 and invalid paths, and separate design-tool simulation from application logic:
@@ -78,62 +76,39 @@ and invalid paths, and separate design-tool simulation from application logic:
 ```
 
 Names are illustrative placeholders, not live node IDs. The Form-to-Invalid
-click is an intentionally simulated invalid branch: a simple frame reaction
-does not evaluate input or implement validation logic. In a real flow, clearly
-label the control that enters the invalid state, the edit/retry route back to
-Form, the valid Submit path to Complete, and Cancel back to Home. If true
-conditional behavior is required, model and verify it with the appropriate
-Plugin API variables/conditional actions; this helper deliberately does not
-pretend to implement it. Record each validation scenario and its simulated
-behavior separately from real application validation.
+click only simulates an invalid branch; a frame reaction does not evaluate input.
+If true conditional behavior is required, model and verify it with Plugin API
+variables/conditional actions (the helper does not implement it). Record each
+validation scenario's simulated behavior separately from real application
+validation.
 
-Before adding edges, inspect the existing page's entry points and reactions.
-The Figma Plugin API exposes `PageNode.flowStartingPoints` and
-`PageNode.prototypeStartNode` as read-only. The helper never chooses an
-entrypoint implicitly or modifies it. `entryPoints` in the example is
-preflight/handoff planning data only; it is not passed as a mutation request.
-`applyPrototypeGraph` consumes the `edges` array and leaves page flow-starting-
-point configuration untouched. With explicit user authorization, select the
-top-level frame in the Figma UI, open the right-side **Prototype** tab, then
-choose **+** in **Flow starting point**. Creating the first connection on a page
-may also create an entry point automatically; inspect the page before and after
-connecting. Read back
-`page.flowStartingPoints` and `page.prototypeStartNode?.id` in the Plugin API
-context and capture the entry point name/ID. Do not publish or copy a share
-link outside the selected project. Figma's
-[flow-management guide](https://help.figma.com/hc/en-us/articles/360039823894-Create-and-manage-prototype-flows)
-documents manual creation, entrypoint inspection, and previewing.
+Entry points: before and after adding edges, read the page's existing flow
+starting points and reactions (`page.flowStartingPoints` and
+`page.prototypeStartNode?.id` are read-only in the Plugin API) and record each
+entry point's name/ID. Connecting the first edge on a page may create one
+automatically. The helper never chooses or modifies an entry point:
+`entryPoints` above is planning/handoff data, and `applyPrototypeGraph` consumes
+only `edges`. Create or change a flow starting point manually, only with explicit
+user authorization, following Figma's
+[flow-management guide](https://help.figma.com/hc/en-us/articles/360039823894-Create-and-manage-prototype-flows).
 
-Test scenarios should enumerate entry, every principal path, invalid input,
-retry/edit, cancel/back, and disabled/inapplicable actions. For the example:
-
-- Start preview from Home; activate Transfer and confirm Form appears.
-- Activate invalid Submit; confirm the Invalid state appears (prototype branch
-  simulation, not input validation).
-- Activate Edit/Retry; confirm return to Form and retained/reset field values
-  match the request.
-- Activate Cancel and confirm Home; separately exercise the back-history action.
-- Exercise valid Submit and confirm Complete; record actual behavior in the
-  preview rather than inferring it from the edge list.
+Test scenarios must cover entry, every principal path, invalid input,
+retry/edit, cancel/back (including back-history) and disabled/inapplicable
+actions. Record actual preview behavior for each rather than inferring it from
+the edge list.
 
 ## Optional Figma Plugin API graph helper
 
 `scripts/figma_prototype.js` exports `applyPrototypeGraph(figma, graph, authorized)`
-for use inside an existing Figma plugin context. It requires the caller to pass
-`authorized === true`; a script import or inspection alone does not change a
-file. The function validates all edges and node IDs before writing, supports
-`ON_CLICK`, `ON_HOVER`, `ON_PRESS`, `ON_DRAG`, and `AFTER_TIMEOUT` triggers,
-`NODE` navigation actions (`NAVIGATE`, `OVERLAY`, `SWAP`, `SCROLL_TO`,
-`CHANGE_TO`), plus explicit `BACK` and `CLOSE` actions. Each edge is appended to
-existing reactions rather than replacing them. It writes via Plugin API
-`setReactionsAsync`, reads reactions back, verifies the requested trigger and raw
-`AFTER_TIMEOUT.timeout` value against the documented Plugin API contract, and
-verifies requested transition/navigation while tolerating serialized duration
-rounding. It also checks existing reactions remain unchanged and attempts to
-restore changed nodes if a write or readback fails. The stored timeout value is
-not proof of effective UI/playback timing. Run the actual interaction in preview
-and inspect its delay before claiming timing behavior; do not infer a universal
-SDK/bridge conversion.
+for use inside an existing Figma plugin context and writes only when the caller
+passes `authorized === true`. It validates all edges and node IDs before writing,
+supports `ON_CLICK`, `ON_HOVER`, `ON_PRESS`, `ON_DRAG` and `AFTER_TIMEOUT`
+triggers, `NODE` navigation (`NAVIGATE`, `OVERLAY`, `SWAP`, `SCROLL_TO`,
+`CHANGE_TO`), and explicit `BACK`/`CLOSE` actions. It appends edges via
+`setReactionsAsync` without replacing existing reactions, reads them back,
+checks existing reactions are unchanged and attempts to restore changed nodes if
+a write or readback fails. A stored timeout value is not proof of playback
+timing; inspect the delay in preview before claiming timing behavior.
 
 It refuses unknown destinations, unsupported triggers/actions, duplicate edges in
 the requested graph and semantically matching edges already persisted on a source.
