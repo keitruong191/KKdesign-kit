@@ -236,7 +236,9 @@ records. Refresh preserves existing project history. See
 **What has been verified?**  
 Native CLI checks on macOS ARM64 covered fresh public installs, discovery,
 Setup/helpers and explicit a1-to-a2 migration for both providers, including
-runtime reuse and project-data preservation. Authenticated agent/non-dev
+runtime reuse and project-data preservation. The current a3 snapshots passed
+deterministic build and extracted-bundle checks; native a3 install, Setup and
+a2-to-a3 migration have not been measured yet. Authenticated agent/non-dev
 observation, browser/Figma acceptance, human approval and unmeasured native
 platforms remain separate. See the [support matrix](docs/compatibility.md) and
 [publication verification record](docs/verification/marketplace-sources.md).

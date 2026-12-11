@@ -11,15 +11,18 @@
   directory are excluded; any other extra or modified file still fails.
 - New version so providers do not keep serving the cached `0.5.0a2` bytes.
 - Published `review/codex-0.5.0a3` and `review/claude-0.5.0a3` snapshots built
-  from `df2e7ab`; install and upgrade guides now target them. The `0.5.0a2`
-  refs remain unchanged for historical review.
+  from source commit `df2e7ab`. Their distribution commits are `000139…`
+  (Codex) and `657594…` (Claude Code); install and upgrade guides pin those
+  distribution commits, not the source commit. The `0.5.0a2` refs remain
+  unchanged for historical review.
 
 ### Marketplace upgrade guidance
 
 - Separate new installation from existing-source migration in the README and
   provider guides. Chain registration and installation with `&&` so a failed
   source change cannot silently reinstall the old snapshot.
-- Gate Claude installation on the expected a2 clone commit. Explain plugin
+- Gate Claude installation on the expected snapshot clone commit (introduced
+  for a2; the guides now check the a3 distribution commit `657594…`). Explain plugin
   versus marketplace declaration scopes; the user-scope upgrade retains plugin
   data and ends disabled until explicitly enabled.
 - Extend the opt-in remote marketplace probe with prior-source inputs for real
@@ -75,7 +78,7 @@
   full acceptance or treating helper checks as authenticated agent behavior.
 - Document actionable consent/network/policy/cache/conflict recovery and a
   practical native/publication/non-dev acceptance checklist with safe feedback.
-  Persistent review sources are now supplied by WWA-11; production approval and
+  Persistent public review sources are now available; production approval and
   observed usability remain pending.
 
 
