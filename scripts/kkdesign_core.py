@@ -190,6 +190,22 @@ def _lock_record():
     return (json.dumps(record, sort_keys=True) + '\n').encode('utf-8')
 
 
+def _sharing_retry(operation, *args):
+    """Run a file operation, retrying Windows sharing violations for up to ~2 seconds.
+
+    Windows refuses to rename, delete or sometimes read a file while another process has it
+    open (WinError 32/5). Lock files are read by every contender, so these collisions are
+    expected and brief; on other platforms the operation runs once.
+    """
+    for attempt in range(200):
+        try:
+            return operation(*args)
+        except PermissionError as exc:
+            if os.name != 'nt' or getattr(exc, 'winerror', None) not in (5, 32) or attempt == 199:
+                raise
+            time.sleep(0.01)
+
+
 def _read_lock(path):
     """Return (raw bytes for comparison, owner pid, hostname or None) or None if absent.
 
@@ -199,10 +215,10 @@ def _read_lock(path):
     legacy_directory = path.is_dir()
     try:
         if legacy_directory:
-            raw = b'dir:' + (path / 'owner').read_bytes()
+            raw = b'dir:' + _sharing_retry((path / 'owner').read_bytes)
             text = raw[4:]
         else:
-            raw = text = path.read_bytes()
+            raw = text = _sharing_retry(path.read_bytes)
     except FileNotFoundError:
         if legacy_directory and path.is_dir():
             raise ValueError('lock owner is missing') from None
@@ -238,10 +254,10 @@ def _remove_lock_entry(path):
         for child in path.iterdir():
             if child.name != 'owner' or child.is_symlink() or not child.is_file():
                 raise ValueError('Unexpected content in stale lock directory: ' + str(path))
-        (path / 'owner').unlink()
-        path.rmdir()
+        _sharing_retry((path / 'owner').unlink)
+        _sharing_retry(path.rmdir)
     else:
-        path.unlink()
+        _sharing_retry(path.unlink)
 
 
 def _take_stale_lock(path, seen, unverifiable):
@@ -270,7 +286,7 @@ def _take_stale_lock(path, seen, unverifiable):
             if _owner_is_stale(owner):
                 current = _read_lock(guard)
                 if current is not None and current[0] == owner[0]:
-                    guard.unlink()
+                    _sharing_retry(guard.unlink)
                     return True
         except (ValueError, OSError, OverflowError):
             pass
@@ -286,7 +302,7 @@ def _take_stale_lock(path, seen, unverifiable):
             return True
         aside = path.with_name(path.name + '.stale-' + uuid.uuid4().hex)
         try:
-            os.rename(path, aside)
+            _sharing_retry(os.rename, path, aside)
         except FileNotFoundError:
             return True
         try:
@@ -299,7 +315,7 @@ def _take_stale_lock(path, seen, unverifiable):
         # Another process's lock was moved: put it back without replacing a newer lock.
         try:
             if aside.is_dir():
-                os.rename(aside, path)
+                _sharing_retry(os.rename, aside, path)
                 restored = True
             else:
                 restored = _publish_no_clobber(aside, path)
@@ -313,26 +329,12 @@ def _take_stale_lock(path, seen, unverifiable):
 
 
 def _unlink_owned(path, expected):
-    """Unlink path if it still holds expected bytes.
-
-    On Windows a concurrent reader (another process checking the lock) briefly holds the
-    file open without delete sharing, so unlink raises PermissionError; retry for a short
-    bounded time instead of leaving the entry behind.
-    """
-    for attempt in range(100):
-        try:
-            if path.read_bytes() != expected:
-                return
-            path.unlink()
-            return
-        except FileNotFoundError:
-            return
-        except PermissionError:
-            if os.name != 'nt' or attempt == 99:
-                return
-            time.sleep(0.01)
-        except OSError:
-            return
+    """Unlink path if it still holds expected bytes; never raise."""
+    try:
+        if _sharing_retry(path.read_bytes) == expected:
+            _sharing_retry(path.unlink)
+    except OSError:
+        pass
 
 
 def acquire_lock(path, busy, unverifiable):
