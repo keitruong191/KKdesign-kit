@@ -53,17 +53,14 @@ never copy private data into this public package.
    unresolved destination/planning, invalid contracts, and existing task IDs. It
    creates only `design/tasks/<taskId>/task.json`; it never replaces task data.
    If it rejects the record, resolve the reported preflight item before invoking
-   `begin` again. Starting a task is not authorization to mutate; the user's
-   request/tool policy supplies that authorization.
+   `begin` again.
 
 ## 2. Execute and verify the design
 
 1. Follow the agreed scope. Reuse existing components/assets, retain semantic
    bindings, use appropriate Auto Layout/responsive behavior, and implement all
    required states. Keep decisions and exceptions scoped to the exact instance
-   or surface. Design/review work MUST NOT create or alter prototype graph
-   interactions; see [prototype.md](prototype.md) for the separately requested
-   prototype route.
+   or surface.
 2. After each meaningful change, read back persisted destination properties,
    not merely the intended values: geometry/constraints, component and variant,
    semantic variable/style bindings, typography, modes, editability, and link.
@@ -133,16 +130,14 @@ never copy private data into this public package.
 
    These sample IDs and URLs are placeholders, not evidence. For unavailable
    tools, keep status `in_progress` and add a specific `blockedDisposition` to
-   the handoff; do not manufacture links, checks, or a delivered status.
+   the handoff.
 
    `design_delivered` requires at least one recorded evidence record; no check
    result is generated. Keep status `in_progress` while the handoff is partial.
    A handoff with remaining gaps can still be delivered only when those gaps are
-   stated explicitly; do not present them as verified behavior. Do not publish
-   or externally share project content.
+   stated explicitly; do not present them as verified behavior.
 
-The task evidence wrapper validates offline shape and payload hash only. The
-project's core validator checks file references and contract integrity; neither
-one proves live design-tool behavior, visual quality, owner approval, or a test
-pass. Report unavailable tools as scoped blocked evidence, clearly naming the
-uninspected destination, unverified requirements/states, and resulting questions.
+The task evidence wrapper validates offline shape and payload hash only; the
+project's core validator checks file references and contract integrity. Report
+unavailable tools as scoped blocked evidence, clearly naming the uninspected
+destination, unverified requirements/states, and resulting questions.

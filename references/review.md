@@ -1,14 +1,14 @@
 # Review UX and visual design
 > Selectively adapted and modified by KKdesign-kit from Impeccable 4.8.0. See [attribution and license](../docs/review-attribution.md).
 
-Review provides evidence-backed recommendations. It is a read-only assessment: a request to review does not authorize changing source files, canvas objects, assets, or prototypes. Make edits or prototypes only after a separate, explicit request and scope. No Impeccable launcher, detector, browser overlay, Hoangsa service, or network access is needed. Attribution, source/version, adaptations, and the complete upstream license are recorded in [review attribution](../docs/review-attribution.md).
+Review provides evidence-backed recommendations. No Impeccable launcher, detector, browser overlay, Hoangsa service, or network access is needed. Attribution, source/version, adaptations, and the complete upstream license are recorded in [review attribution](../docs/review-attribution.md).
 
 ## Establish scope and authority
 
 1. Identify the specific surface, user goal, principal task, platform(s), viewport/device, themes/modes, and flows/states requested. Mark unknowns instead of inventing them. Choose mode per surface (Operate, Read, Persuade, Experience), not per product.
 2. Read applicable product context, design-system sources, and only the scoped canonical lessons/task evidence. Treat product refs as product behavior/voice constraints; treat declared DS sources as visual/component authority; treat scoped lessons as prior evidence and constraints, not universal law. A conflict or stale reference is a finding to resolve, not permission to silently choose one.
 3. Inspect the actual target and evidence. For Figma, identify the exact file/page/frame/component and capture the relevant canvas view and selection. For shipped UI, identify the running build, route, environment and viewport. Source code, a design canvas, screenshots, and a live runtime are different evidence types; never infer one from another.
-4. State what was not accessible, exercised, or in scope. Do not claim native rendering, behavior, accessibility, performance, implementation parity, or approval without direct evidence for it.
+4. State what was not accessible, exercised, or in scope, including native rendering, behavior, accessibility, performance and implementation parity.
 
 ## Review dimensions
 
@@ -62,7 +62,7 @@ If a numeric heuristic score is useful, score only criteria that are applicable 
 - **Native:** review macOS, iOS, and Android independently when each is in scope. Do not treat iOS/Android patterns as macOS authority (or vice versa), and do not claim a native/runtime pass from web markup, mockups, or a schema validation.
 - **Fixture:** fixture findings demonstrate the review format and expected ability to notice seeded defects. They are synthetic and never evidence about a real product or actual Figma file.
 
-When evidence is insufficient, keep the finding provisional, record the gap, and specify what capture, inspection, or exercise would resolve it. No approval/pass language without evidence covering the named target, platforms, states and criteria.
+When evidence is insufficient, keep the finding provisional, record the gap, and specify what capture, inspection, or exercise would resolve it. Any pass statement must name the target, platforms, states and criteria its evidence covers.
 
 ## Bundled synthetic example
 

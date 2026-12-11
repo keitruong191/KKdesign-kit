@@ -76,7 +76,8 @@ Runtime/bootstrap caches are private user-owned storage outside plugin and
 project. Readiness requires matching requirements/runtime contract, ownership,
 integrity receipts and actual helpers. Helper mode never provisions; native
 updates with changed contracts need explicit Setup consent for a new cache.
-Provider removal retains caches and project data for other consumers.
+Provider removal retains caches and project data for other consumers. Helpers
+start through the same verified OS entrypoints, without system Python.
 
 Live Figma operations require separately authorized, authenticated design tools.
 Local/Git/Figma source reads, synthetic helper checks and contract validation do
