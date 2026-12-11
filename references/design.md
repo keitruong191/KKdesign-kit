@@ -6,13 +6,9 @@ run a visual check, or publish. Resolve the request with the user and use the
 user-authorized design tool manually. The design task record is the pre-mutation
 contract; do not begin canvas changes until it is complete and stored.
 
-Resolve `SKILL_DIR` to the absolute installed directory containing `SKILL.md`,
-never from the current directory. Invoke the helper as
-`/bin/sh "$SKILL_DIR/scripts/kkdesign_setup_posix.sh" --package-root "$SKILL_DIR" --helper kkdesign_task ...` (helper name
-without `.py`). The launcher verifies the private runtime prepared by Setup. For native Windows
-use the equivalent PowerShell form in [helper invocation](helpers.md). `PROJECT` is the user's selected
-project kit. The generic synthetic example is `"$SKILL_DIR/examples/minimal"`;
-never copy private data into this public package.
+`$KK` is the helper launcher from [helpers.md](helpers.md). `PROJECT` is the
+user's selected project kit; the generic synthetic example is
+`"$SKILL_DIR/examples/minimal"`.
 
 ## 1. Resolve and record before mutation
 
@@ -45,7 +41,7 @@ never copy private data into this public package.
    using the provided request and observations, and pass that file to:
 
    ```sh
-   /bin/sh "$SKILL_DIR/scripts/kkdesign_setup_posix.sh" --package-root "$SKILL_DIR" --helper kkdesign_task begin \
+   $KK kkdesign_task begin \
      --project "$PROJECT" --record /path/to/complete-task.json
    ```
 
@@ -72,7 +68,7 @@ never copy private data into this public package.
    pass-result payload from this helper. Example:
 
    ```sh
-   /bin/sh "$SKILL_DIR/scripts/kkdesign_setup_posix.sh" --package-root "$SKILL_DIR" --helper kkdesign_task evidence \
+   $KK kkdesign_task evidence \
      --project "$PROJECT" --task-id "$TASK_ID" --type snapshot \
      --description "Actual saved settings frame readback and viewport capture" \
      --payload /path/to/real-readback.json --historical-status current \
@@ -92,7 +88,7 @@ never copy private data into this public package.
    Run the offline integrity check before handoff:
 
    ```sh
-   /bin/sh "$SKILL_DIR/scripts/kkdesign_setup_posix.sh" --package-root "$SKILL_DIR" --helper kkdesign_task check \
+   $KK kkdesign_task check \
      --project "$PROJECT" --task-id "$TASK_ID"
    ```
 
@@ -105,7 +101,7 @@ never copy private data into this public package.
    evidence filename in its `evidence` array. Example:
 
    ```sh
-   /bin/sh "$SKILL_DIR/scripts/kkdesign_setup_posix.sh" --package-root "$SKILL_DIR" --helper kkdesign_task handoff \
+   $KK kkdesign_task handoff \
      --project "$PROJECT" --task-id "$TASK_ID" \
      --record /path/to/evidence-linked-handoff.json --status design_delivered
    ```

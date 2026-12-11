@@ -5,16 +5,12 @@ never calls Figma, a test harness, or an agent, and it does not verify a design.
 Feedback and lessons must cite existing project-local evidence. Remote-only URLs
 are not accepted for these authoring operations; preserve native evidence first
 as a project-local record where policy permits.
-Resolve `SKILL_DIR` to the absolute installed directory containing `SKILL.md`,
-never the project working directory. Invoke helpers as
-`/bin/sh "$SKILL_DIR/scripts/kkdesign_setup_posix.sh" --package-root "$SKILL_DIR" --helper kkdesign_learn ...` (helper
-name without `.py`). Helpers verify the private runtime prepared by Setup. For native Windows
-use the equivalent PowerShell form in [helper invocation](helpers.md). Quote absolute project paths.
+`$KK` is the helper launcher from [helpers.md](helpers.md).
 
 ## Capture direct feedback
 
 ```sh
-/bin/sh "$SKILL_DIR/scripts/kkdesign_setup_posix.sh" --package-root "$SKILL_DIR" --helper kkdesign_learn feedback \
+$KK kkdesign_learn feedback \
   --design "/path/to/project/design" \
   --content "The selected control is hard to distinguish." \
   --evidence ../evidence/review-notes.json \
@@ -35,7 +31,7 @@ retain its evidence and origin. Canonical authored advice lives only in
 `design/LESSON.md`; `lessons-index.json` is derived and regenerated from it.
 
 ```sh
-/bin/sh "$SKILL_DIR/scripts/kkdesign_setup_posix.sh" --package-root "$SKILL_DIR" --helper kkdesign_learn author \
+$KK kkdesign_learn author \
   --design "/path/to/project/design" \
   --title "Keep control states distinguishable" \
   --body "When documenting a control, explain how its relevant states differ. This is an inferred practice, not a claim that a live implementation was tested." \
@@ -79,7 +75,7 @@ guarantee against a concurrent process changing directory entries.
 Author the replacement first, then explicitly mark the prior lesson:
 
 ```sh
-/bin/sh "$SKILL_DIR/scripts/kkdesign_setup_posix.sh" --package-root "$SKILL_DIR" --helper kkdesign_learn supersede \
+$KK kkdesign_learn supersede \
   --design "/path/to/project/design" --id DL-001 --by DL-002
 ```
 

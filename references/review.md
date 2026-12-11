@@ -67,10 +67,11 @@ When evidence is insufficient, keep the finding provisional, record the gap, and
 ## Bundled synthetic example
 
 [Flawed design fixture](../examples/review/flawed-design.json) contains deliberately seeded defects and evidence limits. Its [expected findings](../examples/review/expected-findings.json) show how to report the defects without falsely asserting live/native approval. It is an offline training fixture, not a Figma export or test of any real interface.
-For deterministic readback of structured, observed records:
+For deterministic readback of structured, observed records (`$KK` is the
+launcher from [helpers.md](helpers.md)):
 
 ```sh
-/bin/sh "$SKILL_DIR/scripts/kkdesign_setup_posix.sh" --package-root "$SKILL_DIR" --helper kkdesign_review "<PATH_TO_REVIEW_RECORD.json>"
+$KK kkdesign_review "<PATH_TO_REVIEW_RECORD.json>"
 ```
 
 The input is a `design-review-record` JSON object with `schemaVersion`,

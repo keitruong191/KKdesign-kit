@@ -7,19 +7,11 @@ It reuses this package's canonical allowlisted resources. The portable package
 and release workflow below are legacy and are not a plugin installation or
 Setup fallback. Building an artifact does not authorize release/publication.
 
-For the active installed-plugin package command, use the trusted runtime prepared
-by Setup through [helper invocation](helpers.md). `SKILL_DIR` is the host-supplied
-absolute directory containing the activated SKILL.md. On macOS/GNU Linux:
+Run the package command through the verified runtime prepared by Setup, using
+the `$KK` launcher from [helpers.md](helpers.md) (Windows: its PowerShell form):
 
 ```sh
-/bin/sh "$SKILL_DIR/scripts/kkdesign_setup_posix.sh" --package-root "$SKILL_DIR" --helper kkdesign_install package --output "$OUTPUT_ZIP"
-```
-
-On native Windows, run in the authorized Windows PowerShell 5.1 host using the
-same helper contract:
-
-```powershell
-& "$SKILL_DIR\scripts\kkdesign_setup_windows.ps1" -PackageRoot "$SKILL_DIR" -Helper kkdesign_install -HelperArguments @('package', '--output', "$OUTPUT_ZIP")
+$KK kkdesign_install package --output "$OUTPUT_ZIP"
 ```
 
 Ask for an output location only when none can be inferred from the user's request.
@@ -33,20 +25,15 @@ selection and its privacy limits are described below.
 ## Verify after clean extraction
 
 Extract into an empty directory and set `EXTRACTED_SKILL_DIR` to its absolute
-`kkdesign-kit/` directory. Invoke the EXTRACTED entrypoint and dispatcher with
-that explicit root, from an unrelated working directory:
+`kkdesign-kit/` directory. From an unrelated working directory, run `$KK` with
+`SKILL_DIR` replaced by `EXTRACTED_SKILL_DIR`, so the EXTRACTED entrypoint and
+dispatcher are used:
 
 ```sh
-/bin/sh "$EXTRACTED_SKILL_DIR/scripts/kkdesign_setup_posix.sh" --package-root "$EXTRACTED_SKILL_DIR" --helper kkdesign_install verify --source "$EXTRACTED_SKILL_DIR"
+$KK kkdesign_install verify --source "$EXTRACTED_SKILL_DIR"
 ```
 
-Native Windows equivalent (same authorized host and argument-array rules):
-
-```powershell
-& "$EXTRACTED_SKILL_DIR\scripts\kkdesign_setup_windows.ps1" -PackageRoot "$EXTRACTED_SKILL_DIR" -Helper kkdesign_install -HelperArguments @('verify', '--source', "$EXTRACTED_SKILL_DIR")
-```
-
-Both forms verify the existing private caches and never provision. Missing or
+This verifies the existing private caches and never provisions. Missing or
 untrusted runtime state requires explicit Setup/inspection, not PATH Python or
 a project executable. See [helper invocation](helpers.md) for error handling.
 

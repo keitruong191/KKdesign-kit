@@ -1,10 +1,6 @@
 # Initialize and refresh a project kit
 
-Use `/bin/sh "$SKILL_DIR/scripts/kkdesign_setup_posix.sh" --package-root "$SKILL_DIR" --helper kkdesign_project ...`
-from the installed skill; `SKILL_DIR` is the absolute directory containing
-`SKILL.md`, independent of the shell CWD. The launcher verifies the
-private runtime prepared by Setup. For native Windows use the equivalent
-PowerShell form in [helper invocation](helpers.md).
+`$KK` is the helper launcher from [helpers.md](helpers.md).
 
 ## Inputs and authority
 
@@ -22,8 +18,8 @@ PowerShell form in [helper invocation](helpers.md).
 ## Plan, inspect, authorize
 
 ```sh
-/bin/sh "$SKILL_DIR/scripts/kkdesign_setup_posix.sh" --package-root "$SKILL_DIR" --helper kkdesign_project init --project "<PROJECT>" --sources "<SOURCE_CONFIG>"
-/bin/sh "$SKILL_DIR/scripts/kkdesign_setup_posix.sh" --package-root "$SKILL_DIR" --helper kkdesign_project refresh --project "<PROJECT>" --sources "<SOURCE_CONFIG>"
+$KK kkdesign_project init --project "<PROJECT>" --sources "<SOURCE_CONFIG>"
+$KK kkdesign_project refresh --project "<PROJECT>" --sources "<SOURCE_CONFIG>"
 ```
 
 Both commands stage a reviewable plan, not an implicit write authorization.
@@ -36,8 +32,8 @@ Apply only when the user authorized the specific plan. A request to initialize
 or refresh authorizes scanning/planning, not overwriting conflicting files.
 
 ```sh
-/bin/sh "$SKILL_DIR/scripts/kkdesign_setup_posix.sh" --package-root "$SKILL_DIR" --helper kkdesign_project apply --project "<PROJECT>" --plan "<PLAN_ID>"
-/bin/sh "$SKILL_DIR/scripts/kkdesign_setup_posix.sh" --package-root "$SKILL_DIR" --helper kkdesign_project validate --project "<PROJECT>"
+$KK kkdesign_project apply --project "<PROJECT>" --plan "<PLAN_ID>"
+$KK kkdesign_project validate --project "<PROJECT>"
 ```
 
 If source access or formats fail, report the exact missing prerequisite and do
