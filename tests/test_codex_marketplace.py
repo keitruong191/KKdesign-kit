@@ -1,5 +1,4 @@
 """Consumer regression coverage for the distributable Codex package."""
-import json
 import os
 from pathlib import Path
 import shutil

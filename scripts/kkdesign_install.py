@@ -330,7 +330,7 @@ def locked(state):
     try:
         lock.mkdir()
     except FileExistsError:
-        raise ValueError('Installation busy or interrupted; inspect lock: ' + str(lock))
+        raise ValueError('Installation busy or interrupted; inspect lock: ' + str(lock)) from None
     try:
         yield
     finally:

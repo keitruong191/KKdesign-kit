@@ -2,7 +2,6 @@
 import os
 from pathlib import Path
 import shutil
-import sys
 import unittest
 from unittest.mock import patch
 import zipfile
