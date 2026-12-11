@@ -1,6 +1,9 @@
 import json
+import os
 from pathlib import Path
 import shutil
+import socket
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -48,6 +51,40 @@ class LearningWorkflowTests(unittest.TestCase):
         self.assertEqual(records[0]['kind'], 'direct-feedback')
         self.assertEqual(records[0]['evidence'], ['../evidence.txt'])
         self.assertEqual(self.lesson.read_bytes(), before_lesson)
+
+    @staticmethod
+    def dead_pid():
+        finished = subprocess.run([sys.executable, '-c', 'import os; print(os.getpid())'],
+                                  capture_output=True, text=True, check=True)
+        return int(finished.stdout)
+
+    def test_lock_left_by_crashed_learn_operation_is_recovered(self):
+        lock = self.design / '.kkdesign-learn.lock'
+        args = (self.design, 'The spacing feels unclear.', ['../evidence.txt'], 'web', 'reviewer')
+        lock.write_text(json.dumps({'nonce': 'n' * 32, 'hostname': socket.gethostname(),
+                                    'pid': self.dead_pid(), 'createdAt': '2026-01-01T00:00:00Z'}),
+                        encoding='utf-8')
+        self.assertEqual(learn.capture_feedback(*args)['status'], 'captured')
+        self.assertFalse(lock.exists())
+        # The directory lock written by earlier releases is recovered the same way.
+        lock.mkdir()
+        (lock / 'owner').write_text(str(self.dead_pid()), encoding='ascii')
+        self.assertEqual(learn.capture_feedback(self.design, 'Second note.', ['../evidence.txt'], 'web',
+                                                'reviewer')['status'], 'captured')
+        self.assertFalse(lock.exists())
+        self.assertEqual([path.name for path in self.design.iterdir() if path.name.startswith('.kkdesign-learn')],
+                         [])
+
+    def test_live_learn_lock_blocks_without_being_removed(self):
+        lock = self.design / '.kkdesign-learn.lock'
+        content = json.dumps({'nonce': 'n' * 32, 'hostname': socket.gethostname(),
+                              'pid': os.getpid(),
+                              'createdAt': '2026-01-01T00:00:00Z'})
+        lock.write_text(content, encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'in progress'):
+            learn.capture_feedback(self.design, 'Blocked note.', ['../evidence.txt'], 'web', 'reviewer')
+        self.assertEqual(lock.read_text(encoding='utf-8'), content)
+        self.assertFalse((self.design / 'feedback.json').exists())
 
     def test_author_regenerates_index_and_keeps_prechange_snapshot(self):
         original = self.lesson.read_bytes()

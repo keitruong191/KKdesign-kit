@@ -10,6 +10,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import test_setup as fixtures
+import kkdesign_core as core
 import kkdesign_task as tasks
 from kkdesign_core import validate_foundation
 from materialize_example import materialize
@@ -309,20 +310,21 @@ class PrototypeHandoffTests(unittest.TestCase):
         self.evidence()
         original = task_path.read_bytes()
         handoff_path = self.handoff()
-        real_open = Path.open
+        real_open = core.os.open
         def fail_temp_open(path, *args, **kwargs):
-            if path.name == 'task.json.tmp':
+            if str(path).endswith('.tmp'):
                 raise OSError('synthetic temp creation failure')
             return real_open(path, *args, **kwargs)
-        with mock.patch.object(Path, 'open', fail_temp_open):
+        with mock.patch.object(core.os, 'open', fail_temp_open):
             with self.assertRaisesRegex(OSError, 'temp creation'):
                 tasks.update_handoff(self.project, 'settings-prototype', handoff_path, 'design_delivered')
         self.assertEqual(task_path.read_bytes(), original)
-        with mock.patch.object(Path, 'replace', side_effect=OSError('synthetic replace failure')):
+        with mock.patch.object(core.os, 'replace', side_effect=OSError('synthetic replace failure')):
             with self.assertRaisesRegex(OSError, 'replace failure'):
                 tasks.update_handoff(self.project, 'settings-prototype', handoff_path, 'design_delivered')
         self.assertEqual(task_path.read_bytes(), original)
-        self.assertEqual(list(task_path.parent.glob('task.json.tmp')), [])
+        self.assertEqual(list(task_path.parent.glob('*.tmp')), [])
+        self.assertEqual(list(task_path.parent.glob('.*')), [])
 
 
 if __name__ == '__main__':

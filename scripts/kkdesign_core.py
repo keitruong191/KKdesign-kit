@@ -1,14 +1,20 @@
 #!/usr/bin/env python3
 """Portable Stage-A contracts. Does not call an agent, Figma, Git, or memory."""
 import argparse
+import datetime as dt
+import errno
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
+import socket
 import sys
+from typing import NamedTuple
 from urllib.parse import unquote, urlsplit
+import uuid
 
-VERSION = '0.1.0a1'
+ROOT = Path(__file__).resolve().parent.parent
 LESSON_HEADING = re.compile(r'^### (DL-\d{3}) · (.+)$', re.M)
 LESSON_META = re.compile(r'<!-- kkdesign-lesson (\{[^\n]+\}) -->')
 KINDS = {'task-template': 'task', 'design-task': 'task',
@@ -16,8 +22,26 @@ KINDS = {'task-template': 'task', 'design-task': 'task',
          'product-profile': 'product-profile'}
 
 
-def digest(data):
+def package_version():
+    """Return the installed package version from manifest.json, or None if unavailable."""
+    try:
+        version = load(ROOT / 'manifest.json').get('version')
+    except (OSError, ValueError, AttributeError):
+        return None
+    return version if isinstance(version, str) and version else None
+
+
+def sha256(data):
+    """Hex SHA-256 of bytes."""
     return hashlib.sha256(data).hexdigest()
+
+
+digest = sha256
+
+
+def json_bytes(value, sort_keys=False):
+    """Canonical on-disk JSON: UTF-8, two-space indent, non-ASCII kept, trailing LF."""
+    return (json.dumps(value, ensure_ascii=False, indent=2, sort_keys=sort_keys) + '\n').encode('utf-8')
 
 
 def load(path):
@@ -25,7 +49,311 @@ def load(path):
 
 
 def save(path, data):
-    Path(path).write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    atomic_write_bytes(path, json_bytes(data))
+
+
+def _fsync_directory(directory):
+    if os.name == 'nt':
+        return
+    fd = os.open(str(directory), os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def _write_new_file(path, data):
+    """Create path exclusively (FileExistsError if present) and durably write data to it.
+
+    A file this call created is removed again if writing it fails.
+    """
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_BINARY', 0)
+    fd = os.open(str(path), flags, 0o666)
+    try:
+        with os.fdopen(fd, 'wb') as stream:
+            fd = None
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+    except BaseException:
+        if fd is not None:
+            os.close(fd)
+        try:
+            os.unlink(str(path))
+        except OSError:
+            pass
+        raise
+
+
+def _publish_no_clobber(source, target):
+    """Atomically give a complete file at source the name target; False if target exists.
+
+    On success source no longer exists. Uses rename on Windows (which never replaces) and a
+    hard link on POSIX; filesystems without hard links fall back to reserving target with an
+    exclusive create and then replacing the reservation.
+    """
+    if os.name == 'nt':
+        try:
+            os.rename(source, target)
+        except FileExistsError:
+            return False
+        return True
+    try:
+        os.link(source, target)
+    except FileExistsError:
+        return False
+    except OSError as exc:
+        if exc.errno not in (errno.EPERM, errno.ENOTSUP, errno.EOPNOTSUPP, errno.EMLINK,
+                             errno.EXDEV, errno.ENOSYS):
+            raise
+        try:
+            os.close(os.open(str(target), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666))
+        except FileExistsError:
+            return False
+        os.replace(source, target)
+        return True
+    os.unlink(source)
+    return True
+
+
+def atomic_write_bytes(path, data, temp=None, overwrite=True):
+    """Durably write data to path; readers see the old file or the complete new one.
+
+    The bytes go to a temporary file in the destination directory (a unique name unless a
+    caller-owned ``temp`` path is given; it must not exist), are flushed and fsynced, and the
+    temporary file is renamed over path. The temporary file is removed on failure. With
+    ``overwrite=False`` an existing path is never replaced (FileExistsError).
+    """
+    path = Path(path)
+    temp = Path(temp) if temp is not None else path.with_name(
+        '.' + path.name + '.' + uuid.uuid4().hex + '.tmp')
+    _write_new_file(temp, data)
+    try:
+        if overwrite:
+            os.replace(temp, path)
+        elif not _publish_no_clobber(temp, path):
+            raise FileExistsError(errno.EEXIST, 'Refusing to overwrite existing file', str(path))
+    except BaseException:
+        try:
+            temp.unlink()
+        except OSError:
+            pass
+        raise
+    _fsync_directory(path.parent)
+
+
+# Advisory lock files with safe stale-owner recovery.
+
+class LockHandle(NamedTuple):
+    path: Path
+    record: bytes
+
+
+def process_alive(pid):
+    """Whether a local process ID is running. Raises OSError when it cannot be determined."""
+    if os.name != 'nt':
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        except PermissionError:
+            return True
+        return True
+    # os.kill(pid, 0) terminates processes on Windows; query a handle instead.
+    import ctypes
+    from ctypes import wintypes
+    kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+    kernel.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+    kernel.OpenProcess.restype = wintypes.HANDLE
+    kernel.GetExitCodeProcess.argtypes = (wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD))
+    kernel.GetExitCodeProcess.restype = wintypes.BOOL
+    kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
+    handle = kernel.OpenProcess(0x1000, False, pid)
+    if not handle:
+        if ctypes.get_last_error() == 87:
+            return False
+        raise OSError('Lock owner cannot be queried')
+    try:
+        status = wintypes.DWORD()
+        if not kernel.GetExitCodeProcess(handle, ctypes.byref(status)):
+            raise OSError('Lock owner status is unavailable')
+        return status.value == 259
+    finally:
+        kernel.CloseHandle(handle)
+
+
+def _lock_record():
+    record = {'nonce': uuid.uuid4().hex, 'hostname': socket.gethostname(), 'pid': os.getpid(),
+              'createdAt': dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat()
+              .replace('+00:00', 'Z')}
+    return (json.dumps(record, sort_keys=True) + '\n').encode('utf-8')
+
+
+def _read_lock(path):
+    """Return (raw bytes for comparison, owner pid, hostname or None) or None if absent.
+
+    Understands the current JSON record plus two legacy shapes: a file holding only a PID,
+    and a directory holding an ``owner`` file with a PID. Raises ValueError if malformed.
+    """
+    legacy_directory = path.is_dir()
+    try:
+        if legacy_directory:
+            raw = b'dir:' + (path / 'owner').read_bytes()
+            text = raw[4:]
+        else:
+            raw = text = path.read_bytes()
+    except FileNotFoundError:
+        if legacy_directory and path.is_dir():
+            raise ValueError('lock owner is missing') from None
+        return None
+    except OSError as exc:
+        raise ValueError('unreadable lock owner') from exc
+    try:
+        decoded = text.decode('utf-8').strip()
+        if re.fullmatch(r'\d+', decoded):
+            pid, host = int(decoded), None
+        else:
+            record = json.loads(decoded)
+            pid, host = record['pid'], record['hostname']
+            if not isinstance(record.get('nonce'), str) or not isinstance(host, str):
+                raise ValueError('malformed lock record')
+    except (UnicodeDecodeError, ValueError, KeyError, TypeError) as exc:
+        raise ValueError('malformed lock record') from exc
+    if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 0:
+        raise ValueError('lock has an invalid process owner')
+    return raw, pid, host
+
+
+def _owner_is_stale(owner):
+    """True only when the owner is verifiably a dead process on this host."""
+    _, pid, host = owner
+    if host is not None and host != socket.gethostname():
+        return False
+    return not process_alive(pid)
+
+
+def _remove_lock_entry(path):
+    if path.is_dir():
+        for child in path.iterdir():
+            if child.name != 'owner' or child.is_symlink() or not child.is_file():
+                raise ValueError('Unexpected content in stale lock directory: ' + str(path))
+        (path / 'owner').unlink()
+        path.rmdir()
+    else:
+        path.unlink()
+
+
+def _take_stale_lock(path, seen, unverifiable):
+    """Remove the stale lock whose raw bytes are ``seen`` without touching a newer lock.
+
+    Recovery is serialized by an exclusive guard file and re-checks the lock under it. The
+    stale lock is then renamed to a unique name and removed only if the renamed entry still
+    holds the bytes judged stale; anything else is put back. Returns True when the caller
+    should retry acquisition and False when another process holds or is recovering the lock.
+    """
+    guard = path.with_name(path.name + '.recover')
+    record = _lock_record()
+    temp = guard.with_name('.' + guard.name + '.' + uuid.uuid4().hex + '.tmp')
+    _write_new_file(temp, record)
+    try:
+        guarded = _publish_no_clobber(temp, guard)
+    finally:
+        if temp.exists():
+            temp.unlink()
+    if not guarded:
+        # A guard left by a crashed recoverer is cleared only if it is still unchanged.
+        try:
+            owner = _read_lock(guard)
+            if owner is None:
+                return True
+            if _owner_is_stale(owner):
+                current = _read_lock(guard)
+                if current is not None and current[0] == owner[0]:
+                    guard.unlink()
+                    return True
+        except (ValueError, OSError, OverflowError):
+            pass
+        return False
+    try:
+        # Under the guard only a dead owner's lock can be judged stale, and a new lock can
+        # appear only once that one is gone, so re-checking here closes the read/rename race.
+        try:
+            current = _read_lock(path)
+        except ValueError:
+            return False
+        if current is None or current[0] != seen:
+            return True
+        aside = path.with_name(path.name + '.stale-' + uuid.uuid4().hex)
+        try:
+            os.rename(path, aside)
+        except FileNotFoundError:
+            return True
+        try:
+            moved = _read_lock(aside)
+        except ValueError:
+            moved = None
+        if moved is not None and moved[0] == seen:
+            _remove_lock_entry(aside)
+            return True
+        # Another process's lock was moved: put it back without replacing a newer lock.
+        try:
+            if aside.is_dir():
+                os.rename(aside, path)
+                restored = True
+            else:
+                restored = _publish_no_clobber(aside, path)
+        except OSError:
+            restored = False
+        if not restored:
+            raise ValueError(unverifiable + ' (displaced lock kept at ' + str(aside) + ')')
+        return False
+    finally:
+        try:
+            if guard.read_bytes() == record:
+                guard.unlink()
+        except OSError:
+            pass
+
+
+def acquire_lock(path, busy, unverifiable):
+    """Create the lock file at path or raise ValueError(busy / unverifiable).
+
+    The lock records a nonce, hostname, PID and timestamp. A lock whose owner is verifiably
+    dead on this host is recovered safely; a live, foreign or unreadable owner is never removed.
+    """
+    path = Path(path)
+    record = _lock_record()
+    for _ in range(3):
+        temp = path.with_name('.' + path.name + '.' + uuid.uuid4().hex + '.tmp')
+        _write_new_file(temp, record)
+        try:
+            if _publish_no_clobber(temp, path):
+                _fsync_directory(path.parent)
+                return LockHandle(path, record)
+        finally:
+            if temp.exists():
+                temp.unlink()
+        try:
+            owner = _read_lock(path)
+            if owner is None:
+                continue
+            stale = _owner_is_stale(owner)
+        except (ValueError, OSError, OverflowError) as exc:
+            raise ValueError(unverifiable + ' (lock: ' + str(path) + ')') from exc
+        if not stale:
+            raise ValueError(busy)
+        if not _take_stale_lock(path, owner[0], unverifiable):
+            raise ValueError(busy)
+    raise ValueError(busy)
+
+
+def release_lock(handle):
+    """Remove the lock only if it still holds this owner's record."""
+    try:
+        if handle.path.read_bytes() == handle.record:
+            handle.path.unlink()
+    except OSError:
+        pass
 
 
 def local_path(base, reference, boundary):
@@ -406,7 +734,7 @@ def validate_foundation(design, schemas=None):
             if target and target.name == 'LESSON.md' and fragment:
                 if fragment not in lessons:
                     errors.append(str(path) + ': unknown lesson anchor ' + fragment)
-    return {'status': 'fail' if errors else 'pass', 'version': VERSION,
+    return {'status': 'fail' if errors else 'pass', 'version': package_version(),
             'checkedFiles': checked, 'lessons': len(lessons), 'profiles': len(profiles),
             'errors': errors, 'warnings': warnings,
             'scope': 'Offline contract integrity; not fresh Figma/runtime evidence or approval.'}

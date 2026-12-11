@@ -5,9 +5,11 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
+import kkdesign_core as core
 import kkdesign_task as tasks
 from materialize_example import materialize
 
@@ -136,6 +138,52 @@ class DesignTaskTests(unittest.TestCase):
         handoff_path.write_text(json.dumps(handoff), encoding='utf-8')
         result = tasks.update_handoff(self.project, 'settings-review', handoff_path, 'design_delivered')
         self.assertEqual(result['taskStatus'], 'design_delivered')
+        self.assertEqual(tasks.check_task(self.project, 'settings-review')['evidenceRecords'], 1)
+
+    def _in_progress_handoff(self):
+        handoff_path = Path(self.temp.name) / 'handoff.json'
+        handoff_path.write_text(json.dumps({'frameLinks': [], 'createdNodeIds': [], 'modifiedNodeIds': [],
+                                            'checks': [], 'remainingGaps': ['synthetic gap']}),
+                                encoding='utf-8')
+        return handoff_path
+
+    def test_leftover_temporary_file_does_not_block_handoff(self):
+        self.begin()
+        task_dir = self.project / 'design/tasks/settings-review'
+        (task_dir / 'task.json.tmp').write_text('left by an interrupted older writer', encoding='utf-8')
+        result = tasks.update_handoff(self.project, 'settings-review', self._in_progress_handoff(), 'in_progress')
+        self.assertEqual(result['status'], 'updated')
+        task = json.loads((task_dir / 'task.json').read_text(encoding='utf-8'))
+        self.assertEqual(task['handoff']['remainingGaps'], ['synthetic gap'])
+        self.assertEqual(tasks.check_task(self.project, 'settings-review')['status'], 'checked')
+
+    def test_failed_handoff_write_keeps_previous_task_record(self):
+        self.begin()
+        task_dir = self.project / 'design/tasks/settings-review'
+        before = (task_dir / 'task.json').read_bytes()
+        with mock.patch.object(core.os, 'replace', side_effect=OSError('simulated interruption')):
+            with self.assertRaisesRegex(OSError, 'simulated interruption'):
+                tasks.update_handoff(self.project, 'settings-review', self._in_progress_handoff(), 'in_progress')
+        self.assertEqual((task_dir / 'task.json').read_bytes(), before)
+        self.assertEqual(sorted(path.name for path in task_dir.iterdir()), ['task.json'])
+
+    def test_failed_evidence_write_leaves_no_partial_record(self):
+        self.begin()
+        task_dir = self.project / 'design/tasks/settings-review'
+        payload_path = Path(self.temp.name) / 'payload.json'
+        payload_path.write_text(json.dumps({'observation': 'synthetic fixture only'}), encoding='utf-8')
+
+        def interrupted_write(stream_fd, *args, **kwargs):
+            raise OSError('simulated disk failure')
+
+        with mock.patch.object(core.os, 'fsync', side_effect=interrupted_write):
+            with self.assertRaisesRegex(OSError, 'simulated disk failure'):
+                tasks.add_evidence(self.project, 'settings-review', 'audit', 'Synthetic evidence only.',
+                                   payload_path, [])
+        self.assertEqual(sorted(path.name for path in task_dir.iterdir()), ['task.json'])
+        recorded = tasks.add_evidence(self.project, 'settings-review', 'audit', 'Synthetic evidence only.',
+                                      payload_path, [])
+        self.assertTrue(recorded['evidence'].endswith('evidence-0001.json'))
         self.assertEqual(tasks.check_task(self.project, 'settings-review')['evidenceRecords'], 1)
 
     @unittest.skipUnless(shutil.which('node'), 'Node.js is optional for the Plugin API helper regression test')

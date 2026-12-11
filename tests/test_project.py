@@ -1,7 +1,9 @@
 import json
 from pathlib import Path
+import socket
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 import subprocess
@@ -352,6 +354,96 @@ class ProjectLifecycleTests(unittest.TestCase):
         finally:
             project._release_lock(lock)
         self.assertFalse((self.root / 'DESIGN.md').exists())
+
+    @staticmethod
+    def dead_pid():
+        finished = subprocess.run([sys.executable, '-c', 'import os; print(os.getpid())'],
+                                  capture_output=True, text=True, check=True)
+        return int(finished.stdout)
+
+    def lock_path(self):
+        path = self.root / '.kkdesign-kit/project/lock'
+        path.parent.mkdir(parents=True, exist_ok=True)
+        return path
+
+    def test_stale_lock_from_crashed_owner_is_recovered(self):
+        plan = self.plan()
+        lock = self.lock_path()
+        for stale in ((json.dumps({'nonce': 'n' * 32, 'hostname': socket.gethostname(), 'pid': self.dead_pid(),
+                                   'createdAt': '2026-01-01T00:00:00Z'}) + '\n'),
+                      str(self.dead_pid()) + '\n'):
+            with self.subTest(stale=stale):
+                lock.write_text(stale, encoding='utf-8')
+                held = project._acquire_lock(self.root)
+                record = json.loads(lock.read_text(encoding='utf-8'))
+                self.assertEqual(record['pid'], project.os.getpid())
+                self.assertEqual(record['hostname'], socket.gethostname())
+                self.assertRegex(record['nonce'], '^[0-9a-f]{32}$')
+                self.assertIn('createdAt', record)
+                project._release_lock(held)
+                self.assertFalse(lock.exists())
+        lock.write_text(str(self.dead_pid()) + '\n', encoding='utf-8')
+        self.assertEqual(project.apply_plan(self.root, plan['id'])['status'], 'applied')
+        self.assertEqual(sorted(path.name for path in lock.parent.iterdir()
+                                if path.name.startswith('lock')), [])
+
+    def test_unverifiable_or_foreign_lock_is_never_removed(self):
+        lock = self.lock_path()
+        for content, message in (('not a lock record', 'cannot be verified'),
+                                 (json.dumps({'nonce': 'n' * 32, 'hostname': socket.gethostname() + '-other',
+                                              'pid': self.dead_pid(), 'createdAt': 'x'}), 'in progress')):
+            with self.subTest(content=content):
+                lock.write_text(content, encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, message):
+                    project._acquire_lock(self.root)
+                self.assertEqual(lock.read_text(encoding='utf-8'), content)
+
+    def test_release_never_removes_a_lock_taken_over_by_another_owner(self):
+        held = project._acquire_lock(self.root)
+        replacement = json.dumps({'nonce': 'x' * 32, 'hostname': socket.gethostname(), 'pid': 1,
+                                  'createdAt': 'x'})
+        held.path.write_text(replacement, encoding='utf-8')
+        project._release_lock(held)
+        self.assertEqual(held.path.read_text(encoding='utf-8'), replacement)
+        held.path.unlink()
+
+    def test_concurrent_processes_recovering_a_stale_lock_yield_one_holder(self):
+        lock = self.lock_path()
+        lock.write_text(json.dumps({'nonce': 'n' * 32, 'hostname': socket.gethostname(),
+                                    'pid': self.dead_pid(), 'createdAt': 'x'}), encoding='utf-8')
+        gate = Path(self.temp.name) / 'gate'
+        gate.mkdir()
+        code = (
+            "import sys, time; from pathlib import Path\n"
+            "sys.path.insert(0, sys.argv[1]); import kkdesign_project as project\n"
+            "gate = Path(sys.argv[3]); (gate / ('ready-' + sys.argv[4])).touch()\n"
+            "while not (gate / 'go').exists(): time.sleep(0.002)\n"
+            "try:\n"
+            "    held = project._acquire_lock(sys.argv[2])\n"
+            "except ValueError as exc:\n"
+            "    print('refused: ' + str(exc)); sys.exit(0)\n"
+            "print('acquired', flush=True); time.sleep(2); project._release_lock(held)\n")
+        workers = [subprocess.Popen([sys.executable, '-c', code, str(Path(project.__file__).parent),
+                                     str(self.root), str(gate), str(index)],
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                   for index in range(6)]
+        try:
+            deadline = time.monotonic() + 60
+            while len(list(gate.glob('ready-*'))) < len(workers):
+                self.assertLess(time.monotonic(), deadline, 'workers did not start')
+                time.sleep(0.01)
+            (gate / 'go').touch()
+            outputs = [worker.communicate(timeout=60) for worker in workers]
+        finally:
+            for worker in workers:
+                if worker.poll() is None:
+                    worker.kill()
+        lines = [out.strip() for out, _ in outputs]
+        self.assertEqual(lines.count('acquired'), 1, outputs)
+        self.assertTrue(all(line == 'acquired' or line == 'refused: Another lifecycle update is in progress'
+                            for line in lines), outputs)
+        self.assertFalse(lock.exists())
+        self.assertEqual([path.name for path in lock.parent.iterdir()], [])
 
     def test_process_death_during_refresh_recovers_previous_valid_kit(self):
         initial = self.plan()

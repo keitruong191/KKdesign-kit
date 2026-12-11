@@ -1,12 +1,13 @@
-import copy
 import json
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
+import kkdesign_core as core
 from kkdesign_core import build_lesson_index, save, validate_foundation
 from materialize_example import materialize
 
@@ -164,6 +165,58 @@ class FoundationTests(unittest.TestCase):
         result = subprocess.run([sys.executable, str(script), 'validate', '--design', str(self.design)], capture_output=True, text=True)
         self.assertEqual(result.returncode, 1)
         self.assertEqual(json.loads(result.stdout)['status'], 'fail')
+
+    def test_validate_reports_the_package_version_from_the_manifest(self):
+        manifest = json.loads((Path(__file__).resolve().parents[1] / 'manifest.json').read_text(encoding='utf-8'))
+        self.assertEqual(self.result()['version'], manifest['version'])
+
+
+class AtomicWriteTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.temp.name)
+        self.path = self.dir / 'value.json'
+        self.path.write_bytes(b'old\n')
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_json_bytes_keeps_existing_serialization(self):
+        value = {'b': 'é', 'a': [1]}
+        self.assertEqual(core.json_bytes(value), (json.dumps(value, ensure_ascii=False, indent=2) + '\n').encode('utf-8'))
+        self.assertEqual(core.json_bytes(value, sort_keys=True), '{\n  "a": [\n    1\n  ],\n  "b": "é"\n}\n'.encode('utf-8'))
+        self.assertEqual(core.sha256(b''), 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855')
+
+    def test_replaces_contents_without_leaving_temporary_files(self):
+        core.atomic_write_bytes(self.path, b'new\n')
+        self.assertEqual(self.path.read_bytes(), b'new\n')
+        self.assertEqual([item.name for item in self.dir.iterdir()], ['value.json'])
+
+    def test_failed_write_keeps_old_contents_and_removes_temporary_file(self):
+        for target, error in (('replace', OSError('replace failed')), ('fsync', OSError('fsync failed'))):
+            with self.subTest(target=target):
+                with mock.patch.object(core.os, target, side_effect=error):
+                    with self.assertRaises(OSError):
+                        core.save(self.path, {'new': True})
+                self.assertEqual(self.path.read_bytes(), b'old\n')
+                self.assertEqual([item.name for item in self.dir.iterdir()], ['value.json'])
+
+    def test_no_overwrite_mode_refuses_existing_file(self):
+        with self.assertRaises(FileExistsError):
+            core.atomic_write_bytes(self.path, b'new\n', overwrite=False)
+        self.assertEqual(self.path.read_bytes(), b'old\n')
+        fresh = self.dir / 'fresh.json'
+        core.atomic_write_bytes(fresh, b'fresh\n', overwrite=False)
+        self.assertEqual(fresh.read_bytes(), b'fresh\n')
+        self.assertEqual(sorted(item.name for item in self.dir.iterdir()), ['fresh.json', 'value.json'])
+
+    def test_named_temporary_file_is_exclusive_and_owned_by_the_caller(self):
+        temp = self.dir / 'value.json.plan-temp'
+        temp.write_bytes(b'foreign')
+        with self.assertRaises(FileExistsError):
+            core.atomic_write_bytes(self.path, b'new\n', temp=temp)
+        self.assertEqual(temp.read_bytes(), b'foreign')
+        self.assertEqual(self.path.read_bytes(), b'old\n')
 
 
 if __name__ == '__main__':
