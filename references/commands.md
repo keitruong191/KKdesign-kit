@@ -22,14 +22,14 @@ External tools only after the specific tool is connected and tested.
 | review | Available | UX, visual, accessibility and DS findings; no edits. | [review.md](review.md) |
 | prototype | Available on explicit request; Figma needs its authenticated tool, HTML a local file/browser, React a suitable runtime and DS | Create or edit one selected prototype target: Figma, HTML or React. | [prototype.md](prototype.md), then [prototype-web.md](prototype-web.md) for HTML/React only |
 | learn | Available | Capture feedback and lessons with evidence; regenerate the index. | [learn.md](learn.md) |
-| package | Available | Build a versioned portable ZIP; verify extracted resources and checksums. | [packaging.md](packaging.md) |
+| package | Maintainer only | Build a portable ZIP for inspection or archive; not an install, Setup or release channel. | [packaging.md](packaging.md) |
 
 Helper-dependent commands need a verified runtime and the launcher in
 [helpers.md](helpers.md); a missing or untrusted runtime reports
 Setup/inspection required. Plugin install, update and removal use the host's
 native plugin controls ([Claude](../docs/claude-marketplace.md),
-[Codex](../docs/codex-marketplace.md)); the old `scripts/kkdesign_install.py`
-lifecycle is only for [legacy standalone copies](../docs/legacy-maintenance.md).
+[Codex](../docs/codex-marketplace.md)); the standalone `update`, `rollback`
+and `uninstall` lifecycle is legacy, for [existing standalone copies](../docs/legacy-maintenance.md) only.
 
 Load extra docs only when needed: [contracts](../docs/contracts.md) for a
 contract question, [product profiles](../docs/product-profiles.md) for profile

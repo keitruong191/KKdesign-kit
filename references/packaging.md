@@ -1,11 +1,13 @@
 # Package the kit
 
-For provider marketplace artifacts, use the maintainer builders and native
-review flows for [Claude Code](../docs/claude-marketplace.md) and
-[Codex](../docs/codex-marketplace.md).
-It reuses this package's canonical allowlisted resources. The portable package
-and release workflow below are legacy and are not a plugin installation or
-Setup fallback. Building an artifact does not authorize release/publication.
+`package` is a maintainer-only command. It builds a portable ZIP of this
+package's canonical allowlisted resources for inspection or archiving; it is not
+a plugin installation, Setup fallback, release or publication channel. Provider
+marketplace artifacts use the maintainer builders and native review flows for
+[Claude Code](../docs/claude-marketplace.md) and [Codex](../docs/codex-marketplace.md).
+The standalone `update`/`rollback`/`uninstall` lifecycle
+([legacy maintenance](../docs/legacy-maintenance.md)) and the release workflow
+below are legacy.
 
 Run the package command through the verified runtime prepared by Setup, using
 the `$KK` launcher from [helpers.md](helpers.md) (Windows: its PowerShell form):
@@ -17,10 +19,9 @@ $KK kkdesign_install package --output "$OUTPUT_ZIP"
 Ask for an output location only when none can be inferred from the user's request.
 Output must be outside the installed skill. Existing files are never overwritten.
 The archive contains a single `kkdesign-kit/` directory and `bundle.json` with
-SHA-256 for every payload file. Installed-plugin helper invocation requires the verified private runtime, with
-no system Python, activation or special CWD. Creating a portable artifact does
-not install a plugin or authorize a standalone distribution fallback. Resource
-selection and its privacy limits are described below.
+SHA-256 for every payload file. Helper invocation needs no system Python,
+activation or special CWD. Resource selection and its privacy limits are
+described below.
 
 ## Verify after clean extraction
 
@@ -56,8 +57,8 @@ python3 -I -B scripts/kkdesign_install.py package --output "$OUTPUT_ZIP"
 python3 -I -B "$EXTRACTED_SKILL_DIR/scripts/kkdesign_install.py" verify --source "$EXTRACTED_SKILL_DIR"
 ```
 
-These packaging/verification operations use the standard library. They do not
-establish runtime readiness or permission to install or publish.
+These packaging/verification operations use the standard library and do not
+establish runtime readiness.
 
 ## Historical release workflow
 
@@ -107,5 +108,5 @@ alone do not define the archive's contents.
 
 Local assistant state and development sessions belong outside Git tracking.
 Ignoring a path does not remove existing tracked files or historical commits.
-A project archive/export needs its own explicit content scope and distribution
-authorization; `package` grants neither and never uploads an artifact.
+A project archive/export needs its own explicit content scope; `package` never
+uploads an artifact.

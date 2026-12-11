@@ -208,7 +208,7 @@ namespaced skill command.
 | `review` | Report UX, visual and DS findings; edit only when requested. | [Review](references/review.md) |
 | `prototype` | Create or change an explicitly requested Figma, HTML or React prototype. | [Prototype](references/prototype.md) |
 | `learn` | Capture feedback and evidence-backed lessons without rewriting history. | [Learning](references/learn.md) |
-| `package` | Build a portable skill ZIP with a manifest and checksums. | [Packaging](references/packaging.md) |
+| `package` | Maintainer only: build a portable skill ZIP with a manifest and checksums (not an install channel). | [Packaging](references/packaging.md) |
 
 </details>
 

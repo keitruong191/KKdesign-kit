@@ -17,9 +17,6 @@
     "command-menu",
     "package",
     "installation-inspection",
-    "update",
-    "rollback",
-    "uninstall",
     "init",
     "refresh",
     "source-adapters",
@@ -40,6 +37,17 @@
     "windows-python-bootstrap",
     "standalone-migration"
   ],
+  "maintainerOnly": [
+    "package"
+  ],
+  "legacy": {
+    "standaloneLifecycle": [
+      "update",
+      "rollback",
+      "uninstall"
+    ],
+    "guide": "docs/legacy-maintenance.md"
+  },
   "planned": [
     "optional-hooks"
   ],
