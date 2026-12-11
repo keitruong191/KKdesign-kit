@@ -50,3 +50,38 @@ SHA-256 covers the installed skill tree and the transport checksum covers the
 ZIP. They detect corruption or modification but are not publisher signatures
 and do not establish authenticity. Acquire from a trusted source.
 
+## Historical source-only maintainer commands
+
+These Python 3.9+ commands are retained for source-checkout or historical portable
+bundle maintenance. They are not the installed-plugin package/verify route and
+must not be used as a plugin Setup or distribution fallback:
+
+```sh
+python3 -I -B scripts/kkdesign_install.py package --output "$OUTPUT_ZIP"
+python3 -I -B "$EXTRACTED_SKILL_DIR/scripts/kkdesign_install.py" verify --source "$EXTRACTED_SKILL_DIR"
+```
+
+These packaging/verification operations use the standard library and do not
+establish runtime readiness.
+
+## Historical release workflow
+
+The repository's manually dispatched `Approved portable release` workflow runs
+only from `main` after PR review/merge. It builds the `0.5.0a3` ZIP and transport
+`.sha256` outside the source, uploads temporary workflow artifacts, and exercises
+actual loopback HTTP downloads on Ubuntu and macOS for both harnesses/scopes,
+fresh-shell helpers, update, rollback and uninstall. The final job uses the
+`release-approval` environment: configure required reviewers in repository
+settings before dispatch. It creates a new **draft** release for `v0.5.0a3` and
+refuses an existing release; it never overwrites assets. Draft creation is not
+publication. This PR does not authorize dispatch, tag creation or publication.
+This historical workflow is not the marketplace release path. Do not dispatch it
+or publish a curl/standalone installation channel for marketplace onboarding.
+Owner-approved marketplace publication and exact native install verification
+remain separate pending work in the [handoff](verification/onboarding.md).
+
+For the same real-download check locally, run
+`python3 -B scripts/smoke_bootstrap.py` from the source checkout. It uses only
+synthetic temporary projects/homes and actual pip provisioning. Its loopback
+transport override is `KKDESIGN_BOOTSTRAP_TEST_BASE_URL`; this is maintainer
+verification, not evidence of public release availability or native discovery.
