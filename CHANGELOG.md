@@ -36,6 +36,10 @@
   `claude plugin validate --strict` on the plugin and marketplace manifests
   and on the built Claude marketplace. It needs no login or API key. The
   marketplace manifest gains `metadata.description`, which `--strict` requires.
+- A weekly `Scheduled network smoke` workflow (also manual) runs
+  `smoke_posix_setup.py` and `smoke_standalone_migration.py` on Linux and
+  macOS. They download pinned runtimes but use no credentials, and never run
+  on pull requests.
 
 ## 0.5.0a3 — Setup integrity fix prerelease
 
