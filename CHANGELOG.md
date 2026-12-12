@@ -26,6 +26,14 @@
   every platform.
 - `validate` reports the package version from `manifest.json`.
 
+### Project kit
+
+- `init` and `refresh` accept `--agent-pointer AGENTS.md` / `--agent-pointer
+  CLAUDE.md`, given only with the user's consent. The plan adds a short block
+  between `kkdesign-kit:pointer` markers that points agents to PRODUCT.md and
+  DESIGN.md, keeping the rest of the file. `refresh` updates an existing block
+  in place. The block is written only on `apply` and can be rolled back.
+
 ### CI
 
 - Add a lint job (`ruff check`, `compileall`), Python 3.13 in the test

@@ -489,5 +489,101 @@ class ProjectLifecycleTests(unittest.TestCase):
                 self.assertNotIn('synthetic-private-value', str(error.exception))
                 self.assertFalse((self.root / '.kkdesign-kit/project/plans').exists())
 
+
+class AgentPointerTests(unittest.TestCase):
+    """Consented AGENTS.md/CLAUDE.md pointer blocks go through plan and apply."""
+
+    setUp = ProjectLifecycleTests.setUp
+    tearDown = ProjectLifecycleTests.tearDown
+    write_source = ProjectLifecycleTests.write_source
+
+    def pointer_plan(self, refresh=False, pointers=None):
+        self.config.write_text(json.dumps({'sources': self.declarations}), encoding='utf-8')
+        return project._plan(self.root, self.config, None, None, refresh, pointers)
+
+    def test_pointer_is_added_to_a_missing_file_only_after_apply(self):
+        plan = self.pointer_plan(pointers=['AGENTS.md'])
+        change = next(item for item in plan['changes'] if item['path'] == 'AGENTS.md')
+        self.assertEqual(change['action'], 'add')
+        self.assertFalse((self.root / 'AGENTS.md').exists())
+        project.apply_plan(self.root, plan['id'])
+        text = (self.root / 'AGENTS.md').read_text(encoding='utf-8')
+        self.assertEqual(text, project.POINTER_BLOCK)
+        self.assertIn('[PRODUCT.md](PRODUCT.md)', text)
+        self.assertIn('[DESIGN.md](DESIGN.md)', text)
+        self.assertFalse((self.root / 'CLAUDE.md').exists())
+
+    def test_existing_agent_file_content_is_preserved(self):
+        original = '# Team rules\n\nUse tabs.\n'
+        (self.root / 'CLAUDE.md').write_text(original, encoding='utf-8')
+        plan = self.pointer_plan(pointers=['CLAUDE.md'])
+        self.assertEqual(next(item for item in plan['changes'] if item['path'] == 'CLAUDE.md')['action'], 'update')
+        self.assertFalse(plan['conflicts'])
+        project.apply_plan(self.root, plan['id'])
+        text = (self.root / 'CLAUDE.md').read_text(encoding='utf-8')
+        self.assertTrue(text.startswith(original))
+        self.assertEqual(text, original + '\n' + project.POINTER_BLOCK)
+
+    def test_refresh_updates_the_block_in_place_without_duplicating(self):
+        (self.root / 'AGENTS.md').write_text('Intro.\n', encoding='utf-8')
+        project.apply_plan(self.root, self.pointer_plan(pointers=['AGENTS.md'])['id'])
+        agents = self.root / 'AGENTS.md'
+        stale = agents.read_text(encoding='utf-8').replace('Before UI', 'Old text before UI')
+        agents.write_text(stale + 'Outro.\n', encoding='utf-8')
+        # Refresh without the flag still maintains an existing block.
+        refresh = self.pointer_plan(refresh=True)
+        self.assertEqual(next(item for item in refresh['changes'] if item['path'] == 'AGENTS.md')['action'], 'update')
+        project.apply_plan(self.root, refresh['id'])
+        text = agents.read_text(encoding='utf-8')
+        self.assertEqual(text, 'Intro.\n\n' + project.POINTER_BLOCK + 'Outro.\n')
+        self.assertEqual(text.count(project.POINTER_START), 1)
+        again = self.pointer_plan(refresh=True, pointers=['AGENTS.md'])
+        self.assertEqual(next(item for item in again['changes'] if item['path'] == 'AGENTS.md')['action'], 'unchanged')
+        project.apply_plan(self.root, again['id'])
+        self.assertEqual(agents.read_text(encoding='utf-8'), text)
+
+    def test_declined_consent_plans_and_writes_no_agent_file(self):
+        (self.root / 'CLAUDE.md').write_text('Mine.\n', encoding='utf-8')
+        plan = self.pointer_plan()
+        self.assertFalse({'AGENTS.md', 'CLAUDE.md'} & {item['path'] for item in plan['changes']})
+        project.apply_plan(self.root, plan['id'])
+        self.assertFalse((self.root / 'AGENTS.md').exists())
+        self.assertEqual((self.root / 'CLAUDE.md').read_text(encoding='utf-8'), 'Mine.\n')
+
+    def test_agent_file_edited_after_planning_blocks_apply(self):
+        (self.root / 'AGENTS.md').write_text('Before.\n', encoding='utf-8')
+        plan = self.pointer_plan(pointers=['AGENTS.md'])
+        (self.root / 'AGENTS.md').write_text('Changed meanwhile.\n', encoding='utf-8')
+        with self.assertRaises(ValueError):
+            project.apply_plan(self.root, plan['id'])
+        self.assertEqual((self.root / 'AGENTS.md').read_text(encoding='utf-8'), 'Changed meanwhile.\n')
+
+    def test_malformed_markers_and_unknown_targets_are_rejected(self):
+        (self.root / 'AGENTS.md').write_text(project.POINTER_START + '\nno end\n', encoding='utf-8')
+        with self.assertRaises(ValueError):
+            self.pointer_plan()
+        with self.assertRaises(ValueError):
+            self.pointer_plan(pointers=['README.md'])
+
+    def test_rollback_restores_the_original_agent_file(self):
+        (self.root / 'CLAUDE.md').write_bytes(b'Windows rules.\r\n')
+        plan = self.pointer_plan(pointers=['CLAUDE.md'])
+        project.apply_plan(self.root, plan['id'])
+        crlf_block = project.POINTER_BLOCK.replace('\n', '\r\n').encode('utf-8')
+        self.assertEqual((self.root / 'CLAUDE.md').read_bytes(), b'Windows rules.\r\n\r\n' + crlf_block)
+        project.rollback(self.root, plan['id'])
+        self.assertEqual((self.root / 'CLAUDE.md').read_bytes(), b'Windows rules.\r\n')
+
+    def test_cli_flag_stages_the_pointer(self):
+        self.config.write_text(json.dumps({'sources': self.declarations}), encoding='utf-8')
+        with mock.patch('builtins.print') as printed:
+            code = project.main(['init', '--project', str(self.root), '--sources', str(self.config),
+                                 '--agent-pointer', 'AGENTS.md'])
+        self.assertEqual(code, 0)
+        result = json.loads(printed.call_args[0][0])
+        self.assertIn('AGENTS.md', {item['path'] for item in result['changes']})
+        self.assertFalse((self.root / 'AGENTS.md').exists())
+
+
 if __name__ == '__main__':
     unittest.main()
