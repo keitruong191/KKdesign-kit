@@ -32,7 +32,11 @@ Codex CLI 0.167.0 accepts both a slash-named branch and an immutable commit for
 take the Codex commit for `0.5.0a3` from the published record and use it as
 `--ref`. If the record does not list that version, stop and ask the owner.
 Claude Code 2.1.308 accepts a named `#ref` branch and rejects raw SHAs as
-nonexistent branch names. Do not create a fake SHA-named branch.
+nonexistent branch names. Do not create a fake SHA-named branch. Claude Code
+2.1.346 also accepts a tag as `#ref` (measured against a public repository's
+tag: the clone HEAD matched the tagged commit). From the next release, the
+release workflow creates `v<version>-claude` and `v<version>-codex` tags on the
+published snapshots; see [release tags](installation.md#release-tags-from-the-next-release).
 
 For Claude on the measured POSIX surface, keep registration, the expected-HEAD
 gate and installation in one fail-fast chain:

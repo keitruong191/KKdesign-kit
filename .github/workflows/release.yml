@@ -2,6 +2,15 @@ name: Approved portable release
 
 on:
   workflow_dispatch:
+    inputs:
+      claude_distribution_commit:
+        description: 'Optional: full SHA of the published Claude Code marketplace snapshot to tag v<version>-claude'
+        required: false
+        default: ''
+      codex_distribution_commit:
+        description: 'Optional: full SHA of the published Codex marketplace snapshot to tag v<version>-codex'
+        required: false
+        default: ''
 
 concurrency:
   group: release
@@ -70,15 +79,48 @@ jobs:
         with:
           name: kkdesign-kit-${{ needs.package.outputs.version }}-release-assets
           path: release-assets
-      - name: Create a new draft only; never overwrite a release
+      - name: Tag the release; never move or overwrite a tag or release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_COMMIT: ${{ github.sha }}
           VERSION: ${{ needs.package.outputs.version }}
+          CLAUDE_COMMIT: ${{ inputs.claude_distribution_commit }}
+          CODEX_COMMIT: ${{ inputs.codex_distribution_commit }}
         run: |
+          set -euo pipefail
+          # Check everything before creating anything.
           if gh release view "v$VERSION" >/dev/null 2>&1; then
             echo "Release v$VERSION already exists; refusing to overwrite it." >&2
             exit 1
           fi
-          gh release create "v$VERSION" release-assets/* --target "$RELEASE_COMMIT" --draft --title "KKdesign-kit $VERSION" --notes 'Portable package and pinned bootstrap. Publish only after owner approval and release verification.'
+          tags=("v$VERSION=$RELEASE_COMMIT")
+          check_snapshot() {  # provider, commit, catalog path, version filter
+            [[ "$2" =~ ^[0-9a-f]{40}$ ]] || { echo "$1 distribution commit must be a full lowercase SHA." >&2; exit 1; }
+            found=$(gh api "repos/$GH_REPO/contents/$3?ref=$2" --jq .content | base64 -d | python3 -c "import json,sys; print(json.load(sys.stdin)$4)")
+            [ "$found" = "$VERSION" ] || { echo "$1 snapshot $2 is version $found, not $VERSION." >&2; exit 1; }
+            tags+=("v$VERSION-$1=$2")
+          }
+          if [ -n "$CLAUDE_COMMIT" ]; then
+            check_snapshot claude "$CLAUDE_COMMIT" .claude-plugin/marketplace.json "['plugins'][0]['version']"
+          fi
+          if [ -n "$CODEX_COMMIT" ]; then
+            check_snapshot codex "$CODEX_COMMIT" plugins/kkdesign-kit/.codex-plugin/plugin.json "['version']"
+          fi
+          for entry in "${tags[@]}"; do
+            if gh api "repos/$GH_REPO/git/ref/tags/${entry%%=*}" >/dev/null 2>&1; then
+              echo "Tag ${entry%%=*} already exists; refusing to move it." >&2
+              exit 1
+            fi
+          done
+          for entry in "${tags[@]}"; do
+            gh api --method POST "repos/$GH_REPO/git/refs" -f "ref=refs/tags/${entry%%=*}" -f "sha=${entry#*=}" >/dev/null
+            echo "Created tag ${entry%%=*} at ${entry#*=}"
+          done
+      - name: Create a new draft only; never overwrite a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.package.outputs.version }}
+        run: |
+          gh release create "v$VERSION" release-assets/* --verify-tag --draft --title "KKdesign-kit $VERSION" --notes 'Portable package and pinned bootstrap. Publish only after owner approval and release verification.'

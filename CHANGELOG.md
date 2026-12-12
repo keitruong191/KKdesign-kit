@@ -40,6 +40,11 @@
   `smoke_posix_setup.py` and `smoke_standalone_migration.py` on Linux and
   macOS. They download pinned runtimes but use no credentials, and never run
   on pull requests.
+- The release workflow, after approval, creates the tag `v<version>` on the
+  released source commit and, when given the published marketplace snapshot
+  commits, `v<version>-claude` and `v<version>-codex`. It refuses to move an
+  existing tag. The draft release uses `--verify-tag`. From the next release,
+  install commands will use these tags; `0.5.0a3` has none.
 
 ## 0.5.0a3 — Setup integrity fix prerelease
 
