@@ -1,0 +1,115 @@
+{
+  "schemaVersion": "1.0.0",
+  "kind": "source-registry",
+  "sources": [
+    {
+      "id": "figma-example",
+      "provider": "figma",
+      "location": "https://www.figma.com/design/EXAMPLEKEY123/Example-Library",
+      "revision": "example-revision-1",
+      "contentHash": "405ffb875a12d8de25d54bd65d5cd7af74a6be44664d2b04fcf24099c3f6c550",
+      "capturedAt": "2026-01-01T00:00:00Z",
+      "coverage": {
+        "tokens": "available",
+        "styles": "empty",
+        "components": "available",
+        "variants": "empty",
+        "modes": "available"
+      },
+      "limitations": [],
+      "assets": {
+        "tokens": [
+          {
+            "id": "variable-1",
+            "name": "color/brand",
+            "sourceId": "figma-example",
+            "data": {
+              "resolvedType": "COLOR",
+              "valuesByMode": {
+                "mode-1": {
+                  "r": 0.1,
+                  "g": 0.2,
+                  "b": 0.3,
+                  "a": 1
+                }
+              }
+            }
+          }
+        ],
+        "styles": [],
+        "components": [
+          {
+            "id": "1:2",
+            "name": "Example button",
+            "sourceId": "figma-example",
+            "data": {
+              "key": "example-component-key",
+              "node_id": "1:2",
+              "name": "Example button"
+            }
+          }
+        ],
+        "variants": [],
+        "modes": [
+          {
+            "id": "collection-1/mode-1",
+            "name": "Light",
+            "sourceId": "figma-example",
+            "data": {
+              "collectionId": "collection-1",
+              "modeId": "mode-1"
+            }
+          }
+        ]
+      },
+      "transport": "plugin-capture"
+    }
+  ],
+  "assets": {
+    "tokens": [
+      {
+        "id": "variable-1",
+        "name": "color/brand",
+        "sourceId": "figma-example",
+        "data": {
+          "resolvedType": "COLOR",
+          "valuesByMode": {
+            "mode-1": {
+              "r": 0.1,
+              "g": 0.2,
+              "b": 0.3,
+              "a": 1
+            }
+          }
+        }
+      }
+    ],
+    "styles": [],
+    "components": [
+      {
+        "id": "1:2",
+        "name": "Example button",
+        "sourceId": "figma-example",
+        "data": {
+          "key": "example-component-key",
+          "node_id": "1:2",
+          "name": "Example button"
+        }
+      }
+    ],
+    "variants": [],
+    "modes": [
+      {
+        "id": "collection-1/mode-1",
+        "name": "Light",
+        "sourceId": "figma-example",
+        "data": {
+          "collectionId": "collection-1",
+          "modeId": "mode-1"
+        }
+      }
+    ]
+  },
+  "precedence": "later-source-wins",
+  "overrides": []
+}

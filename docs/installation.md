@@ -23,7 +23,8 @@ codex plugin marketplace add https://github.com/keitruong191/KKdesign-kit.git --
 codex plugin add kkdesign-kit@kkdesign-kit-codex
 ```
 
-This source is pinned to the immutable a3 distribution commit.
+This source is pinned to the immutable a3 distribution commit. Open a new
+Codex session after installation.
 
 ### Claude Code
 
@@ -39,7 +40,7 @@ bypass it or install separately. The expected SHA comes from the
 [`keitruong191`-authored release PR #27 description](https://github.com/keitruong191/KKdesign-kit/pull/27),
 section **0.5.0a3 distribution commits**, not comments. Stop and ask the owner if
 that version is missing or the clone differs. [Source provenance](marketplace-sources.md)
-explains the pin limits.
+explains the pin limits. Open a new Claude Code session after installation.
 
 Use the [Codex guide](codex-marketplace.md) or
 [Claude Code guide](claude-marketplace.md) for discovery and scope controls.
@@ -48,27 +49,91 @@ human acceptance. No approved production release or directory listing is implied
 
 ## Upgrade an existing installation
 
-Use the same provider profile that owns the installation. Inspect installed
-plugins and marketplace sources first, then follow the concrete native recipe:
+This is an explicit source migration, not a refresh of the old pin: an old
+marketplace registration does not automatically select a3, and `marketplace
+upgrade` cannot move an old immutable pin to a different commit. Run every step
+in the provider profile that owns the installation. Project design data and
+private runtimes are separate from the plugin; do not delete them to change
+sources. These commands use built marketplace snapshots, not the repository's
+default branch.
 
-- [Codex source migration](codex-marketplace.md#upgrade-an-existing-installation):
-  remove the old plugin and marketplace, register the a3 SHA, then install.
-  `marketplace upgrade` refreshes the existing source; it cannot move an old
-  immutable pin to a different commit.
-- [Claude source migration and scope selection](claude-marketplace.md#upgrade-an-existing-installation):
-  inspect `user` / `project` / `local` copies and the marketplace declaration
-  scope separately. The user-scope recipe preserves plugin data with `--keep-data`,
-  checks a3 HEAD before install, and ends disabled until you explicitly enable it.
-  Do not remove unrelated scopes or override managed settings.
+### Codex upgrade
+
+1. Review the current inventory and confirm this profile owns the old
+   installation:
+
+   ```sh
+   codex plugin list --json
+   codex plugin marketplace list
+   ```
+
+2. Remove the old source and install a3 as one chain:
+
+   ```sh
+   codex plugin remove kkdesign-kit@kkdesign-kit-codex &&
+   codex plugin marketplace remove kkdesign-kit-codex &&
+   codex plugin marketplace add https://github.com/keitruong191/KKdesign-kit.git --ref 000139161d35dd65b0178aba0fb6fc8dd8a13692 &&
+   codex plugin add kkdesign-kit@kkdesign-kit-codex
+   ```
+
+3. Check that the installed path ends in `kkdesign-kit/0.5.0a3`.
+4. Enable and start: open a new Codex session (the host controls enable/disable
+   settings; see the [Codex guide](codex-marketplace.md#upgrade-an-existing-installation)),
+   then choose Setup to verify or reuse the compatible runtime.
+
+### Claude Code upgrade
+
+1. Review the current inventory:
+
+   ```sh
+   claude plugin list --json
+   claude plugin marketplace list --json
+   ```
+
+2. Confirm the scope. **The recipe below is only for a user-scope plugin and
+   user-scope marketplace declaration.** If inventory also contains `project`
+   or `local` copies, follow the
+   [Claude scope guidance](claude-marketplace.md#upgrade-an-existing-installation)
+   from each owning project; do not remove all scopes or edit managed settings.
+   Plugin scope and marketplace declaration scope can differ.
+3. Migrate as one chain. It preserves plugin data with `--keep-data`, checks the
+   a3 HEAD before install, and ends **disabled** even if the old version was
+   enabled, because a fresh install can enable a previously disabled plugin.
+   Keep the final disable step and do not open a new session until it succeeds.
+
+   ```sh
+   claude plugin uninstall kkdesign-kit@kkdesign-kit-marketplace --scope user --keep-data &&
+   claude plugin marketplace remove kkdesign-kit-marketplace --scope user &&
+   claude plugin marketplace add 'https://github.com/keitruong191/KKdesign-kit.git#review/claude-0.5.0a3' --scope user &&
+   test "$(git -C "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/kkdesign-kit-marketplace" rev-parse HEAD)" = 657594011d3d694b055eab48d4f6f1623a1f6799 &&
+   claude plugin install kkdesign-kit@kkdesign-kit-marketplace --scope user &&
+   claude plugin disable kkdesign-kit@kkdesign-kit-marketplace --scope user
+   ```
+
+4. Check `claude plugin list --json` for user-scope `0.5.0a3` with
+   `enabled: false`.
+5. Enable it when you want to use it, then open a new session and choose Setup
+   to verify or reuse the compatible runtime:
+
+   ```sh
+   claude plugin enable kkdesign-kit@kkdesign-kit-marketplace --scope user
+   ```
 
 If `marketplace add` reports a different source or an `extraKnownMarketplaces`
 source mismatch, **stop**. The old registration remains; running install
 separately can install a2 again. Do not use same-source refresh as a source
-migration or delete provider caches by hand.
+migration or delete provider caches by hand. A new plugin installation is not
+runtime download consent. Existing standalone users should use
+[Setup's consented migration flow](../references/setup.md), not reinstall
+standalone as an onboarding fallback.
 
-Product design data and private runtimes remain separate. After the migration
-and required restart, choose Setup when enabled to verify/reuse compatible
-caches. A new plugin installation is not runtime download consent.
+## Pins and provenance
+
+Exact commits and checksums are recorded in the
+[`keitruong191`-authored PR #27 description](https://github.com/keitruong191/KKdesign-kit/pull/27),
+under **0.5.0a3 distribution commits**, not public comments. That description is
+authoritative if a copied evidence page differs. See
+[source provenance and pin limits](marketplace-sources.md) for details.
 
 ## In the installed agent
 

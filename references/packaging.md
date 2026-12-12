@@ -1,52 +1,40 @@
 # Package the kit
 
-For provider marketplace artifacts, use the maintainer builders and native
-review flows for [Claude Code](../docs/claude-marketplace.md) and
-[Codex](../docs/codex-marketplace.md).
-It reuses this package's canonical allowlisted resources. The portable package
-and release workflow below are legacy and are not a plugin installation or
-Setup fallback. Building an artifact does not authorize release/publication.
+`package` is a maintainer-only command. It builds a portable ZIP of this
+package's canonical allowlisted resources for inspection or archiving; it is not
+a plugin installation, Setup fallback, release or publication channel. Provider
+marketplace artifacts use the maintainer builders and native review flows for
+[Claude Code](../docs/claude-marketplace.md) and [Codex](../docs/codex-marketplace.md).
+The standalone `update`/`rollback`/`uninstall` lifecycle, source-only
+maintainer commands and the historical release workflow are legacy; see
+[legacy maintenance](../docs/legacy-maintenance.md).
 
-For the active installed-plugin package command, use the trusted runtime prepared
-by Setup through [helper invocation](helpers.md). `SKILL_DIR` is the host-supplied
-absolute directory containing the activated SKILL.md. On macOS/GNU Linux:
+Run the package command through the verified runtime prepared by Setup, using
+the `$KK` launcher from [helpers.md](helpers.md) (Windows: its PowerShell form):
 
 ```sh
-/bin/sh "$SKILL_DIR/scripts/kkdesign_setup_posix.sh" --package-root "$SKILL_DIR" --helper kkdesign_install package --output "$OUTPUT_ZIP"
-```
-
-On native Windows, run in the authorized Windows PowerShell 5.1 host using the
-same helper contract:
-
-```powershell
-& "$SKILL_DIR\scripts\kkdesign_setup_windows.ps1" -PackageRoot "$SKILL_DIR" -Helper kkdesign_install -HelperArguments @('package', '--output', "$OUTPUT_ZIP")
+$KK kkdesign_install package --output "$OUTPUT_ZIP"
 ```
 
 Ask for an output location only when none can be inferred from the user's request.
 Output must be outside the installed skill. Existing files are never overwritten.
 The archive contains a single `kkdesign-kit/` directory and `bundle.json` with
-SHA-256 for every payload file. Installed-plugin helper invocation requires the verified private runtime, with
-no system Python, activation or special CWD. Creating a portable artifact does
-not install a plugin or authorize a standalone distribution fallback. Resource
-selection and its privacy limits are described below.
+SHA-256 for every payload file. Helper invocation needs no system Python,
+activation or special CWD. Resource selection and its privacy limits are
+described below.
 
 ## Verify after clean extraction
 
 Extract into an empty directory and set `EXTRACTED_SKILL_DIR` to its absolute
-`kkdesign-kit/` directory. Invoke the EXTRACTED entrypoint and dispatcher with
-that explicit root, from an unrelated working directory:
+`kkdesign-kit/` directory. From an unrelated working directory, run `$KK` with
+`SKILL_DIR` replaced by `EXTRACTED_SKILL_DIR`, so the EXTRACTED entrypoint and
+dispatcher are used:
 
 ```sh
-/bin/sh "$EXTRACTED_SKILL_DIR/scripts/kkdesign_setup_posix.sh" --package-root "$EXTRACTED_SKILL_DIR" --helper kkdesign_install verify --source "$EXTRACTED_SKILL_DIR"
+$KK kkdesign_install verify --source "$EXTRACTED_SKILL_DIR"
 ```
 
-Native Windows equivalent (same authorized host and argument-array rules):
-
-```powershell
-& "$EXTRACTED_SKILL_DIR\scripts\kkdesign_setup_windows.ps1" -PackageRoot "$EXTRACTED_SKILL_DIR" -Helper kkdesign_install -HelperArguments @('verify', '--source', "$EXTRACTED_SKILL_DIR")
-```
-
-Both forms verify the existing private caches and never provision. Missing or
+This verifies the existing private caches and never provisions. Missing or
 untrusted runtime state requires explicit Setup/inspection, not PATH Python or
 a project executable. See [helper invocation](helpers.md) for error handling.
 
@@ -57,42 +45,6 @@ Run from an unrelated working directory to check relocation. A modified, missing
 or additional file fails integrity. These checks do not establish publisher identity.
 For a transport checksum, compute SHA-256 of the ZIP itself; the `package` result
 prints that digest. Two packages from identical input bytes are byte-identical.
-
-## Historical source-only maintainer commands
-
-These Python 3.9+ commands are retained for source-checkout or historical portable
-bundle maintenance. They are not the installed-plugin package/verify route and
-must not be used as a plugin Setup or distribution fallback:
-
-```sh
-python3 -I -B scripts/kkdesign_install.py package --output "$OUTPUT_ZIP"
-python3 -I -B "$EXTRACTED_SKILL_DIR/scripts/kkdesign_install.py" verify --source "$EXTRACTED_SKILL_DIR"
-```
-
-These packaging/verification operations use the standard library. They do not
-establish runtime readiness or permission to install or publish.
-
-## Historical release workflow
-
-The repository's manually dispatched `Approved portable release` workflow runs
-only from `main` after PR review/merge. It builds the `0.5.0a3` ZIP and transport
-`.sha256` outside the source, uploads temporary workflow artifacts, and exercises
-actual loopback HTTP downloads on Ubuntu and macOS for both harnesses/scopes,
-fresh-shell helpers, update, rollback and uninstall. The final job uses the
-`release-approval` environment: configure required reviewers in repository
-settings before dispatch. It creates a new **draft** release for `v0.5.0a3` and
-refuses an existing release; it never overwrites assets. Draft creation is not
-publication. This PR does not authorize dispatch, tag creation or publication.
-This historical workflow is not the marketplace release path. Do not dispatch it
-or publish a curl/standalone installation channel for marketplace onboarding.
-Owner-approved marketplace publication and exact native install verification
-remain separate pending work in the [handoff](../docs/verification/onboarding.md).
-
-For the same real-download check locally, run
-`python3 -B scripts/smoke_bootstrap.py` from the source checkout. It uses only
-synthetic temporary projects/homes and actual pip provisioning. Its loopback
-transport override is `KKDESIGN_BOOTSTRAP_TEST_BASE_URL`; this is maintainer
-verification, not evidence of public release availability or native discovery.
 
 ## Public skill versus private project kit
 
@@ -120,5 +72,5 @@ alone do not define the archive's contents.
 
 Local assistant state and development sessions belong outside Git tracking.
 Ignoring a path does not remove existing tracked files or historical commits.
-A project archive/export needs its own explicit content scope and distribution
-authorization; `package` grants neither and never uploads an artifact.
+A project archive/export needs its own explicit content scope; `package` never
+uploads an artifact.

@@ -6,13 +6,9 @@ run a visual check, or publish. Resolve the request with the user and use the
 user-authorized design tool manually. The design task record is the pre-mutation
 contract; do not begin canvas changes until it is complete and stored.
 
-Resolve `SKILL_DIR` to the absolute installed directory containing `SKILL.md`,
-never from the current directory. Invoke the helper as
-`/bin/sh "$SKILL_DIR/scripts/kkdesign_setup_posix.sh" --package-root "$SKILL_DIR" --helper kkdesign_task ...` (helper name
-without `.py`). The launcher verifies the private runtime prepared by Setup. For native Windows
-use the equivalent PowerShell form in [helper invocation](helpers.md). `PROJECT` is the user's selected
-project kit. The generic synthetic example is `"$SKILL_DIR/examples/minimal"`;
-never copy private data into this public package.
+`$KK` is the helper launcher from [helpers.md](helpers.md). `PROJECT` is the
+user's selected project kit; the generic synthetic example is
+`"$SKILL_DIR/examples/minimal"`.
 
 ## 1. Resolve and record before mutation
 
@@ -45,7 +41,7 @@ never copy private data into this public package.
    using the provided request and observations, and pass that file to:
 
    ```sh
-   /bin/sh "$SKILL_DIR/scripts/kkdesign_setup_posix.sh" --package-root "$SKILL_DIR" --helper kkdesign_task begin \
+   $KK kkdesign_task begin \
      --project "$PROJECT" --record /path/to/complete-task.json
    ```
 
@@ -53,17 +49,21 @@ never copy private data into this public package.
    unresolved destination/planning, invalid contracts, and existing task IDs. It
    creates only `design/tasks/<taskId>/task.json`; it never replaces task data.
    If it rejects the record, resolve the reported preflight item before invoking
-   `begin` again. Starting a task is not authorization to mutate; the user's
-   request/tool policy supplies that authorization.
+   `begin` again.
+
+   End-to-end synthetic example: the minimal kit's
+   [Figma source registry](../examples/minimal/design/sources.json) (fake file
+   key `EXAMPLEKEY123`), [demo task](../examples/minimal/design/tasks/demo/task.json)
+   and [handoff record](../examples/minimal/design/handoff-demo.json). Keep
+   handoff records outside `design/tasks/`, where every JSON file is validated
+   as a task or evidence record.
 
 ## 2. Execute and verify the design
 
 1. Follow the agreed scope. Reuse existing components/assets, retain semantic
    bindings, use appropriate Auto Layout/responsive behavior, and implement all
    required states. Keep decisions and exceptions scoped to the exact instance
-   or surface. Design/review work MUST NOT create or alter prototype graph
-   interactions; see [prototype.md](prototype.md) for the separately requested
-   prototype route.
+   or surface.
 2. After each meaningful change, read back persisted destination properties,
    not merely the intended values: geometry/constraints, component and variant,
    semantic variable/style bindings, typography, modes, editability, and link.
@@ -75,7 +75,7 @@ never copy private data into this public package.
    pass-result payload from this helper. Example:
 
    ```sh
-   /bin/sh "$SKILL_DIR/scripts/kkdesign_setup_posix.sh" --package-root "$SKILL_DIR" --helper kkdesign_task evidence \
+   $KK kkdesign_task evidence \
      --project "$PROJECT" --task-id "$TASK_ID" --type snapshot \
      --description "Actual saved settings frame readback and viewport capture" \
      --payload /path/to/real-readback.json --historical-status current \
@@ -95,7 +95,7 @@ never copy private data into this public package.
    Run the offline integrity check before handoff:
 
    ```sh
-   /bin/sh "$SKILL_DIR/scripts/kkdesign_setup_posix.sh" --package-root "$SKILL_DIR" --helper kkdesign_task check \
+   $KK kkdesign_task check \
      --project "$PROJECT" --task-id "$TASK_ID"
    ```
 
@@ -108,41 +108,22 @@ never copy private data into this public package.
    evidence filename in its `evidence` array. Example:
 
    ```sh
-   /bin/sh "$SKILL_DIR/scripts/kkdesign_setup_posix.sh" --package-root "$SKILL_DIR" --helper kkdesign_task handoff \
+   $KK kkdesign_task handoff \
      --project "$PROJECT" --task-id "$TASK_ID" \
      --record /path/to/evidence-linked-handoff.json --status design_delivered
    ```
    A handoff record has the standard task `handoff` fields plus
-   `requirementStateMapping`, for example:
-
-   ```json
-   {
-     "frameLinks": ["https://www.figma.com/file/example?node-id=10%3A20"],
-     "createdNodeIds": ["10:20"],
-     "modifiedNodeIds": [],
-     "requirementStateMapping": [
-       {"requirement": "brief-1", "state": "empty", "evidence": ["evidence-0001.json"]}
-     ],
-     "checks": [
-       {"check": "Persisted empty-state geometry and semantic bindings",
-        "evidence": ["evidence-0001.json"]}
-     ],
-     "remainingGaps": []
-   }
-   ```
-
-   These sample IDs and URLs are placeholders, not evidence. For unavailable
-   tools, keep status `in_progress` and add a specific `blockedDisposition` to
-   the handoff; do not manufacture links, checks, or a delivered status.
+   `requirementStateMapping`; see the synthetic
+   [handoff example](../examples/minimal/design/handoff-demo.json). Its IDs and
+   URLs are placeholders, not evidence. For unavailable tools, keep status
+   `in_progress` and add a specific `blockedDisposition` to the handoff.
 
    `design_delivered` requires at least one recorded evidence record; no check
    result is generated. Keep status `in_progress` while the handoff is partial.
    A handoff with remaining gaps can still be delivered only when those gaps are
-   stated explicitly; do not present them as verified behavior. Do not publish
-   or externally share project content.
+   stated explicitly; do not present them as verified behavior.
 
-The task evidence wrapper validates offline shape and payload hash only. The
-project's core validator checks file references and contract integrity; neither
-one proves live design-tool behavior, visual quality, owner approval, or a test
-pass. Report unavailable tools as scoped blocked evidence, clearly naming the
-uninspected destination, unverified requirements/states, and resulting questions.
+The task evidence wrapper validates offline shape and payload hash only; the
+project's core validator checks file references and contract integrity. Report
+unavailable tools as scoped blocked evidence, clearly naming the uninspected
+destination, unverified requirements/states, and resulting questions.

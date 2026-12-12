@@ -1,4 +1,4 @@
 interface:
   display_name: "KKdesign-kit"
-  short_description: "Portable design-kit menu and project contracts"
+  short_description: "Design, review and prototype UI with your design system"
   default_prompt: "Open this skill to show the command menu and availability."

@@ -16,42 +16,11 @@ Figma, HTML or React. Keep decisions, feedback and evidence with the project.
 
 ## Install
 
-Current version: `0.5.0a3`, an author-operated review/prerelease. Production
-approval and official directory listings are still pending.
+Current version: `0.5.0a3`, an author-operated review/prerelease. You need
+Claude Code or Codex, Git and HTTPS access to GitHub. Copy the block for your
+provider into a terminal and run it as one piece; no clone or build is needed.
 
-You need Codex or Claude Code, Git, and HTTPS access to GitHub. Choose your
-provider below and run its commands in a terminal. You do not need to clone or
-build this repository.
-
-**Choose [New installation](#new-installation) for a clean profile, or
-[Upgrade an existing installation](#upgrade-an-existing-installation) if you
-already installed KKdesign-kit.** Run upgrades in the profile that owns the
-installation. An old marketplace registration does not automatically select a3.
-
-Commands below use a POSIX shell. Keep each `&&` chain intact: if marketplace
-registration fails, do not run the install command separately. Codex's
-`already added from a different source` and Claude's
-`source doesn't match its extraKnownMarketplaces entry` mean the old source
-remains registered; use the upgrade path instead.
-
-### New installation
-
-#### Codex
-
-```sh
-codex plugin marketplace add https://github.com/keitruong191/KKdesign-kit.git --ref 000139161d35dd65b0178aba0fb6fc8dd8a13692 &&
-codex plugin add kkdesign-kit@kkdesign-kit-codex
-```
-
-This installs from an immutable distribution commit. Open a new Codex session
-after installation.
-
-#### Claude Code
-
-The following user-scope install checks the downloaded branch's commit before
-installing. If Git fails or the commit differs, `test` fails and installation
-does not run. Stop and ask the owner to review the snapshot; do not bypass the
-check or run the final command separately.
+**Claude Code**
 
 ```sh
 claude plugin marketplace add 'https://github.com/keitruong191/KKdesign-kit.git#review/claude-0.5.0a3' --scope user &&
@@ -59,82 +28,19 @@ test "$(git -C "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/kkdesig
 claude plugin install kkdesign-kit@kkdesign-kit-marketplace --scope user
 ```
 
-Claude uses a mutable branch, not an immutable client-side pin. Open a new
-Claude Code session after installation. See [installation guidance](docs/installation.md)
-for measured platform limits.
-
-### Upgrade an existing installation
-
-This is an explicit source migration, not a refresh of the old pin. Review the
-current inventory before removal. Project design data and private runtimes are
-separate from the plugin: do not delete them to change sources.
-
-#### Codex upgrade
+**Codex**
 
 ```sh
-codex plugin list --json
-codex plugin marketplace list
-```
-
-After confirming this profile owns the old installation:
-
-```sh
-codex plugin remove kkdesign-kit@kkdesign-kit-codex &&
-codex plugin marketplace remove kkdesign-kit-codex &&
 codex plugin marketplace add https://github.com/keitruong191/KKdesign-kit.git --ref 000139161d35dd65b0178aba0fb6fc8dd8a13692 &&
 codex plugin add kkdesign-kit@kkdesign-kit-codex
 ```
 
-The final installed path must end in `kkdesign-kit/0.5.0a3`. Refreshing an old
-immutable pin with `marketplace upgrade` does not select the new commit.
-
-#### Claude Code upgrade
-
-```sh
-claude plugin list --json
-claude plugin marketplace list --json
-```
-
-**The recipe below is only for a user-scope plugin and user-scope marketplace
-declaration.** If inventory also contains `project` or `local` copies, follow
-the [Claude scope guidance](docs/claude-marketplace.md#upgrade-an-existing-installation)
-from each owning project; do not remove all scopes or edit managed settings.
-Plugin scope and marketplace declaration scope can differ.
-
-The safe upgrade ends **disabled**, even if the old version was enabled.
-Fresh installation can enable a previously disabled plugin; keep the final
-disable step and do not open a new session until it succeeds.
-
-```sh
-claude plugin uninstall kkdesign-kit@kkdesign-kit-marketplace --scope user --keep-data &&
-claude plugin marketplace remove kkdesign-kit-marketplace --scope user &&
-claude plugin marketplace add 'https://github.com/keitruong191/KKdesign-kit.git#review/claude-0.5.0a3' --scope user &&
-test "$(git -C "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/kkdesign-kit-marketplace" rev-parse HEAD)" = 657594011d3d694b055eab48d4f6f1623a1f6799 &&
-claude plugin install kkdesign-kit@kkdesign-kit-marketplace --scope user &&
-claude plugin disable kkdesign-kit@kkdesign-kit-marketplace --scope user
-```
-
-Check `claude plugin list --json` for user-scope `0.5.0a3` with
-`enabled: false`. If you want to use the plugin now, enable it explicitly:
-
-```sh
-claude plugin enable kkdesign-kit@kkdesign-kit-marketplace --scope user
-```
-
-After either provider's upgrade, open a new session and run Setup when enabled
-to verify or reuse the compatible runtime. These commands use built marketplace
-snapshots, not the repository's default branch. Existing standalone users
-should use [Setup's consented migration flow](references/setup.md), not reinstall
-standalone as an onboarding fallback.
-
-Exact commits and checksums are recorded in the
-[`keitruong191`-authored PR #27 description](https://github.com/keitruong191/KKdesign-kit/pull/27),
-under **0.5.0a3 distribution commits**, not public comments. That description is
-authoritative if a copied evidence page differs. See
-[source provenance and pin limits](docs/marketplace-sources.md) for details.
-
-Detailed native lifecycle and scope instructions:
-[Codex](docs/codex-marketplace.md) · [Claude Code](docs/claude-marketplace.md).
+Then open a new session. If a command fails, stop: do not run the last line on
+its own. A message that the marketplace was already added from a different
+source means an older version is installed; follow the numbered
+[upgrade steps](docs/installation.md#upgrade-an-existing-installation) instead.
+Pins, checksums, scopes and troubleshooting are in
+[installation guidance](docs/installation.md).
 
 ## First project
 
@@ -207,8 +113,9 @@ namespaced skill command.
 | `design` | Execute an agreed design task with authorized tools and inspect the result. | [Design](references/design.md) |
 | `review` | Report UX, visual and DS findings; edit only when requested. | [Review](references/review.md) |
 | `prototype` | Create or change an explicitly requested Figma, HTML or React prototype. | [Prototype](references/prototype.md) |
+| `doctor` | Check what is ready and what is missing, without installing anything. | [Doctor](references/doctor.md) |
 | `learn` | Capture feedback and evidence-backed lessons without rewriting history. | [Learning](references/learn.md) |
-| `package` | Build a portable skill ZIP with a manifest and checksums. | [Packaging](references/packaging.md) |
+| `package` | Maintainer only: build a portable skill ZIP with a manifest and checksums (not an install channel). | [Packaging](references/packaging.md) |
 
 </details>
 
@@ -236,7 +143,9 @@ records. Refresh preserves existing project history. See
 **What has been verified?**  
 Native CLI checks on macOS ARM64 covered fresh public installs, discovery,
 Setup/helpers and explicit a1-to-a2 migration for both providers, including
-runtime reuse and project-data preservation. Authenticated agent/non-dev
+runtime reuse and project-data preservation. The current a3 snapshots passed
+deterministic build and extracted-bundle checks; native a3 install, Setup and
+a2-to-a3 migration have not been measured yet. Authenticated agent/non-dev
 observation, browser/Figma acceptance, human approval and unmeasured native
 platforms remain separate. See the [support matrix](docs/compatibility.md) and
 [publication verification record](docs/verification/marketplace-sources.md).
