@@ -1,6 +1,7 @@
 {
   "name": "kkdesign-kit-marketplace",
   "owner": {"name": "KKdesign-kit contributors"},
+  "metadata": {"description": "Design-system-aware UX workflows for Claude Code: Figma screens, UI/UX review and DS prototypes."},
   "plugins": [
     {
       "name": "kkdesign-kit",

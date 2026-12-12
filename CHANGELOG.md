@@ -32,6 +32,10 @@
   matrix, job timeouts, and cancellation of superseded runs.
 - Workflows read the version from `manifest.json`; a test keeps
   `install.sh` in step with it.
+- A `claude-plugin-validate` job installs a pinned Claude Code CLI and runs
+  `claude plugin validate --strict` on the plugin and marketplace manifests
+  and on the built Claude marketplace. It needs no login or API key. The
+  marketplace manifest gains `metadata.description`, which `--strict` requires.
 
 ## 0.5.0a3 — Setup integrity fix prerelease
 
