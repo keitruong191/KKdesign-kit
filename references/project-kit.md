@@ -28,6 +28,17 @@ removals, changes, affected references, conflicts and migration requirements.
 A source relocation/replacement needs an explicit migration reason; preserve old
 source history, lesson IDs, product decisions and task records.
 
+### Agent pointer (optional, consent required)
+
+On `init`, ask once whether to add a short block to the project's `AGENTS.md`
+and/or `CLAUDE.md` so any agent finds PRODUCT.md and DESIGN.md. Only with a yes,
+add `--agent-pointer AGENTS.md` and/or `--agent-pointer CLAUDE.md` to the
+command. Declined: omit the flag and nothing is planned for those files. The
+block sits between `<!-- kkdesign-kit:pointer:start -->` and
+`<!-- kkdesign-kit:pointer:end -->`; the rest of the file is kept. `refresh`
+updates an existing block in place and never adds a second one. Show the
+block's diff with the rest of the plan; it is written only on `apply`.
+
 Apply only when the user authorized the specific plan. A request to initialize
 or refresh authorizes scanning/planning, not overwriting conflicting files.
 

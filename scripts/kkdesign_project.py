@@ -21,6 +21,13 @@ from kkdesign_core import (_validate_web_artifacts, acquire_lock, atomic_write_b
 CATEGORIES = ('tokens', 'styles', 'components', 'variants', 'modes')
 PLATFORMS = {'web', 'macos', 'ios', 'android', 'windows', 'adaptive'}
 STATUS = {'confirmed', 'observed', 'inferred', 'open', 'superseded'}
+# Agent instruction files that may carry a consented pointer to PRODUCT.md/DESIGN.md.
+POINTER_FILES = ('AGENTS.md', 'CLAUDE.md')
+POINTER_START = '<!-- kkdesign-kit:pointer:start -->'
+POINTER_END = '<!-- kkdesign-kit:pointer:end -->'
+POINTER_BLOCK = (POINTER_START + '\n## Design context\n\n'
+                 'Before UI or design work, read [PRODUCT.md](PRODUCT.md) and [DESIGN.md](DESIGN.md).\n'
+                 'KKdesign-kit `refresh` updates this block; edit outside the markers.\n' + POINTER_END + '\n')
 
 
 def utcnow():
@@ -307,6 +314,50 @@ def _build_files(project, registry, context, platforms):
     return files
 
 
+def _with_pointer(current, name):
+    """Return the agent file with exactly one current pointer block; text outside it is kept."""
+    if current is None:
+        return POINTER_BLOCK.encode('utf-8')
+    try:
+        text = current.decode('utf-8')
+    except UnicodeDecodeError as exc:
+        raise ValueError(name + ' is not UTF-8 text; add the design pointer by hand') from exc
+    newline = '\r\n' if '\r\n' in text else '\n'
+    block = POINTER_BLOCK.replace('\n', newline)
+    starts, ends = text.count(POINTER_START), text.count(POINTER_END)
+    if starts == ends == 0:
+        if not text.strip():
+            return block.encode('utf-8')
+        separator = newline if text.endswith('\n') else newline * 2
+        return (text + separator + block).encode('utf-8')
+    start, end = text.find(POINTER_START), text.find(POINTER_END)
+    if starts != 1 or ends != 1 or end < start:
+        raise ValueError(name + ' has malformed KKdesign-kit pointer markers; fix them by hand')
+    end += len(POINTER_END)
+    if text.startswith(newline, end):
+        end += len(newline)
+    elif text.startswith('\n', end):
+        end += 1
+    return (text[:start] + block + text[end:]).encode('utf-8')
+
+
+def _pointer_files(project, requested):
+    """Plan pointer blocks for consented files and for files that already carry one."""
+    requested = set(requested or ())
+    unknown = requested - set(POINTER_FILES)
+    if unknown:
+        raise ValueError('Agent pointer target must be one of ' + ', '.join(POINTER_FILES))
+    files = {}
+    for name in POINTER_FILES:
+        path = _no_symlink(project / name, project)
+        if path.exists() and not path.is_file():
+            raise ValueError(name + ' exists but is not a regular file')
+        current = path.read_bytes() if path.is_file() else None
+        if name in requested or (current is not None and POINTER_START.encode('utf-8') in current):
+            files[name] = _with_pointer(current, name)
+    return files
+
+
 def _read_old_registry(project):
     path = project / 'design/sources.json'
     if path.is_symlink():
@@ -393,7 +444,7 @@ def _migration_required(before, after):
         or before.get('provider') != after.get('provider')
         or before.get('selection') != after.get('selection'))
 
-def _plan(project, config_path, context_path=None, migration=None, refresh=False):
+def _plan(project, config_path, context_path=None, migration=None, refresh=False, agent_pointers=None):
     project = Path(project).absolute()
     project.mkdir(parents=True, exist_ok=True)
     _no_symlink(project, project.parent)
@@ -430,6 +481,7 @@ def _plan(project, config_path, context_path=None, migration=None, refresh=False
     if not isinstance(platforms, list) or any(p not in PLATFORMS for p in platforms):
         raise ValueError('Context product.platforms must contain valid Stage-A platforms')
     files = _build_files(project, registry, context, platforms)
+    files.update(_pointer_files(project, agent_pointers))
     old_assets = old_registry or {'assets': {k: [] for k in CATEGORIES}}
     asset_changes, affected = _asset_diff(old_assets, registry, project)
     plan_id = uuid.uuid4().hex
@@ -452,6 +504,8 @@ def _plan(project, config_path, context_path=None, migration=None, refresh=False
             state = 'unchanged'
         elif before is None:
             state = 'add'
+        elif rel in POINTER_FILES:
+            state = 'update'  # Only the marked block changes; the rest of the file is kept.
         else:
             state = 'update' if managed.get(rel) == precondition else 'conflict'
         states[rel] = {'beforeHash': precondition, 'afterHash': _hash(data), 'content': data.decode('utf-8'), 'state': state}
@@ -577,7 +631,7 @@ def _validate_plan_integrity(project, plan, plan_id):
     if plan.get('operation') not in ('init', 'refresh') or not isinstance(plan.get('files'), dict):
         raise ValueError('Malformed project plan file map')
     allowed_exact = {'PRODUCT.md', 'DESIGN.md', 'design/sources.json', 'design/LESSON.md',
-                     'design/lessons-index.json', 'design/task-template.json'}
+                     'design/lessons-index.json', 'design/task-template.json', *POINTER_FILES}
     allowed_schemas = {'design/schemas/' + name for name in
                        ('task.schema.json', 'task-evidence.schema.json', 'lesson-index.schema.json',
                         'product-profile.schema.json', 'source-registry.schema.json')}
@@ -611,8 +665,13 @@ def _validate_plan_integrity(project, plan, plan_id):
             raise ValueError('Invalid planned action for ' + rel)
         if (action == 'add' and before_hash is not None) or (action == 'unchanged' and before_hash != after_hash):
             raise ValueError('Inconsistent plan action/precondition for ' + rel)
-        if action == 'update' and (before_hash is None or before_hash == after_hash or managed.get(rel) != before_hash):
+        if rel in POINTER_FILES:
+            if action == 'conflict' or content != _with_pointer(current, rel):
+                raise ValueError('Planned agent pointer does not match the current file: ' + rel)
+        elif action == 'update' and managed.get(rel) != before_hash:
             raise ValueError('Plan update is not authorized by managed-file history: ' + rel)
+        if action == 'update' and (before_hash is None or before_hash == after_hash):
+            raise ValueError('Inconsistent plan update: ' + rel)
         if action == 'conflict' and (before_hash is None or before_hash == after_hash or managed.get(rel) == before_hash):
             raise ValueError('Inconsistent conflict state in plan: ' + rel)
         if rel.endswith('.json'):
@@ -713,7 +772,7 @@ def _validate_journal_entries(project, entries):
         raise ValueError('Malformed recovery journal entries')
     allowed_exact = {'PRODUCT.md', 'DESIGN.md', 'design/sources.json', 'design/LESSON.md',
                      'design/lessons-index.json', 'design/task-template.json',
-                     '.kkdesign-kit/project/managed.json'}
+                     '.kkdesign-kit/project/managed.json', *POINTER_FILES}
     allowed_schemas = {'design/schemas/' + name for name in
                        ('task.schema.json', 'task-evidence.schema.json', 'lesson-index.schema.json',
                         'product-profile.schema.json', 'source-registry.schema.json')}
@@ -979,14 +1038,21 @@ def validate_project(project):
 
 
 
-def init_project(project, sources, context=None):
-    """Stage an initialization plan; writes to the project only when apply_plan is called."""
-    return _plan(project, sources, context, refresh=False)
+def init_project(project, sources, context=None, agent_pointers=None):
+    """Stage an initialization plan; writes to the project only when apply_plan is called.
+
+    agent_pointers lists the agent files (AGENTS.md, CLAUDE.md) the user agreed may
+    carry a pointer block to PRODUCT.md/DESIGN.md.
+    """
+    return _plan(project, sources, context, refresh=False, agent_pointers=agent_pointers)
 
 
-def refresh_project(project, sources, context=None, migration=None):
-    """Stage a refresh plan without mutating the current valid workspace."""
-    return _plan(project, sources, context, migration=migration, refresh=True)
+def refresh_project(project, sources, context=None, migration=None, agent_pointers=None):
+    """Stage a refresh plan without mutating the current valid workspace.
+
+    Existing pointer blocks are updated in place; agent_pointers adds new ones.
+    """
+    return _plan(project, sources, context, migration=migration, refresh=True, agent_pointers=agent_pointers)
 
 
 def main(argv=None):
@@ -995,6 +1061,8 @@ def main(argv=None):
     for name in ('init', 'refresh'):
         p = sub.add_parser(name); p.add_argument('--project', required=True); p.add_argument('--sources', required=True)
         p.add_argument('--context')
+        p.add_argument('--agent-pointer', action='append', choices=POINTER_FILES, dest='agent_pointers',
+                       help='Add a pointer to PRODUCT.md/DESIGN.md in this agent file (only with user consent)')
         if name == 'refresh': p.add_argument('--migration')
     p = sub.add_parser('apply'); p.add_argument('--project', required=True); p.add_argument('--plan', required=True)
     p = sub.add_parser('plan'); p.add_argument('--project', required=True); p.add_argument('--plan', required=True)
@@ -1004,7 +1072,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         if args.command in ('init', 'refresh'):
-            result = _plan(args.project, args.sources, args.context, getattr(args, 'migration', None), args.command == 'refresh')
+            result = _plan(args.project, args.sources, args.context, getattr(args, 'migration', None),
+                           args.command == 'refresh', args.agent_pointers)
         elif args.command == 'plan': result = inspect_plan(args.project, args.plan)
         elif args.command == 'apply': result = apply_plan(args.project, args.plan)
         elif args.command == 'recover': result = recover(args.project, args.plan)

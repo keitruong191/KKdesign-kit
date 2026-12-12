@@ -26,12 +26,33 @@
   every platform.
 - `validate` reports the package version from `manifest.json`.
 
+### Project kit
+
+- `init` and `refresh` accept `--agent-pointer AGENTS.md` / `--agent-pointer
+  CLAUDE.md`, given only with the user's consent. The plan adds a short block
+  between `kkdesign-kit:pointer` markers that points agents to PRODUCT.md and
+  DESIGN.md, keeping the rest of the file. `refresh` updates an existing block
+  in place. The block is written only on `apply` and can be rolled back.
+
 ### CI
 
 - Add a lint job (`ruff check`, `compileall`), Python 3.13 in the test
   matrix, job timeouts, and cancellation of superseded runs.
 - Workflows read the version from `manifest.json`; a test keeps
   `install.sh` in step with it.
+- A `claude-plugin-validate` job installs a pinned Claude Code CLI and runs
+  `claude plugin validate --strict` on the plugin and marketplace manifests
+  and on the built Claude marketplace. It needs no login or API key. The
+  marketplace manifest gains `metadata.description`, which `--strict` requires.
+- A weekly `Scheduled network smoke` workflow (also manual) runs
+  `smoke_posix_setup.py` and `smoke_standalone_migration.py` on Linux and
+  macOS. They download pinned runtimes but use no credentials, and never run
+  on pull requests.
+- The release workflow, after approval, creates the tag `v<version>` on the
+  released source commit and, when given the published marketplace snapshot
+  commits, `v<version>-claude` and `v<version>-codex`. It refuses to move an
+  existing tag. The draft release uses `--verify-tag`. From the next release,
+  install commands will use these tags; `0.5.0a3` has none.
 
 ## 0.5.0a3 — Setup integrity fix prerelease
 
