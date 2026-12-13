@@ -2,9 +2,9 @@
 
 ## 0.6.0a1 — Figma MCP and browser evidence prerelease
 
-Phase 5 of the improvement plan. The install docs keep pointing at the
-`v0.5.0a4-claude` and `v0.5.0a4-codex` tags until the 0.6.0a1 snapshots are
-published and tagged.
+Phase 5 of the improvement plan. Install commands use the release tags
+`v0.6.0a1-claude` and `v0.6.0a1-codex`; the commits are listed on the GitHub
+release.
 
 ### Figma MCP
 
