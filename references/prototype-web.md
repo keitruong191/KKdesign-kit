@@ -1,104 +1,89 @@
 # Web prototype workflow
 
-Use this route only after an explicit prototype request selects `html_prototype` or
-`react_prototype`. A web prototype is a local, interactive demonstration of the
-agreed feature, not a production application, scoped to the selected project
-and artifact root.
-
-This guide supplements the shared [design workflow](design.md), [prototype
-workflow](prototype.md), and [source adapter contract](../docs/source-adapters.md).
-Reuse their task, evidence, lesson-review, and handoff contracts; add no second
-schema or generator. Helpers only record and check supplied records; they never
-generate, render, launch, or execute prototype code or task-supplied commands.
+Use this route only after an explicit prototype request selects `html_prototype`
+or `react_prototype`: a local, interactive demonstration of the agreed feature,
+not a production app, scoped to the selected project and artifact root. It
+supplements the [design workflow](design.md), [prototype workflow](prototype.md)
+and [source adapter contract](../docs/source-adapters.md); reuse their task,
+evidence, lesson-review and handoff contracts, with no second schema or
+generator. Helpers only record and check records; they never generate, render,
+launch or execute prototype code or task-supplied commands.
 
 ## Quick HTML prototype (no `init`)
 
 When the user explicitly asks for an HTML prototype in a project without a kit,
-build it without Setup, `init` or helpers. Resolve the brief as below, write one
-self-contained HTML route (see [HTML route](#html-route)) under a folder the
-user names, and record `Design system: not provided`. Use neutral, accessible
-styling; do not imitate a DS or invent product rules. Its README lists the
-simulated behavior and every gap: no DS sources, no task record, no lesson
-review, and browser observation only if actually performed. Suggest `init` when
-the user wants DS fidelity or a tracked handoff; the rest of this guide applies
-to initialized projects.
+skip Setup, `init` and helpers. Resolve the brief as below, write one
+self-contained [HTML route](#html-route) demo under a folder the user names, and
+record `Design system: not provided`. Use neutral, accessible styling; do not
+imitate a DS or invent product rules. Its README lists simulated behavior and
+every gap: no DS sources, task record or lesson review, and browser observation
+only if actually performed. Suggest `init` for DS fidelity or a tracked
+handoff; the rest of this guide applies to initialized projects.
 
 ## Choose the route and resolve the brief
 
-Resolve the output explicitly from the user's request and project context:
-
-- `html_prototype`: standalone HTML/CSS/JavaScript that can open locally in a
-  browser. It must not require Node, a CDN, Figma, or a newly installed package.
-- `react_prototype`: a source entry wired to a real, usable project runtime and
-  design-system implementation. It is not runnable merely because JSX exists;
-  the launch command must run the app. Reuse the existing package manager,
-  lockfile, dependencies, and runtime when they work. Do not pin a bundler or UI
+- `html_prototype`: standalone HTML/CSS/JavaScript that opens locally, with no
+  Node, CDN, Figma or newly installed package.
+- `react_prototype`: a source entry wired to a real, working project runtime and
+  DS implementation; JSX alone is not runnable. Reuse the existing package
+  manager, lockfile and dependencies when they work; do not pin a bundler or UI
   library for every project.
-- Figma remains on the [Figma prototype route](prototype.md); do not run both
-  renderers unless explicitly requested.
+- Figma stays on the [Figma route](prototype.md); run both renderers only on
+  explicit request.
 
-If the brief has not chosen an output and available context cannot resolve it,
-ask whether the user wants Figma, HTML, or React. Do not default to a renderer.
-Resolve the feature outcome, users, content, entry/end, primary and alternative
-flows, back/cancel/reset behavior, required and excluded states, viewport(s),
-acceptance criteria, and what is simulated. Mark unknowns as open questions;
-block only affected work rather than inventing product behavior.
+If neither the brief nor context picks an output, ask Figma, HTML or React; never
+default. Resolve outcome, users, content, entry/end, primary and alternative
+flows, back/cancel/reset, required and excluded states, viewport(s), acceptance
+criteria and what is simulated. Mark unknowns as open questions and block only
+the affected work instead of inventing behavior.
 
-Before creating artifacts, inspect the selected project and its actual product
-context, profile, source registry, relevant lessons/index, and reference material
-in scope. Record the selected project platform, delivery renderer, destination,
-source revision/hash, relevant modes, and reference identities. The browser is a
-renderer, not a product platform: an iOS, Android, macOS, or adaptive profile
-stays that platform and its applicable lessons remain in force. A browser
-approximation is not native acceptance or native fidelity.
+First inspect the project's product context, profile, source registry,
+lessons/index and in-scope references; record platform, renderer, destination,
+source revision/hash, modes and reference identities. The browser is a renderer,
+not a platform: a native or adaptive profile keeps its platform and lessons, and
+a browser approximation is not native fidelity or acceptance.
 
 ## Plan before implementation
 
 Begin one `design-task` through the existing launcher before changing the
-prototype. Keep the existing schema, lifecycle, lesson review and hash, evidence
-wrapper, and schema version. Record at least:
+prototype, keeping the existing schema, lifecycle, lesson review/hash, evidence
+wrapper and schema version. Record at least:
 
 - `delivery`: exactly `html_prototype` or `react_prototype`;
-- `platform`: the selected product/profile platform, never changed to `web` just
-  because the demo opens in a browser;
-- `target.destination`: project-relative `design/prototypes/<taskId>`;
-- the requested objective, users, flows, relevant content, viewport/reference,
-  required and not-applicable states, acceptance criteria, decisions, exceptions,
-  and open questions;
-- `flows`: records with stable IDs, entry/end, and relevant actions/states.
-  Give acceptance criteria stable IDs too, so scenarios and handoff evidence map
-  to the same criteria. Record a reason for each not-applicable state. These
-  describe the brief; they are not an executable graph or DSL;
-- `sourceDecisions`: DS mappings for the important surfaces/components/tokens/
-  variants. Each record identifies `surface`, real project `sourceId`,
-  `assetIds`, `revisionOrHash`, `implementation` (`reuse-code` or `recreated`),
-  `codeReference` when applicable, and notes;
-- `designPlan`: retain existing layout decisions, state dispositions, reference
-  examples, and other shared fields; distinguish product layout choices from
-  how the browser represents them;
+- `platform`: the product/profile platform, never `web` just because the demo
+  opens in a browser;
+- `target.destination`: `design/prototypes/<taskId>` (project-relative);
+- objective, users, flows, content, viewport/reference, required and
+  not-applicable states (each with a reason), acceptance criteria, decisions,
+  exceptions and open questions;
+- `flows` with stable IDs, entry/end and relevant actions/states, and
+  acceptance criteria with stable IDs so scenarios and evidence map to them.
+  These describe the brief, not an executable graph or DSL;
+- `sourceDecisions` for important surfaces/components/tokens/variants:
+  `surface`, real `sourceId`, `assetIds`, `revisionOrHash`, `implementation`
+  (`reuse-code` or `recreated`), `codeReference` when applicable, and notes;
+- `designPlan` with the shared fields (layout decisions, state dispositions,
+  reference examples), separating product layout from browser representation;
 - scoped `exceptions` and `openQuestions`, including missing sources, browser
-  approximation, and unverified states.
+  approximation and unverified states.
 
-Use actual identities and provenance from the selected project registry. Prefer
-reusable project component code when available and suitable; inspect its actual
-render/variant behavior. If only tokens, specs, or references exist, recreate
-what those sources support and record `implementation: recreated`. Keep semantic
-token/theme bindings where the implementation supports them. A source snapshot
-establishes identities and coverage, not component importability or rendered
-conformance. Do not invent IDs, values, aliases, modes, or component behavior.
-If a detail lacks adequate source, record a scoped exception; if missing core
-context makes the product unrecognizable, block that portion rather than
-substituting a generic design system. Do not resolve aliases or modes by guess.
+Use real registry identities and provenance. Prefer suitable project component
+code after inspecting its render/variant behavior; otherwise recreate what
+tokens, specs or references support (`implementation: recreated`), keeping
+semantic token/theme bindings. A source snapshot proves identities and coverage,
+not importability or rendered conformance. Never invent or guess IDs, values,
+aliases, modes or behavior. Record a scoped exception for an unsupported detail;
+if missing core context would make the product unrecognizable, block that part
+rather than substituting a generic DS.
 
-If the profile, target, source state, or lesson review is stale or invalid, resolve
-it before begin. In particular, a browser renderer does not make an iOS profile
-into a web profile. Begin validation must reject unresolved or mismatched
-planning before artifact mutation.
+Resolve a stale or invalid profile, target, source state or lesson review before
+begin; begin validation rejects unresolved or mismatched planning (for example
+an iOS profile relabelled web) before any artifact mutation.
 
 ## Build a bounded, runnable demonstration
 
-Keep all prototype source, fixture data, and its run/demo instructions under the
-selected artifact root, outside `design/tasks/<taskId>`:
+Keep prototype source, fixtures and run instructions under the artifact root,
+outside `design/tasks/<taskId>`:
 
 ```text
 design/
@@ -112,157 +97,128 @@ design/
     package.json, source entry, ...         # React only when needed
 ```
 
-A create request never overwrites existing output; editing an existing root
-needs explicit scope and a fresh inspection. If another writer changed the
-destination after inspection, stop and re-read rather than merging or retrying.
-Concurrent `begin` calls for one task ID let only one succeed; that does not make
-concurrent artifact editing safe, so keep one writer per artifact/task.
-
-If the permitted React launch port is occupied, report the conflict and exact
-launch prerequisite; do not silently change the runtime, retry indefinitely, or
+Create never overwrites output; editing an existing root needs explicit scope
+and fresh inspection. If another writer changed the destination since
+inspection, stop and re-read. Keep one writer per artifact (a single winning
+`begin` does not make concurrent editing safe). If the React port is busy,
+report it and the launch prerequisite; do not change runtime, retry endlessly or
 switch renderer.
 
-Build only the shell/navigation needed to make the feature understandable in the
-product. Reuse or recreate the selected DS for the scoped UI; do not clone the
-whole product or replace the DS for convenience. Implement the agreed entry,
-main path, important alternative paths, result, retry/edit, and back/cancel as
-applicable. Every control presented as actionable within the demo must work.
-Clearly mark out-of-scope shell controls as unavailable or non-interactive so
-they do not create misleading dead ends.
+Build only the shell needed to place the feature in the product, with the
+selected DS; do not clone the product or swap the DS. Implement entry, main path,
+key alternatives, result, retry/edit and back/cancel as applicable. Every
+actionable control must work; mark out-of-scope controls unavailable.
 
-Use synthetic data and in-session local state. Input handling may be implemented
-when needed for the story; otherwise label any simulated branch accurately.
-Loading, error, success, delay, permissions, and other simulation are included
-only when specified by the scope. A frame/state change or deterministic local
-branch is a simulation, not input validation, service behavior, or backend
-integration. Do not add business HTTP/API calls, authentication, production
-storage, backend architecture, or random data/outcomes to make the demo seem real.
+Use synthetic data and in-session state. Simulate loading, error, success,
+delay, permissions and similar only when scoped, and label them: a state change
+or deterministic local branch is not validation, service behavior or backend
+integration. Add no business HTTP/API calls, authentication, production
+storage, backend architecture or random data/outcomes.
 
-Make each scenario repeatable. Reset restores the agreed initial fixture and
-entry, clears demo-created state, and cancels any pending timeout/deferred
-transition so it cannot change the UI after reset. Prevent repeated submit from
-creating duplicate results/items. Back and cancel preserve or clear form data
-only as the brief specifies. Use deterministic outcome and delay. Do not touch
-unrelated storage; default to memory for the session. If persistence is expressly
-needed, isolate it in a demo-only namespace and reset only that namespace.
+Use deterministic outcomes and delays. Reset restores the initial fixture and
+entry, clears demo state and cancels pending timeouts. Repeated submit must not
+duplicate results; back/cancel keep or clear form data as the brief says.
+Default to memory; required persistence uses a demo-only namespace that reset
+clears, never unrelated storage.
 
 ### HTML route
 
-Keep the demo dependency-free and directly openable as a local file: local
-CSS/JavaScript and project-supplied assets only, with no Node, CDN, Figma,
-external API, or network fetch. Avoid browser features that prevent local
-opening unless a permitted local launch method is documented. Files existing is
-not evidence that browser behavior was checked.
+Dependency-free and openable as a local file: local CSS/JavaScript and
+project-supplied assets only, with no Node, CDN, Figma, external API or network
+fetch. Avoid browser features that block local opening unless a permitted local
+launch is documented. Files existing is not evidence of browser behavior.
 
 ### React route
 
-Place the source entry and any standalone app/package metadata inside the
-artifact root when the existing project runtime cannot run it without changing
-app configuration outside scope. If reusing a project runtime, keep prototype
-source under the artifact root and record the real project-relative launch cwd
-and command that works in that project. Do not silently modify the primary app's
-configuration. Use the actual synthetic project components/theme when available;
-otherwise recreate only supported DS details and document that fact. React
-requires an available compatible runtime and dependencies. If they are
-unavailable, report the exact prerequisite rather than treating source JSX as a
+Keep prototype source under the artifact root. Put standalone app/package
+metadata there when the project runtime cannot run it without changing config
+outside scope; when reusing the project runtime, record the real
+project-relative launch cwd and command. Never silently modify the primary app's
+configuration. Use the real project components/theme when available, otherwise
+recreate only supported DS details and say so. If a compatible runtime or
+dependencies are missing, report the exact prerequisite; source JSX is not a
 runnable artifact.
 
 ## Artifact and launch contract
 
-The shared task remains a `design-task`; do not create a web-specific task or
-evidence schema. On web handoff, add a nonempty `handoff.artifacts` array. Each
-artifact records:
+The task stays a `design-task`; add no web-specific task or evidence schema. On
+web handoff add a nonempty `handoff.artifacts` array whose items record:
 
-- `entry`: a nonempty project-relative path to the actual HTML entry or the
-  source entry of the React app that has been run;
-- `instructions`: a nonempty project-relative path to the actual demo README
-  under the artifact root;
-- `launch.mode`: `file` or `command`; React must use `command`;
-- for `command`, `launch.cwd`: an existing project-relative directory, and
-  `launch.argv`: a nonempty array of strings containing the launch command
-  metadata. A cwd of `.` means project root.
+- `entry`: project-relative path to the actual HTML entry or the source entry of
+  the React app that was run;
+- `instructions`: project-relative path to the demo README under the artifact
+  root;
+- `launch.mode`: `file` or `command` (React must use `command`);
+- for `command`, `launch.cwd` (existing project-relative directory; `.` is the
+  project root) and `launch.argv` (nonempty array of strings).
 
-Artifact paths and launch cwd are relative to the **project root**. They must be
-lexically inside the project; `entry` and `instructions` must also be inside
-`target.destination`. Reject URL, absolute, traversal, symlink, missing, and
-(directory-as-entry) paths. A command cwd must exist and cannot escape through a
-symlink. `cwd: .` can describe a reused project runtime, but never use it as the
-web server's document root. Any local server must bind to loopback and serve only
-the artifact root, never the project root. Do not place package/app JSON under
-`design/tasks/<taskId>` where it can be mistaken for task/evidence data. Evidence
-references have a different base: they remain relative to the task directory
-(for example `captures/...`). A loopback HTTP address, if observed, is
-descriptive evidence data, not a remote HTTPS evidence reference.
+Artifact paths and cwd are relative to the **project root** and must stay inside
+it; `entry` and `instructions` must also be inside `target.destination`. Reject
+URL, absolute, traversal, symlink, missing and directory-as-entry paths; cwd
+must exist and not escape through a symlink. `cwd: .` may describe a reused
+project runtime but is never a server document root: any local server binds to
+loopback and serves only the artifact root. Do not put package/app JSON under
+`design/tasks/<taskId>`. Evidence references stay task-directory-relative (for
+example `captures/...`); an observed loopback HTTP address is descriptive
+evidence, not a remote HTTPS reference.
 
-The artifact README must be real and usable, and include prerequisites, exact
-launch steps, viewport/setup when relevant, a short demo script mapped to the
-acceptance criteria, reset/retry behavior, and an explicit list of simulated
-behavior, limitations, and gaps. HTML should explain how to open the local
-entry. React should state the actual runtime prerequisite and command/cwd; it
-must not imply dependencies are available when they are not. Launch metadata is
-for a person/authorized agent to execute separately; the helper never runs it.
+The README gives prerequisites, exact launch steps (HTML: open the local entry;
+React: real runtime prerequisite and command/cwd, never implying missing
+dependencies exist), viewport/setup when relevant, a demo script mapped to
+acceptance criteria, reset/retry, and simulated behavior, limitations and gaps.
+Launch metadata is for a person or authorized agent; the helper never runs it.
 
 ## Browser observation and evidence
 
-Run the recorded artifact launch in the permitted environment, open the browser
-at the planned viewport, and exercise every in-scope scenario. Observe the actual
-flow; source inspection, successful build, schema validation, and artifact
-presence do not establish browser behavior. If browser capability, a needed
-reference, or a scenario is unavailable, keep the task `in_progress`, name the
-blocked state/requirement and reason, and do not report a visual or flow pass.
+Run the recorded launch in the permitted environment, open the browser at the
+planned viewport and exercise every in-scope scenario. Source inspection,
+builds, schema validation and artifact presence do not establish browser
+behavior. If the browser, a reference or a scenario is unavailable, keep the
+task `in_progress`, name the blocked state and reason, and report no visual or
+flow pass.
 
-For the screen/component states applicable to the brief, inspect and capture:
+Inspect and capture the states that apply to the brief:
 
 | Surface | Relevant states and observation |
 |---|---|
-| App shell/list | Initial and after create/reset; compare navigation, layout, type, and spacing with the product reference. |
-| Form | Empty, populated, return from review, and cancel/reopen as scoped; inspect displayed data and actual component/variant/token use. |
-| Review | Initial data and after edit; verify it reflects input and representative long content fits the scoped layout. |
-| Feedback/result | Specified simulated loading/error/success and retry; observe the actual flow and label its simulation. |
-| Reset | From applicable success/error/loading; capture initial entry immediately and after any pending delay would have elapsed. |
-| Non-web product profile | Exercise the same scenario at the selected viewport against the permitted reference; state browser/native limitations and do not claim native fidelity. |
+| App shell/list | Initial and after create/reset; compare navigation, layout, type and spacing with the product reference. |
+| Form | Empty, populated, return from review, cancel/reopen as scoped; check displayed data and actual component/variant/token use. |
+| Review | Initial and after edit; reflects input, and long content fits the scoped layout. |
+| Feedback/result | Scoped simulated loading/error/success and retry, labelled as simulation. |
+| Reset | From applicable success/error/loading; capture the entry immediately and after any pending delay would have elapsed. |
+| Non-web profile | Same scenarios at the selected viewport against the permitted reference; state browser/native limits, claim no native fidelity. |
 
-Do not require irrelevant states; record explicit inapplicable states with a
-reason in planning. Each screenshot must identify its task/scenario/state,
-viewport, and comparison source. A screenshot does not replace interaction
-observation; imported code does not replace visual inspection. Do not invent a
-pixel-diff threshold without an agreed baseline/criterion.
+Each screenshot names its task/scenario/state, viewport and comparison source.
+Screenshots do not replace interaction observation, nor imported code visual
+inspection. Invent no pixel-diff threshold without an agreed baseline.
 
-Record actual browser/version, viewport, launch/entry, scenario actions and
-observed results, captures, DS comparison/provenance, simulations, and gaps in a
-payload describing real evidence. Use the existing `snapshot` or `audit` type;
-do not add an evidence type just for web. Preserve fixture/simulation versus live
-observation distinctions. Keep unwrapped JSON observation payloads outside
-`design/tasks` (for example under the artifact root): foundation validation
-classifies JSON recursively under tasks as task/evidence records. Keep image
-captures in the task's `captures/` directory and add payloads through the helper.
-Lesson evidence and wrapper references are task-directory-relative, not
-project-root-relative. Run both task check and foundation validation before
-handoff.
+Record browser/version, viewport, launch/entry, actions and results, captures,
+DS comparison/provenance, simulations and gaps with the existing `snapshot` or
+`audit` type, keeping simulation distinct from live observation. Keep unwrapped
+JSON payloads outside `design/tasks` (validation treats JSON there as task
+records), images in the task's `captures/`, and add payloads through the
+helper. Run task check and foundation validation before handoff.
 
 ## Handoff and failure behavior
 
-Keep the shared handoff fields: `frameLinks`, `createdNodeIds`, `modifiedNodeIds`,
-`checks`, `remainingGaps`, and `requirementStateMapping`. For a web delivery the
-three canvas fields may be empty arrays; never invent frame links or node IDs.
-Add valid `handoff.artifacts`. Map each acceptance requirement to its observed
-state and cite existing evidence filenames in every `checks` item. Delivered web
-requires valid artifacts, evidence-linked checks, and the requirement/state
-mapping; `blockedDisposition` or fake frame links do not bypass any requirement.
-The integrity check must also catch an entry/instructions file removed after
-handoff. A failed validation or write leaves the prior task status intact.
+Keep the shared handoff fields `frameLinks`, `createdNodeIds`,
+`modifiedNodeIds`, `checks`, `remainingGaps` and `requirementStateMapping`. For
+web the three canvas fields may be empty; never invent frame links or node IDs.
+Delivered web requires valid `handoff.artifacts`, every `checks` item citing
+existing evidence filenames, and each acceptance requirement mapped to its
+observed state; `blockedDisposition` or fake frame links bypass nothing. The
+integrity check also catches an entry/instructions file removed after handoff.
+A failed validation or write keeps the prior task status.
 
-Keep status `in_progress` when browser/scenario evidence or other required proof
-is missing, or implementation is interrupted. Record a specific blocked
-disposition/gap; do not mark delivery complete from files, a build, or a schema
-check alone. If generation stops partway, inventory what exists, leave the task
-in progress, and do not delete user files as rollback. On write/permission or
-installation failure, report the exact operation and prerequisite; do not change
-permissions.
+Keep `in_progress`, with a specific blocked disposition/gap, while proof is
+missing or work is interrupted; files, builds or schema checks never complete
+delivery. If generation stops partway, inventory what exists; never delete user
+files as rollback. On write,
+permission or installation failure, report the exact operation and
+prerequisite; do not change permissions.
 
-Browser verification requires separate authorization to launch; after it is
-granted, run only the selected task's recorded launch command / README
-instructions in scope, and record the exact command used in evidence. Do not
-persist credentials. Read only declared/authorized project inputs and create or
-edit only authorized files in the artifact root. Local launch is a separate
-permission from writing its metadata.
+Launching for browser verification needs its own authorization, separate from
+writing launch metadata. Once granted, run only the selected task's recorded
+launch/README steps and record the exact command in evidence. Do not persist
+credentials; read only declared/authorized inputs and write only authorized
+files in the artifact root.
