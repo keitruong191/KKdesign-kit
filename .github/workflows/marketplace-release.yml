@@ -1,0 +1,50 @@
+name: Marketplace release tags
+
+# Run after both provider snapshots for a version are published as new
+# distribution refs. Creates v<version> (source), v<version>-claude and
+# v<version>-codex, plus a draft release that lists them. Never moves a tag.
+
+on:
+  workflow_dispatch:
+    inputs:
+      claude_distribution_commit:
+        description: 'Full SHA of the published Claude Code marketplace snapshot'
+        required: true
+      codex_distribution_commit:
+        description: 'Full SHA of the published Codex marketplace snapshot'
+        required: true
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, Node 24
+      - name: Check both snapshots, their shared source commit and free tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLAUDE_COMMIT: ${{ inputs.claude_distribution_commit }}
+          CODEX_COMMIT: ${{ inputs.codex_distribution_commit }}
+        run: python3 -I -B scripts/release_tags.py --repo "$GITHUB_REPOSITORY" --claude-commit "$CLAUDE_COMMIT" --codex-commit "$CODEX_COMMIT"
+
+  tag:
+    needs: check
+    runs-on: ubuntu-22.04
+    environment: release-approval
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, Node 24
+      - name: Re-check, then create the tags and a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLAUDE_COMMIT: ${{ inputs.claude_distribution_commit }}
+          CODEX_COMMIT: ${{ inputs.codex_distribution_commit }}
+        run: python3 -I -B scripts/release_tags.py --repo "$GITHUB_REPOSITORY" --claude-commit "$CLAUDE_COMMIT" --codex-commit "$CODEX_COMMIT" --create

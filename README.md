@@ -43,7 +43,7 @@ Pins, checksums, scopes and troubleshooting are in
 [installation guidance](docs/installation.md).
 
 From the next release, these commands point at release tags
-(`v<version>-claude`, `v<version>-codex`) created by the release workflow,
+(`v<version>-claude`, `v<version>-codex`) created by the marketplace release workflow,
 instead of a branch or commit you look up by hand. `0.5.0a3` has no tags, so
 keep using the commands above for it.
 

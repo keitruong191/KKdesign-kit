@@ -48,11 +48,15 @@
   `smoke_posix_setup.py` and `smoke_standalone_migration.py` on Linux and
   macOS. They download pinned runtimes but use no credentials, and never run
   on pull requests.
-- The release workflow, after approval, creates the tag `v<version>` on the
-  released source commit and, when given the published marketplace snapshot
-  commits, `v<version>-claude` and `v<version>-codex`. It refuses to move an
-  existing tag. The draft release uses `--verify-tag`. From the next release,
-  install commands will use these tags; `0.5.0a3` has none.
+- A new `Marketplace release tags` workflow, after approval, creates
+  `v<version>` on the canonical source commit and `v<version>-claude` and
+  `v<version>-codex` on the published snapshots, then a draft release listing
+  them. It first checks that both snapshots' provenance, catalogs and source
+  agree on one version and that `main` contains the source commit, and it
+  refuses to move an existing tag. The historical portable release workflow
+  creates no tags, so the "do not dispatch it" rule still holds. From the next
+  release, install commands will use these tags; `0.5.0a3` has none. Codex CLI
+  0.177.4 was measured accepting a tag as `--ref`.
 
 ## 0.5.0a3 — Setup integrity fix prerelease
 
