@@ -140,6 +140,29 @@ not a standalone installer. No runtime, hooks, MCP server or binaries are added.
 Register the extracted marketplace for local review; a Git marketplace at a
 reviewed ref can instead distribute it through the host's clone/cache flow.
 
+## Descriptor layout
+
+The plugin ships `.codex-plugin/plugin.json`, not a root `plugin.json` with
+`extensions.com.openai`. Current OpenAI docs call the root file the portable
+manifest and the `.codex-plugin/` file a compatibility fallback. On Codex CLI
+0.177.4 (checked December 2026) only the fallback is read fully: a root-only
+copy installs under the version directory `local`, with no version, display
+name or keywords. The shipped layout installs under `kkdesign-kit/<version>`
+and keeps its interface fields. `interface.category` comes from the catalog
+entry, which overrides the descriptor.
+
+Recheck before moving to the root layout:
+
+```sh
+python3 -B scripts/smoke_codex_plugin_layout.py --output ../codex-layout-evidence --compare-root-manifest
+```
+
+It needs `codex` on PATH (or `--codex PATH`), installs into a disposable
+`CODEX_HOME`, reads the plugin back through the local app server and the
+model-visible skill list, and fails if version, display name, keywords or skill
+discovery are lost. `rootManifestOnly` in its output shows what the CLI reads
+from the root layout. See [layout evidence](verification/codex-plugin-layout.md).
+
 ## Surface boundaries
 
 Native evidence currently covers Codex CLI 0.167.0 on macOS ARM64 for

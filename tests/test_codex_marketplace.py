@@ -70,5 +70,21 @@ class CodexMarketplaceTests(unittest.TestCase):
                 marketplace.package(ROOT, ROOT / 'forbidden.zip')
 
 
+    def test_descriptors_share_listing_metadata_and_keep_verified_layout(self):
+        codex = kit.read_json(ROOT / 'packaging/codex/.codex-plugin/plugin.json')
+        claude = kit.read_json(ROOT / '.claude-plugin/plugin.json')
+        for key in ('name', 'version', 'description', 'homepage', 'repository', 'license', 'keywords'):
+            self.assertEqual(codex[key], claude[key], key)
+        self.assertTrue(all(url.startswith('https://') for url in
+                            (claude['homepage'], claude['repository'], claude['documentationUrl'],
+                             codex['interface']['websiteURL'])))
+        # Codex CLI 0.177.4 reads only .codex-plugin/plugin.json fully; see
+        # docs/verification/codex-plugin-layout.md before adding a root plugin.json.
+        self.assertFalse((ROOT / 'packaging/codex/plugin.json').exists())
+        self.assertNotIn('extensions', codex)
+        # userConfig values never reach Bash-run helpers; engines breaks older hosts.
+        self.assertNotIn('userConfig', claude)
+        self.assertNotIn('engines', claude)
+
 if __name__ == '__main__':
     unittest.main()
