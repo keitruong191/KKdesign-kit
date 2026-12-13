@@ -72,16 +72,14 @@ only from `main` after PR review/merge. It builds the `0.5.0a3` ZIP and transpor
 actual loopback HTTP downloads on Ubuntu and macOS for both harnesses/scopes,
 fresh-shell helpers, update, rollback and uninstall. The final job uses the
 `release-approval` environment: configure required reviewers in repository
-settings before dispatch. After approval it creates the tag `v<version>` on the
-released source commit and, when the optional `claude_distribution_commit` and
-`codex_distribution_commit` inputs name already published marketplace
-snapshots whose catalog version matches, the tags `v<version>-claude` and
-`v<version>-codex`. It checks every tag and the release first and refuses to
-move or overwrite any of them. Then it creates a new **draft** release for the
-`v<version>` tag; it never overwrites assets. Draft creation is not
-publication.
+settings before dispatch. After approval it creates a new **draft** release
+for `v<version>` targeting the released source commit; it never overwrites
+assets and creates no marketplace tags. Draft creation is not publication.
 This historical workflow is not the marketplace release path. Do not dispatch it
 or publish a curl/standalone installation channel for marketplace onboarding.
+Marketplace release tags (`v<version>`, `v<version>-claude`,
+`v<version>-codex`) come only from the separate `Marketplace release tags`
+workflow; see [release tags](marketplace-sources.md#release-tags).
 Owner-approved marketplace publication and exact native install verification
 remain separate pending work in the [handoff](verification/onboarding.md).
 

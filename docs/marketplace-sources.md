@@ -34,9 +34,12 @@ take the Codex commit for `0.5.0a3` from the published record and use it as
 Claude Code 2.1.308 accepts a named `#ref` branch and rejects raw SHAs as
 nonexistent branch names. Do not create a fake SHA-named branch. Claude Code
 2.1.346 also accepts a tag as `#ref` (measured against a public repository's
-tag: the clone HEAD matched the tagged commit). From the next release, the
-release workflow creates `v<version>-claude` and `v<version>-codex` tags on the
-published snapshots; see [release tags](installation.md#release-tags-from-the-next-release).
+tag: the clone HEAD matched the tagged commit). Codex CLI 0.177.4 accepts a
+lightweight or annotated tag as `--ref` (measured against a loopback Git server
+serving tags on the `0.5.0a3` Codex snapshot: the marketplace clone HEAD matched
+the tagged commit and `codex plugin add` installed the plugin). From the next
+release, the [release tags](#release-tags) `v<version>-claude` and
+`v<version>-codex` mark the published snapshots.
 
 For Claude on the measured POSIX surface, keep registration, the expected-HEAD
 gate and installation in one fail-fast chain:
@@ -109,9 +112,36 @@ apply inside resource directories as well as at the source root. They are not
 a secret-content scanner; Git ignore rules alone do not make an artifact safe.
 Use a new review ref if one already exists; inspect history first and never
 force-push or overwrite another publisher's work. Publish only those new refs,
-without merging main/integration or creating releases/tags. Follow-up evidence
+without merging main/integration. Tags and the release come afterwards, from
+the [release tags](#release-tags) workflow only. Follow-up evidence
 can name a distribution commit only after it exists; that evidence-only source
 commit is deliberately not recursively embedded in its own snapshot.
+
+## Release tags
+
+After both snapshots for a version are published and reviewed, the owner
+dispatches the `Marketplace release tags` workflow from `main` with the two
+distribution commits. It is the only workflow that creates marketplace tags.
+Before creating anything it checks that each commit's `PROVENANCE.json` names
+its provider, that both snapshots and their catalogs carry the same version,
+that both were built from the same canonical commit, that `manifest.json` at
+that commit has the version and that `main` contains it, and that no tag or
+release for the version exists. After `release-approval` it creates three tags
+that never move and a draft release that lists them with the install commands:
+
+| Tag | Points at |
+| --- | --- |
+| `v<version>` | The canonical source commit both snapshots were built from |
+| `v<version>-claude` | The published Claude Code marketplace snapshot |
+| `v<version>-codex` | The published Codex marketplace snapshot |
+
+A draft is not publication; the owner publishes the release after native
+install verification. The historical `Approved portable release` workflow
+creates no marketplace tags and is not dispatched for marketplace releases
+([legacy maintenance](legacy-maintenance.md#historical-release-workflow)).
+To check inputs without creating anything, a maintainer can run
+`python3 -I -B scripts/release_tags.py --repo keitruong191/KKdesign-kit --claude-commit <sha> --codex-commit <sha>`
+with an authenticated `gh`.
 
 Native updates remain provider-owned. Review branches may move in future only
 under explicit review and normal fast-forward publication; a commit pin stays
