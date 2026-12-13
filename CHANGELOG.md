@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.6.0a1 — Figma MCP and browser evidence prerelease
+
+Phase 5 of the improvement plan. The install docs keep pointing at the
+`v0.5.0a4-claude` and `v0.5.0a4-codex` tags until the 0.6.0a1 snapshots are
+published and tagged.
 
 ### Figma MCP
 
@@ -17,6 +21,10 @@
   real file.
 - Figma source locations no longer need a title segment, so a pasted
   `figma.com/file/KEY?node-id=…` link works.
+- `get_metadata` has no component-set tag, so a frame whose children are all
+  variant-named components becomes a component set, with `componentSetId`
+  and `variantProperties` on its variants. Control characters in layer names
+  no longer break parsing.
 
 ### Planning and review
 
