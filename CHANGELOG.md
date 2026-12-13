@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased — Stability and data integrity
+## 0.5.0a4 — Stability and data integrity prerelease
+
+New version so providers do not keep serving the cached `0.5.0a3` bytes.
+Marketplace install docs keep pointing at the published `0.5.0a3` snapshot
+until the `0.5.0a4` distribution refs and release tags exist.
 
 ### Source scanning
 
