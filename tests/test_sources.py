@@ -82,7 +82,7 @@ class SourceAdapterTests(unittest.TestCase):
         self.assertEqual(registry['assets']['modes'][0]['id'], 'dark')
         self.assertEqual(validate_registry(registry), [])
 
-    def test_dtcg_inherited_types_and_dotted_identity_collisions(self):
+    def test_dtcg_inherited_types_and_dotted_names_are_rejected(self):
         root = self.base / 'typed'
         root.mkdir()
         (root / 'tokens.json').write_text(json.dumps({'$type': 'dimension',
@@ -93,7 +93,8 @@ class SourceAdapterTests(unittest.TestCase):
         collision.mkdir()
         (collision / 'tokens.json').write_text(json.dumps({'a.b': {'$type': 'color', '$value': '#000'},
                                                             'a': {'b': {'$type': 'color', '$value': '#fff'}}}), encoding='utf-8')
-        with self.assertRaisesRegex(ValueError, 'identity collision'):
+        # DTCG 2025.10 forbids "." in names, so a dotted key cannot shadow a nested path.
+        with self.assertRaisesRegex(ValueError, r'must not be empty or contain .*: a\.b'):
             scan_sources({'sources': [{'id': 'collision', 'provider': 'local', 'location': 'collision'}]}, self.base)
 
     def test_asset_credentials_and_absolute_machine_paths_are_rejected(self):

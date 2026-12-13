@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Read-only, DS-neutral adapters for local, Git and Figma sources."""
 import argparse
+import copy
 import hashlib
 import json
 import os
@@ -119,37 +120,206 @@ def _canonical_doc(doc, source_id):
     return assets
 
 
+# DTCG Format Module 2025.10 (https://www.designtokens.org/TR/2025.10/format/)
+# and Resolver Module 2025.10 (https://www.designtokens.org/TR/2025.10/resolver/).
+DTCG_TYPES = frozenset(('color', 'dimension', 'fontFamily', 'fontWeight', 'duration', 'cubicBezier', 'number',
+                        'strokeStyle', 'border', 'transition', 'shadow', 'gradient', 'typography'))
+DTCG_TOKEN_FIELDS = ('$type', '$value', '$description', '$deprecated', '$extensions')
+RESOLVER_FILE = 'tokens.resolver.json'
+RESOLVER_VERSION = '2025.10'
+_ALIAS = re.compile(r'^\{([^{}]+)\}$')
+_MISSING = object()
+_NOTE_LIMIT = 5
+
+
+def _is_token(node):
+    return isinstance(node, dict) and '$value' in node
+
+
+def _pointer_parts(pointer, label):
+    if not isinstance(pointer, str) or not pointer.startswith('#/'):
+        raise ValueError(label + ' must be a JSON Pointer starting with "#/"')
+    return [part.replace('~1', '/').replace('~0', '~') for part in pointer[2:].split('/')]
+
+
+def _walk(node, parts):
+    for part in parts:
+        if isinstance(node, dict) and part in node:
+            node = node[part]
+        elif isinstance(node, list) and part.isdigit() and int(part) < len(node):
+            node = node[int(part)]
+        else:
+            return _MISSING
+    return node
+
+
+def _deep_merge(base, override):
+    """Merge token documents: groups merge key by key, a token replaces a token wholesale."""
+    if not isinstance(base, dict) or not isinstance(override, dict) or _is_token(base) or _is_token(override):
+        return copy.deepcopy(override)
+    result = copy.deepcopy(base)
+    for key, value in override.items():
+        result[key] = _deep_merge(result[key], value) if key in result else copy.deepcopy(value)
+    return result
+
+
+def _extends_target(value, where):
+    match = _ALIAS.match(value) if isinstance(value, str) else None
+    if match:
+        return match.group(1).split('.')
+    if isinstance(value, dict) and set(value) == {'$ref'}:
+        return _pointer_parts(value['$ref'], 'DTCG $extends at ' + where)
+    raise ValueError('DTCG $extends must reference a group: ' + where)
+
+
+def _resolve_extends(document):
+    """Apply group $extends; the extending group's own keys win, cycles are errors."""
+    done = {}
+
+    def expand(path, stack):
+        key = tuple(path)
+        if key in done:
+            return done[key]
+        where = '.'.join(path) or '(root)'
+        if key in stack:
+            raise ValueError('DTCG $extends cycle at ' + where)
+        node = _walk(document, path)
+        result = {}
+        if '$extends' in node:
+            target_path = _extends_target(node['$extends'], where)
+            target = _walk(document, target_path)
+            if not isinstance(target, dict) or _is_token(target):
+                raise ValueError('DTCG $extends must reference a group: ' + where)
+            result = copy.deepcopy(expand(target_path, stack | {key}))
+        for name, child in node.items():
+            if name == '$extends':
+                continue
+            if isinstance(child, dict) and not _is_token(child) and not name.startswith('$'):
+                child = expand(path + [name], stack | {key})
+            result[name] = _deep_merge(result[name], child) if name in result else copy.deepcopy(child)
+        done[key] = result
+        return result
+
+    return expand([], frozenset())
+
+
+def _has_extends(node):
+    return isinstance(node, dict) and ('$extends' in node or any(
+        _has_extends(child) for key, child in node.items() if not key.startswith('$')))
+
+
+def _embedded_references(value, found):
+    """Curly aliases and $ref pointers inside a (composite) token value."""
+    if isinstance(value, str):
+        match = _ALIAS.match(value)
+        if match:
+            found.append(('alias', match.group(1)))
+    elif isinstance(value, dict):
+        if set(value) == {'$ref'} and isinstance(value['$ref'], str):
+            found.append(('pointer', value['$ref']))
+        else:
+            for child in value.values():
+                _embedded_references(child, found)
+    elif isinstance(value, list):
+        for child in value:
+            _embedded_references(child, found)
+    return found
+
+
+def _note(label, values):
+    values = sorted(set(values))
+    shown = ', '.join(values[:_NOTE_LIMIT]) + (', ...' if len(values) > _NOTE_LIMIT else '')
+    return label + ' (' + str(len(values)) + '): ' + shown
+
+
+def _dtcg_tokens(value):
+    """Flatten a DTCG 2025.10 document to (identity, name, token data) rows plus notes."""
+    if not isinstance(value, dict):
+        raise ValueError('DTCG token document must be a JSON object')
+    if _is_token(value):
+        raise ValueError('DTCG root cannot itself be a token')
+    document = _resolve_extends(value) if _has_extends(value) else value
+    rows = {}
+
+    def visit(node, path, inherited_type, inherited_deprecated):
+        inherited_type = node.get('$type', inherited_type)
+        if '$deprecated' in node:
+            inherited_deprecated = node['$deprecated']
+        for key, child in node.items():
+            if key.startswith('$') and key != '$root':
+                continue
+            if key != '$root' and (not key or any(char in key for char in '{}.')):
+                raise ValueError('DTCG name must not be empty or contain "{", "}" or ".": '
+                                 + '.'.join(path + [key]))
+            if not isinstance(child, dict):
+                continue
+            if _is_token(child):
+                identity = '.'.join(path + [key])
+                if identity in rows:
+                    raise ValueError('DTCG flattened token identity collision: ' + identity)
+                data = {'$type': child.get('$type', inherited_type), '$value': child['$value']}
+                for field in ('$description', '$extensions'):
+                    if field in child:
+                        data[field] = child[field]
+                deprecated = child.get('$deprecated', inherited_deprecated)
+                if deprecated is not None and deprecated is not False:
+                    data['$deprecated'] = deprecated
+                rows[identity] = {'name': key if key != '$root' else (path[-1] if path else 'root'), 'data': data}
+            elif key == '$root':
+                raise ValueError('DTCG $root must be a token: ' + '.'.join(path + [key]))
+            else:
+                visit(child, path + [key], inherited_type, inherited_deprecated)
+
+    visit(document, [], None, None)
+    outside, pointers, unknown_types = [], [], []
+
+    def alias_of(identity):
+        value = rows[identity]['data']['$value']
+        match = _ALIAS.match(value) if isinstance(value, str) else None
+        return match.group(1) if match else None
+
+    def final_type(identity, seen):
+        if identity in seen:
+            raise ValueError('DTCG alias cycle: ' + ' -> '.join(seen + [identity]))
+        own = rows[identity]['data']['$type']
+        target = alias_of(identity)
+        if target is None or target not in rows:
+            return own
+        target_type = final_type(target, seen + [identity])
+        if own and target_type and own != target_type:
+            raise ValueError('DTCG alias type mismatch: ' + identity + ' (' + own + ') -> '
+                             + target + ' (' + target_type + ')')
+        return own or target_type
+
+    for identity in rows:
+        data = rows[identity]['data']
+        data['$type'] = final_type(identity, [])
+        if not data['$type']:
+            raise ValueError('DTCG token has no inherited, explicit or alias-derived $type: ' + identity)
+        if data['$type'] not in DTCG_TYPES:
+            unknown_types.append(data['$type'])
+        for kind, target in _embedded_references(data['$value'], []):
+            if kind == 'alias' and target not in rows:
+                outside.append('{' + target + '}')
+            elif kind == 'pointer' and _walk(document, _pointer_parts(target, 'DTCG $ref')) is _MISSING:
+                pointers.append(target)
+    notes = []
+    if outside:
+        notes.append(_note('DTCG aliases that point outside this source are kept as authored', outside))
+    if pointers:
+        notes.append(_note('DTCG $ref pointers that do not resolve in this source are kept as authored', pointers))
+    if unknown_types:
+        notes.append(_note('DTCG $type values outside the 2025.10 format are kept as authored', unknown_types))
+    ordered = [(identity, rows[identity]['name'],
+                {field: rows[identity]['data'][field] for field in DTCG_TOKEN_FIELDS if field in rows[identity]['data']})
+               for identity in rows]
+    return ordered, notes
+
+
 def _dtcg_flatten(value, source_id):
     assets = {key: [] for key in CATEGORIES}
-    seen_ids = set()
-
-    def visit(node, path, inherited_type=None):
-        if not isinstance(node, dict):
-            return
-        inherited_type = node.get('$type', inherited_type)
-        if '$value' in node:
-            if not path:
-                raise ValueError('DTCG root cannot itself be a token')
-            if not inherited_type:
-                raise ValueError('DTCG token has no inherited or explicit $type: ' + '.'.join(path))
-            identity = '.'.join(path)
-            if identity in seen_ids:
-                raise ValueError('DTCG flattened token identity collision: ' + identity)
-            seen_ids.add(identity)
-            token_data = {'$type': inherited_type, '$value': node['$value']}
-            if '$description' in node:
-                token_data['$description'] = node['$description']
-            if '$extensions' in node:
-                token_data['$extensions'] = node['$extensions']
-            assets['tokens'].append(_asset('tokens', identity, path[-1], source_id, token_data))
-            return
-        for key, child in node.items():
-            if not key.startswith('$'):
-                visit(child, path + [key], inherited_type)
-
-    if not isinstance(value, dict):
-        raise ValueError('tokens.json must contain a JSON object')
-    visit(value, [])
+    rows, notes = _dtcg_tokens(value)
+    assets['tokens'] = [_asset('tokens', identity, name, source_id, data) for identity, name, data in rows]
     modes = value.get('$modes')
     if modes is not None:
         if not isinstance(modes, dict):
@@ -157,38 +327,268 @@ def _dtcg_flatten(value, source_id):
         for mode_id, mode_value in modes.items():
             assets['modes'].append(_asset('modes', str(mode_id), str(mode_id), source_id,
                                           {'value': mode_value}))
-    return assets
+    return assets, notes
 
 
-def _merge_file_payload(ds_raw, tokens_raw, source_id):
+def _resolver_assets(raw, read, source_id):
+    """Read a DTCG Resolver Module 2025.10 document.
+
+    Tokens come from the resolution order with every modifier at its default
+    context. Each modifier context becomes a mode asset `<modifier>/<context>`
+    holding only the tokens that differ from those defaults. `read(path)`
+    returns the bytes of a file beside the resolver, or None.
+    """
+    try:
+        document = json.loads(raw.decode('utf-8'))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError('Invalid ' + RESOLVER_FILE + ': ' + str(exc)) from exc
+    if not isinstance(document, dict) or document.get('version') != RESOLVER_VERSION:
+        raise ValueError(RESOLVER_FILE + ' must be an object with version "' + RESOLVER_VERSION + '"')
+    sets, modifiers = document.get('sets', {}), document.get('modifiers', {})
+    order = document.get('resolutionOrder')
+    if not isinstance(sets, dict) or not isinstance(modifiers, dict):
+        raise ValueError('Resolver sets and modifiers must be objects')
+    if not isinstance(order, list) or not order:
+        raise ValueError('Resolver resolutionOrder must be a non-empty array')
+    files = {}
+
+    def local(ref, where):
+        parts = _pointer_parts(ref, 'Resolver $ref at ' + where)
+        if len(parts) != 2 or parts[0] not in ('sets', 'modifiers'):
+            raise ValueError('Resolver $ref must name #/sets/<name> or #/modifiers/<name>: ' + where)
+        table = sets if parts[0] == 'sets' else modifiers
+        if parts[1] not in table:
+            raise ValueError('Resolver $ref names an undefined ' + parts[0][:-1] + ': ' + ref)
+        return parts[0], parts[1]
+
+    def external(ref, where):
+        path, _, pointer = ref.partition('#')
+        _safe_relative(path, 'Resolver $ref at ' + where)
+        if not path.endswith('.json'):
+            raise ValueError('Resolver $ref must name a .json file: ' + where)
+        if path not in files:
+            data = read(path)
+            if data is None:
+                raise ValueError('Resolver $ref file is missing: ' + path)
+            files[path] = data
+        try:
+            tree = json.loads(files[path].decode('utf-8'))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ValueError('Invalid token file ' + path + ': ' + str(exc)) from exc
+        if pointer:
+            tree = _walk(tree, _pointer_parts('#' + pointer, 'Resolver $ref at ' + where))
+        if not isinstance(tree, dict):
+            raise ValueError('Resolver $ref must point to a token object: ' + ref)
+        return tree
+
+    def documents(sources, where, stack):
+        if not isinstance(sources, list):
+            raise ValueError('Resolver sources must be an array: ' + where)
+        result = []
+        for index, source in enumerate(sources):
+            label = where + '[' + str(index) + ']'
+            if not isinstance(source, dict):
+                raise ValueError('Resolver source must be an object: ' + label)
+            if '$ref' not in source:
+                result.append(source)
+                continue
+            ref, overrides = source['$ref'], {k: v for k, v in source.items() if k != '$ref'}
+            if not isinstance(ref, str):
+                raise ValueError('Resolver $ref must be a string: ' + label)
+            if ref.startswith('#'):
+                kind, name = local(ref, label)
+                if kind != 'sets':
+                    raise ValueError('Resolver sources cannot reference a modifier: ' + label)
+                result.extend(set_documents(name, stack))
+                if overrides:
+                    result.append(overrides)
+            else:
+                tree = external(ref, label)
+                result.append(_deep_merge(tree, overrides) if overrides else tree)
+        return result
+
+    def set_documents(name, stack):
+        if name in stack:
+            raise ValueError('Resolver set reference cycle at ' + name)
+        entry = sets[name]
+        if not isinstance(entry, dict):
+            raise ValueError('Resolver set must be an object: ' + name)
+        return documents(entry.get('sources'), 'sets.' + name, stack | {name})
+
+    ordered_modifiers = []
+    for index, item in enumerate(order):
+        if not isinstance(item, dict) or not isinstance(item.get('$ref'), str):
+            raise ValueError('Resolver resolutionOrder entries must be {"$ref": ...}: ' + str(index))
+        kind, name = local(item['$ref'], 'resolutionOrder[' + str(index) + ']')
+        if kind == 'modifiers':
+            ordered_modifiers.append(name)
+    for name in ordered_modifiers:
+        modifier = modifiers[name]
+        contexts = modifier.get('contexts') if isinstance(modifier, dict) else None
+        if not isinstance(contexts, dict) or not contexts:
+            raise ValueError('Resolver modifier needs at least one context: ' + name)
+        if 'default' in modifier and modifier['default'] not in contexts:
+            raise ValueError('Resolver modifier default is not one of its contexts: ' + name)
+
+    def resolve(selection):
+        merged = {}
+        for item in order:
+            kind, name = local(item['$ref'], 'resolutionOrder')
+            if kind == 'sets':
+                parts = set_documents(name, frozenset())
+            else:
+                modifier = modifiers[name]
+                context = selection.get(name, modifier.get('default'))
+                if context is None:
+                    continue
+                parts = documents(modifier['contexts'][context], 'modifiers.' + name + '.' + context, frozenset())
+            for part in parts:
+                merged = _deep_merge(merged, part)
+        return merged
+
+    base_rows, notes = _dtcg_tokens(resolve({}))
+    assets = {key: [] for key in CATEGORIES}
+    assets['tokens'] = [_asset('tokens', identity, name, source_id, data) for identity, name, data in base_rows]
+    base = {identity: data for identity, _, data in base_rows}
+    without_default = []
+    for name in ordered_modifiers:
+        modifier = modifiers[name]
+        if 'default' not in modifier:
+            without_default.append(name)
+        for context in modifier['contexts']:
+            rows, context_notes = _dtcg_tokens(resolve({name: context}))
+            notes.extend(note for note in context_notes if note not in notes)
+            changed = {identity: data for identity, _, data in rows if base.get(identity) != data}
+            assets['modes'].append(_asset('modes', name + '/' + context, context, source_id, {
+                'modifier': name, 'context': context, 'default': modifier.get('default') == context,
+                'tokens': changed}))
+    if without_default:
+        notes.append(_note('Resolver modifiers without a default are left out of the base tokens', without_default))
+    unused = sorted(set(modifiers) - set(ordered_modifiers))
+    if unused:
+        notes.append(_note('Resolver modifiers not in resolutionOrder are ignored', unused))
+    return assets, files, notes
+
+
+def _merge_file_payload(ds_raw, tokens_raw, source_id, resolver_raw=None, read=None):
     assets = {key: [] for key in CATEGORIES}
     content_parts = []
+    notes = []
     if ds_raw is not None:
         content_parts.append(('ds.json', ds_raw))
         try:
             assets = _canonical_doc(json.loads(ds_raw.decode('utf-8')), source_id)
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise ValueError('Invalid ds.json: ' + str(exc)) from exc
-    if tokens_raw is not None:
+    token_assets = None
+    token_file = RESOLVER_FILE if resolver_raw is not None else 'tokens.json'
+    if resolver_raw is not None:
+        content_parts.append((RESOLVER_FILE, resolver_raw))
+        token_assets, files, notes = _resolver_assets(resolver_raw, read, source_id)
+        if tokens_raw is not None and 'tokens.json' not in files:
+            raise ValueError('tokens.json sits beside ' + RESOLVER_FILE + ' but the resolver does not use it')
+        content_parts.extend(sorted(files.items()))
+    elif tokens_raw is not None:
         content_parts.append(('tokens.json', tokens_raw))
         try:
-            token_assets = _dtcg_flatten(json.loads(tokens_raw.decode('utf-8')), source_id)
+            token_assets, notes = _dtcg_flatten(json.loads(tokens_raw.decode('utf-8')), source_id)
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise ValueError('Invalid tokens.json: ' + str(exc)) from exc
+    if token_assets is not None:
         for category in CATEGORIES:
-            if category == 'tokens' and assets[category]:
+            if category == 'tokens' and assets[category] and token_assets[category]:
                 raise ValueError('Use either ds.json or tokens.json for tokens, not both')
             existing = {asset['id'] for asset in assets[category]}
             for asset in token_assets[category]:
                 if asset['id'] in existing:
                     raise ValueError('Duplicate asset id in ' + category + ': ' + asset['id'] +
-                                     ' is defined in both ds.json and tokens.json')
+                                     ' is defined in both ds.json and ' + token_file)
             assets[category].extend(token_assets[category])
     # hash bytes and names with length framing, independent of discovery time.
     digest = hashlib.sha256()
     for filename, raw in content_parts:
         digest.update(filename.encode('utf-8') + b'\0' + raw + b'\0')
-    return assets, digest.hexdigest()
+    return assets, digest.hexdigest(), notes
+
+
+def _declared_categories(ds_raw, tokens_raw, resolver_raw, assets):
+    declared = set()
+    if ds_raw is not None:
+        declared.update(key for key in CATEGORIES if key in json.loads(ds_raw.decode('utf-8')))
+    if resolver_raw is not None:
+        declared.add('tokens')
+        if assets['modes'] or json.loads(resolver_raw.decode('utf-8')).get('modifiers'):
+            declared.add('modes')
+    elif tokens_raw is not None:
+        declared.add('tokens')
+        if '$modes' in json.loads(tokens_raw.decode('utf-8')):
+            declared.add('modes')
+    return declared
+
+
+def _nest_tokens(rows, skipped):
+    """Build a DTCG group tree from (id, data) rows; ids are dot-joined paths."""
+    tree = {}
+    for identity, data in rows:
+        parts = identity.split('.')
+        bad = [part for index, part in enumerate(parts)
+               if not part or any(char in part for char in '{}')
+               or (part.startswith('$') and not (part == '$root' and index == len(parts) - 1 and index))]
+        if bad:
+            skipped.append({'id': identity, 'reason': 'not a valid DTCG token path'})
+            continue
+        node, clash = tree, False
+        for part in parts[:-1]:
+            child = node.setdefault(part, {})
+            if _is_token(child):
+                clash = True
+                break
+            node = child
+        if clash or parts[-1] in node:
+            skipped.append({'id': identity, 'reason': 'id is both a token and a group; rename it or use $root'})
+            continue
+        node[parts[-1]] = {field: data[field] for field in DTCG_TOKEN_FIELDS if field in data}
+    return tree
+
+
+def export_dtcg(registry):
+    """Registry tokens as a DTCG 2025.10 document, plus a resolver for modifier modes.
+
+    Only tokens whose data already has `$type` and `$value` are exported;
+    provider-native data (Figma variables, MCP values) is listed as skipped
+    rather than guessed. Modes from a resolver become modifier contexts; other
+    modes are skipped.
+    """
+    errors = validate_registry(registry)
+    if errors:
+        raise ValueError('Invalid source registry: ' + '; '.join(errors))
+    skipped, rows = [], []
+    for asset in registry['assets']['tokens']:
+        data = asset['data']
+        if '$type' in data and '$value' in data:
+            rows.append((asset['id'], data))
+        else:
+            skipped.append({'id': asset['id'], 'reason': 'no DTCG $type/$value (provider-native data)'})
+    tokens = _nest_tokens(rows, skipped)
+    modifiers = {}
+    for asset in registry['assets']['modes']:
+        data = asset['data']
+        if not (isinstance(data.get('modifier'), str) and isinstance(data.get('context'), str)
+                and isinstance(data.get('tokens'), dict)):
+            skipped.append({'id': 'mode:' + asset['id'], 'reason': 'mode is not a resolver modifier context'})
+            continue
+        modifier = modifiers.setdefault(data['modifier'], {'contexts': {}})
+        modifier['contexts'][data['context']] = [_nest_tokens(sorted(data['tokens'].items()), skipped)]
+        if data.get('default') is True:
+            modifier['default'] = data['context']
+    resolver = None
+    if modifiers:
+        resolver = {'version': RESOLVER_VERSION,
+                    'sets': {'base': {'sources': [{'$ref': 'tokens.json'}]}},
+                    'modifiers': modifiers,
+                    'resolutionOrder': [{'$ref': '#/sets/base'}] + [
+                        {'$ref': '#/modifiers/' + name.replace('~', '~0').replace('/', '~1')} for name in modifiers]}
+    return tokens, resolver, skipped
 
 
 def _coverage(assets, declared=None):
@@ -196,23 +596,27 @@ def _coverage(assets, declared=None):
                        'available' if assets[category] else 'empty') for category in CATEGORIES}
 
 
+def _read_nested(root, relative):
+    parts = _safe_relative(relative, 'Token file path').parts
+    current = root
+    for part in parts:
+        current = current / part
+        if current.is_symlink():
+            raise ValueError('Source file is a symlink: ' + relative)
+    return _read_file(root, '/'.join(parts))
+
+
 def _local_source(declaration, base):
     root = _local_root(base, declaration['location'])
     ds_raw = _read_file(root, 'ds.json')
     tokens_raw = _read_file(root, 'tokens.json')
-    if ds_raw is None and tokens_raw is None:
-        raise ValueError('Source directory must contain ds.json or tokens.json')
-    assets, digest = _merge_file_payload(ds_raw, tokens_raw, declaration['id'])
-    declared = set()
-    if ds_raw is not None:
-        declared.update(key for key in CATEGORIES
-                        if key in json.loads(ds_raw.decode('utf-8')))
-    if tokens_raw is not None:
-        token_doc = json.loads(tokens_raw.decode('utf-8'))
-        declared.add('tokens')
-        if '$modes' in token_doc:
-            declared.add('modes')
-    return assets, digest, 'local:' + digest[:16], [], _coverage(assets, declared)
+    resolver_raw = _read_file(root, RESOLVER_FILE)
+    if ds_raw is None and tokens_raw is None and resolver_raw is None:
+        raise ValueError('Source directory must contain ds.json, tokens.json or ' + RESOLVER_FILE)
+    assets, digest, notes = _merge_file_payload(ds_raw, tokens_raw, declaration['id'], resolver_raw,
+                                                lambda relative: _read_nested(root, relative))
+    declared = _declared_categories(ds_raw, tokens_raw, resolver_raw, assets)
+    return assets, digest, 'local:' + digest[:16], notes, _coverage(assets, declared)
 
 
 def _git_source(declaration, base):
@@ -234,29 +638,24 @@ def _git_source(declaration, base):
     revision = revision_result.stdout.decode('ascii', 'replace').strip()
     if not re.fullmatch(r'[0-9a-fA-F]{40,64}', revision):
         raise ValueError('Git ref did not resolve to a commit')
-    found = []
-    for filename in ('ds.json', 'tokens.json'):
+    def show(filename):
         command = ['git', '-C', str(root), 'show', revision + ':' + prefix + filename]
         result = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                 check=False, timeout=15, env=git_env)
-        if result.returncode == 0:
-            if len(result.stdout) > _MAX_RESPONSE:
-                raise ValueError('Committed source file exceeds 10 MiB limit: ' + filename)
-            found.append((filename, result.stdout))
-    if not found:
-        raise ValueError('Git ref has no supported ds.json or tokens.json at requested subdir')
-    raw = dict(found)
-    assets, digest = _merge_file_payload(raw.get('ds.json'), raw.get('tokens.json'), declaration['id'])
-    declared = set()
-    if raw.get('ds.json') is not None:
-        declared.update(category for category in CATEGORIES
-                        if category in json.loads(raw['ds.json'].decode('utf-8')))
-    if raw.get('tokens.json') is not None:
-        token_doc = json.loads(raw['tokens.json'].decode('utf-8'))
-        declared.add('tokens')
-        if '$modes' in token_doc:
-            declared.add('modes')
-    return assets, digest, revision, [], _coverage(assets, declared)
+        if result.returncode:
+            return None
+        if len(result.stdout) > _MAX_RESPONSE:
+            raise ValueError('Committed source file exceeds 10 MiB limit: ' + filename)
+        return result.stdout
+
+    raw = {filename: show(filename) for filename in ('ds.json', 'tokens.json', RESOLVER_FILE)}
+    if all(value is None for value in raw.values()):
+        raise ValueError('Git ref has no supported ds.json, tokens.json or ' + RESOLVER_FILE + ' at requested subdir')
+    assets, digest, notes = _merge_file_payload(
+        raw['ds.json'], raw['tokens.json'], declaration['id'], raw[RESOLVER_FILE],
+        lambda relative: show(_safe_relative(relative, 'Token file path').as_posix()))
+    declared = _declared_categories(raw['ds.json'], raw['tokens.json'], raw[RESOLVER_FILE], assets)
+    return assets, digest, revision, notes, _coverage(assets, declared)
 
 
 _FIGMA_KEY = re.compile(r'^[A-Za-z0-9_-]+$')
@@ -933,8 +1332,27 @@ def main(argv=None):
     mcp.add_argument('--variables', help='saved get_variable_defs output (JSON)')
     mcp.add_argument('--metadata', help='saved get_metadata output (XML)')
     mcp.add_argument('--out', required=True, help='new capture file to write; never overwritten')
+    export = sub.add_parser('export-dtcg', help='Write registry tokens as DTCG 2025.10 tokens.json '
+                                                  '(plus tokens.resolver.json for modifier modes)')
+    export.add_argument('--registry', required=True, help='source registry JSON, such as design/sources.json')
+    export.add_argument('--out', required=True, help='directory for the files; existing files are never overwritten')
     args = parser.parse_args(argv)
     try:
+        if args.command == 'export-dtcg':
+            tokens, resolver, skipped = export_dtcg(_load_json(args.registry, 'source registry'))
+            out = Path(args.out)
+            out.mkdir(parents=True, exist_ok=True)
+            documents = [('tokens.json', tokens)] + ([(RESOLVER_FILE, resolver)] if resolver else [])
+            for name, _ in documents:
+                if (out / name).exists() or (out / name).is_symlink():
+                    raise ValueError('Refusing to overwrite ' + name + ' in the output directory')
+            written = []
+            for name, document in documents:
+                with (out / name).open('x', encoding='utf-8') as handle:
+                    handle.write(json.dumps(document, ensure_ascii=False, indent=2) + '\n')
+                written.append(name)
+            print(json.dumps({'status': 'written', 'files': written, 'skipped': skipped}, ensure_ascii=False, indent=2))
+            return 0
         if args.command == 'capture-from-mcp':
             capture = capture_from_mcp(args.location, _read_mcp_output(args.variables, 'Variables'),
                                        _read_mcp_output(args.metadata, 'Metadata'))

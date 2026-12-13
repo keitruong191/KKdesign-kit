@@ -9,7 +9,7 @@ The runtime uses Python 3.9+ standard-library APIs only. A declaration has an `i
 
 ## Supported local/Git file formats
 
-A source directory/tree contains `ds.json`, `tokens.json`, or both (but they may not both provide tokens). `ds.json` is the normalized interchange format:
+A source directory/tree contains `ds.json`, `tokens.json` and/or `tokens.resolver.json` (but `ds.json` and the DTCG files may not both provide tokens). `ds.json` is the normalized interchange format:
 
 ```json
 {
@@ -21,7 +21,58 @@ A source directory/tree contains `ds.json`, `tokens.json`, or both (but they may
 
 All five arrays are optional and default to empty. A category present with `[]` has `empty` coverage; an absent category has `undeclared` coverage. Each row requires a unique category-local `id`, a non-empty `name`, and an object `data`. Adapter output retains only these fields plus its `sourceId`; arbitrary source metadata is not propagated.
 
-`tokens.json` accepts nested DTCG-style token groups and tokens: a token has `$value` and either its own `$type` or an inherited group `$type`, and may also contain `$description` or `$extensions`. Token IDs are dot-joined group/key paths; collisions caused by flattening are rejected. Names are the final path segment, and token data retains the effective type and explicitly supported DTCG fields. Only an explicit top-level `$modes` object produces mode assets; the adapter does not infer modes from names or values. DTCG styles, components, and variants are not inferred from tokens.
+### DTCG tokens (`tokens.json`, `tokens.resolver.json`)
+
+`tokens.json` is read as the [DTCG Format Module 2025.10](https://www.designtokens.org/TR/2025.10/format/),
+a Community Group report rather than a W3C Standard:
+
+- A token is an object with `$value`; its `$type` is its own, the nearest
+  group's, or, for an alias, the type of the token it points to. A token with
+  no type from any of these fails the scan. An alias whose own type differs
+  from its target's fails, and so does an alias cycle.
+- Token IDs are the dot-joined group path. Names must not be empty or contain
+  `.`, `{` or `}`. A group's `$root` token keeps `$root` in its ID
+  (`color.accent.$root`), matching the `{color.accent.$root}` alias form.
+- Token data keeps `$type`, `$value`, `$description`, `$extensions` and
+  `$deprecated` (inherited from the group when the token has none).
+- Group `$extends` (`"{group}"` or `{"$ref": "#/group"}`) copies the
+  referenced group; the extending group's own tokens win. Cycles fail.
+- Aliases (`{group.token}`) and `$ref` JSON Pointers are kept as authored,
+  never resolved into invented values. Aliases to tokens outside the source,
+  pointers that do not resolve, and `$type` values outside the format are
+  listed in the source's `limitations`.
+- An explicit top-level `$modes` object still produces mode assets. It is a
+  kit extension, not part of DTCG; modes are never inferred from names or values.
+
+A source can instead carry `tokens.resolver.json`, read as the
+[DTCG Resolver Module 2025.10](https://www.designtokens.org/TR/2025.10/resolver/)
+(`version: "2025.10"`, `sets`, `modifiers` with `contexts` and optional
+`default`, `resolutionOrder`). `$ref` names token files beside it by relative
+path (no traversal, with an optional `#/pointer`), `#/sets/<name>`, or, in
+`resolutionOrder`, `#/modifiers/<name>`; inline token objects are allowed in
+sources. The resolved document with every modifier at its default context gives
+the tokens. Each context becomes a mode asset `<modifier>/<context>` whose data
+is `{modifier, context, default, tokens}`, where `tokens` holds only the tokens
+that differ from the defaults. A modifier without a default is left out of the
+base tokens, with a limitation. A `tokens.json` beside a resolver must be
+referenced by it. The content hash covers the resolver and every file it reads;
+Git sources read them from the selected commit.
+
+`examples/sources/dtcg/` is a synthetic example with aliases, `$root`,
+`$extends`, `$deprecated` and a light/dark theme modifier.
+
+### Export to DTCG
+
+`kkdesign_sources export-dtcg --registry design/sources.json --out DIR` writes
+the registry's tokens as a DTCG 2025.10 `tokens.json` and, when the registry
+has resolver modes, a `tokens.resolver.json` whose modifiers rebuild them. It
+never overwrites a file. Only tokens whose data already has `$type` and
+`$value` are exported; Figma variables, MCP values and `$modes`/Figma modes
+are listed under `skipped` with a reason instead of being converted by guess.
+An ID that is both a token and a group prefix (`color` and `color.text`) is
+skipped too; use `$root` for the group's own token. Scanning an exported
+directory gives back the same tokens and modes. The DTCG spec recommends the
+`.tokens.json` extension; rename the file if your tool expects it.
 
 Local source directories reject symlink path components and symlink source files. Paths cannot be absolute or traverse outside `base`. Git first resolves the selected ref to an immutable commit, then uses argument-vector `git show` reads from that exact commit with inherited `GIT_*` variables removed. It does not check out files or run source scripts/hooks. A Git source is still local and must remain under `base`.
 
@@ -93,11 +144,7 @@ because the output covers only the selected nodes, and `unavailable` modes.
 Plugin API captures may set `origin: "figma-plugin"` (the default); other
 origins are rejected.
 
-The token reader supports the documented subset of the
-[DTCG format](https://www.designtokens.org/TR/2025.10/format/), not arbitrary
-Style Dictionary/JS/CSS/Swift source execution. Aliases are retained as authored,
-not resolved into invented values. `$modes` is an explicit kit extension, not a
-claim that the DTCG format defines a global mode map.
+The token reader does not execute Style Dictionary, JS, CSS or Swift sources.
 
 ## Registry and precedence
 

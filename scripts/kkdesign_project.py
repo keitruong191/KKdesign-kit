@@ -416,10 +416,18 @@ def _short_value(value):
 
 def _value_change(before, after):
     """Only the data keys that differ, so a report shows what moved, not whole records."""
-    old, new = before.get('data', {}), after.get('data', {})
-    keys = sorted(key for key in set(old) | set(new) if old.get(key) != new.get(key))
-    change = {key: {'before': _short_value(old.get(key)) if key in old else None,
-                    'after': _short_value(new.get(key)) if key in new else None} for key in keys}
+    change = {}
+
+    def compare(old, new, prefix, depth):
+        for key in sorted(set(old) | set(new)):
+            if old.get(key) == new.get(key):
+                continue
+            if depth < 3 and isinstance(old.get(key), dict) and isinstance(new.get(key), dict):
+                compare(old[key], new[key], prefix + key + '.', depth + 1)
+            else:
+                change[prefix + key] = {'before': _short_value(old[key]) if key in old else None,
+                                        'after': _short_value(new[key]) if key in new else None}
+    compare(before.get('data', {}), after.get('data', {}), '', 0)
     if before.get('name') != after.get('name'):
         change['name'] = {'before': before.get('name'), 'after': after.get('name')}
     if before.get('sourceId') != after.get('sourceId'):
