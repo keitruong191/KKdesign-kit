@@ -5,6 +5,7 @@ real evidence; it does not connect to Figma, inspect a canvas, draw, mutate node
 run a visual check, or publish. Resolve the request with the user and use the
 user-authorized design tool manually. The design task record is the pre-mutation
 contract; do not begin canvas changes until it is complete and stored.
+[Figma tools](figma-tools.md) maps each step below to a specific Figma tool.
 
 `$KK` is the helper launcher from [helpers.md](helpers.md). `PROJECT` is the
 user's selected project kit; the generic synthetic example is
@@ -18,7 +19,8 @@ user's selected project kit; the generic synthetic example is
    states, constraints, content, and acceptance criteria. Mark unknowns as open
    questions; do not invent product requirements.
 2. Inspect existing destination frames and actual reference instances/assets in
-   the live design tool. Record identifiers/links and observed properties,
+   the live design tool (with the Figma MCP server: `get_metadata`,
+   `get_design_context`, and `search_design_system` for reusable assets). Record identifiers/links and observed properties,
    variants, bindings, and editability. A component definition alone does not
    establish its instance behavior. If the tool is unavailable, record the
    specific blocked inspection as a gap; do not claim the destination was read.
@@ -67,7 +69,8 @@ user's selected project kit; the generic synthetic example is
 2. After each meaningful change, read back persisted destination properties,
    not merely the intended values: geometry/constraints, component and variant,
    semantic variable/style bindings, typography, modes, editability, and link.
-   Capture a genuine screenshot/render or tool readback. Check actual visual
+   Capture a genuine screenshot/render or tool readback (`get_metadata` and
+   `get_screenshot` with the Figma MCP server). Check actual visual
    output against the brief, viewport, reference, acceptance criteria, and every
    required state. Fix only defects confirmed in readback and repeat the check.
 3. Preserve evidence as received. Make a JSON payload file describing actual

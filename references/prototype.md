@@ -23,7 +23,8 @@ and task/evidence directories.
 After shared planning, follow exactly one route:
 
 - **Figma:** continue with the authenticated Plugin API graph and preview
-  workflow below. Preserve its existing graph semantics, readback and native
+  workflow below (with the Figma MCP server, `use_figma` runs Plugin API code;
+  see [Figma tools](figma-tools.md)). Preserve its existing graph semantics, readback and native
   verification boundary.
 - **HTML or React:** follow [prototype-web.md](prototype-web.md). HTML can run
   as a local file without Node or a CDN. React needs an environment suitable

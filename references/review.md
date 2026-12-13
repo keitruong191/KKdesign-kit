@@ -9,9 +9,10 @@ Review works on an empty project with no Setup, `init` or helper. Given only a
 screenshot, a Figma link or a URL:
 
 1. Inspect what the supplied input actually shows: an image file, the linked
-   frame through an already-connected Figma tool, or the page through an
-   already-available browser. If the needed tool is not connected, review only
-   what was supplied and record the missing inspection as a gap.
+   frame through an already-connected Figma tool ([Figma tools](figma-tools.md)),
+   or the page through an already-available browser. If the needed tool is not
+   connected, review only what was supplied and record the missing inspection
+   as a gap.
 2. Record `Design system: not provided` and `Product context: not provided`
    under scope and evidence. Apply the dimensions and lenses below against
    general UX, platform and accessibility criteria; do not invent DS tokens,
