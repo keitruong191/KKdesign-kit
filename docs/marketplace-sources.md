@@ -1,23 +1,30 @@
 # Author-operated marketplace review sources
 
-Version `0.5.0a3` is distributed as two generated Git snapshots in
+Version `0.5.0a4` is distributed as two generated Git snapshots in
 [keitruong191/KKdesign-kit](https://github.com/keitruong191/KKdesign-kit).
 These review/prerelease sources remain reachable independently of maintainer
 sessions. They do not require a local server, checkout or end-user build.
 Production release approval and official listings remain pending.
 
-| Provider | Repository URL | Review branch | Catalog |
-| --- | --- | --- | --- |
-| Codex | https://github.com/keitruong191/KKdesign-kit.git | `review/codex-0.5.0a3` | `.agents/plugins/marketplace.json` |
-| Claude Code | https://github.com/keitruong191/KKdesign-kit.git | `review/claude-0.5.0a3` | `.claude-plugin/marketplace.json` |
+| Provider | Repository URL | Release tag | Review branch | Distribution commit | Catalog |
+| --- | --- | --- | --- | --- | --- |
+| Codex | https://github.com/keitruong191/KKdesign-kit.git | `v0.5.0a4-codex` | `review/codex-0.5.0a4` | `26a0c15c97a80f431dbb22760f9640781aca24e3` | `.agents/plugins/marketplace.json` |
+| Claude Code | https://github.com/keitruong191/KKdesign-kit.git | `v0.5.0a4-claude` | `review/claude-0.5.0a4` | `0068542c329b4f94f69c6546b95a3e7e6d4fc94a` | `.claude-plugin/marketplace.json` |
+
+Both snapshots were built from canonical commit
+`580a620c8491995e14d8179297843c6ee3f6a742` (tag `v0.5.0a4`). Builder ZIP
+SHA-256: Codex `2ca88599028506753a573436ea33dd225f13e946e6b6e92bcd2428d5c5a45ada`,
+Claude `cba309dc6630ad8844bdcf543c9ac25744380368ddf926a9b49a6179157b8527`.
 
 Copyable commands are in [Codex](codex-marketplace.md),
 [Claude Code](claude-marketplace.md) and [onboarding](installation.md).
-Branches are mutable Git refs, even when named for a version. The immutable
-snapshot/provenance record is in each distribution root's `PROVENANCE.json`;
-the final distribution commit IDs and native measurements are recorded in
-[the release PR description](https://github.com/keitruong191/KKdesign-kit/pull/27),
-section **0.5.0a3 distribution commits**, authored by `keitruong191` (not comments).
+Branches are mutable Git refs, even when named for a version; release tags
+never move. The snapshot/provenance record is in each distribution root's
+`PROVENANCE.json`; the distribution commits are listed on the
+[`v0.5.0a4` GitHub release](https://github.com/keitruong191/KKdesign-kit/releases/tag/v0.5.0a4). Releases before `0.5.0a4` have no
+tags; `0.5.0a3`'s commits are in the
+[PR #27 description](https://github.com/keitruong191/KKdesign-kit/pull/27),
+section **0.5.0a3 distribution commits**.
 
 ## Snapshot identity and artifact integrity
 
@@ -29,29 +36,31 @@ as the current expected revision.
 
 Codex CLI 0.167.0 accepts both a slash-named branch and an immutable commit for
 `--ref`. A branch is a mutable review channel. For an immutable installation,
-take the Codex commit for `0.5.0a3` from the published record and use it as
-`--ref`. If the record does not list that version, stop and ask the owner.
+use the version's `v<version>-codex` release tag as `--ref`. If that tag does
+not exist, stop and ask the owner.
 Claude Code 2.1.308 accepts a named `#ref` branch and rejects raw SHAs as
 nonexistent branch names. Do not create a fake SHA-named branch. Claude Code
 2.1.346 also accepts a tag as `#ref` (measured against a public repository's
 tag: the clone HEAD matched the tagged commit). Codex CLI 0.177.4 accepts a
 lightweight or annotated tag as `--ref` (measured against a loopback Git server
 serving tags on the `0.5.0a3` Codex snapshot: the marketplace clone HEAD matched
-the tagged commit and `codex plugin add` installed the plugin). From the next
-release, the [release tags](#release-tags) `v<version>-claude` and
-`v<version>-codex` mark the published snapshots.
+the tagged commit and `codex plugin add` installed the plugin). Both were
+measured again on github.com with the `v0.5.0a4-claude` and `v0.5.0a4-codex`
+tags in clean profiles: each clone HEAD matched the distribution commit and
+each plugin installed as `0.5.0a4`. The [release tags](#release-tags) mark the
+published snapshots.
 
 For Claude on the measured POSIX surface, keep registration, the expected-HEAD
 gate and installation in one fail-fast chain:
 
 ```sh
-claude plugin marketplace add 'https://github.com/keitruong191/KKdesign-kit.git#review/claude-0.5.0a3' --scope user &&
-test "$(git -C "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/kkdesign-kit-marketplace" rev-parse HEAD)" = 657594011d3d694b055eab48d4f6f1623a1f6799 &&
+claude plugin marketplace add 'https://github.com/keitruong191/KKdesign-kit.git#v0.5.0a4-claude' --scope user &&
+test "$(git -C "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/kkdesign-kit-marketplace" rev-parse HEAD)" = 0068542c329b4f94f69c6546b95a3e7e6d4fc94a &&
 claude plugin install kkdesign-kit@kkdesign-kit-marketplace --scope user
 ```
 
-The expected SHA is the Claude `0.5.0a3` distribution commit in the owner's
-published record. A Git failure or mismatching HEAD blocks installation. Stop
+The expected SHA is the Claude `0.5.0a4` distribution commit listed on the
+GitHub release. A Git failure or mismatching HEAD blocks installation. Stop
 if that version is absent or the clone differs; obtain owner review rather
 than bypassing the gate. Do not run install separately after an add/check
 failure. An existing older source needs the
@@ -62,6 +71,19 @@ This verifies registration-time identity, not immutable client-side pinning.
 Inspect HEAD again after marketplace update. Native commands affect the chosen
 profile; maintainer probes use fresh private profiles and copy no credentials.
 No end-user source clone/build is needed.
+
+## Historical 0.5.0a3 snapshots — retained, not current install targets
+
+Canonical build source: `df2e7ab369441bb9c2c499ae13dbf454dd80a1c9`.
+The `review/codex-0.5.0a3` and `review/claude-0.5.0a3` refs remain unchanged
+for historical review; `0.5.0a3` has no release tags. The owner's record is the
+[PR #27 description](https://github.com/keitruong191/KKdesign-kit/pull/27),
+section **0.5.0a3 distribution commits**.
+
+| Provider | Immutable distribution commit | Deterministic builder ZIP SHA-256 |
+| --- | --- | --- |
+| Codex | `000139161d35dd65b0178aba0fb6fc8dd8a13692` | `e2b3fff046ae57a7eed0a0066e36e5ccbacdef6d2de418903538d7d1d8f829ba` |
+| Claude Code | `657594011d3d694b055eab48d4f6f1623a1f6799` | `1b20f2ca1a390149343722d17e7934184afbcdb12df45f6c7cf96850c6004d1f` |
 
 ## Historical 0.5.0a2 snapshots — retained, not current install targets
 
