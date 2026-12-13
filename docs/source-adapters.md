@@ -72,12 +72,17 @@ workflow is in [Figma tools](../references/figma-tools.md).
   the Figma name and whose data is `{"resolvedValue": ...}`. MCP gives no native
   variable IDs, collections or modes, so none are invented.
 - `--metadata` is the `get_metadata` XML. `symbol` elements (Figma's tag for a
-  component, checked against live output in December 2026) and `component`
-  elements become components; `component-set` elements become component sets,
-  keeping their native node `id` and `name`. Other elements, including
-  `instance`, are ignored, and the command notes when no component was found.
-  Text after the XML (Figma appends a usage note) is ignored. DOCTYPE and ENTITY
-  declarations are rejected.
+  component) and `component` elements become components, keeping their native
+  node `id` and `name`. Live output (checked December 2026) has no tag for a
+  component set: it is a `frame` whose children are variant components named
+  `Prop=Value, Prop=Value`. Such a frame becomes a component set, its children
+  get `componentSetId` and parsed `variantProperties`, and a limitation says the
+  set was inferred. A `component-set` element is also accepted. Other
+  elements, including `instance`, are ignored, and the command notes when no
+  component was found. Control characters that Figma allows in layer names
+  but XML forbids are removed, with a count in the limitations. Text after the
+  XML (Figma appends a usage note) is ignored. DOCTYPE and ENTITY declarations
+  are rejected.
 - The output has `origin: "figma-mcp"` and is checked like any capture
   (file-key match, credential and path guards). The command refuses to
   overwrite an existing file.
