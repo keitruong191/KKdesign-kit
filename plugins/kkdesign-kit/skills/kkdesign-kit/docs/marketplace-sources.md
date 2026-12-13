@@ -1,0 +1,157 @@
+# Author-operated marketplace review sources
+
+Version `0.5.0a3` is distributed as two generated Git snapshots in
+[keitruong191/KKdesign-kit](https://github.com/keitruong191/KKdesign-kit).
+These review/prerelease sources remain reachable independently of maintainer
+sessions. They do not require a local server, checkout or end-user build.
+Production release approval and official listings remain pending.
+
+| Provider | Repository URL | Review branch | Catalog |
+| --- | --- | --- | --- |
+| Codex | https://github.com/keitruong191/KKdesign-kit.git | `review/codex-0.5.0a3` | `.agents/plugins/marketplace.json` |
+| Claude Code | https://github.com/keitruong191/KKdesign-kit.git | `review/claude-0.5.0a3` | `.claude-plugin/marketplace.json` |
+
+Copyable commands are in [Codex](codex-marketplace.md),
+[Claude Code](claude-marketplace.md) and [onboarding](installation.md).
+Branches are mutable Git refs, even when named for a version. The immutable
+snapshot/provenance record is in each distribution root's `PROVENANCE.json`;
+the final distribution commit IDs and native measurements are recorded in
+[the release PR description](https://github.com/keitruong191/KKdesign-kit/pull/27),
+section **0.5.0a3 distribution commits**, authored by `keitruong191` (not comments).
+
+## Snapshot identity and artifact integrity
+
+Both distributions are parentless generated snapshots. Their canonical commit,
+builder ZIP hashes, immutable distribution commits and native results belong in
+the owner's post-publication source record linked above. A snapshot cannot embed
+its own future Git commit or ZIP hash. Do not use a historical version's identity
+as the current expected revision.
+
+Codex CLI 0.167.0 accepts both a slash-named branch and an immutable commit for
+`--ref`. A branch is a mutable review channel. For an immutable installation,
+take the Codex commit for `0.5.0a3` from the published record and use it as
+`--ref`. If the record does not list that version, stop and ask the owner.
+Claude Code 2.1.308 accepts a named `#ref` branch and rejects raw SHAs as
+nonexistent branch names. Do not create a fake SHA-named branch. Claude Code
+2.1.346 also accepts a tag as `#ref` (measured against a public repository's
+tag: the clone HEAD matched the tagged commit). Codex CLI 0.177.4 accepts a
+lightweight or annotated tag as `--ref` (measured against a loopback Git server
+serving tags on the `0.5.0a3` Codex snapshot: the marketplace clone HEAD matched
+the tagged commit and `codex plugin add` installed the plugin). From the next
+release, the [release tags](#release-tags) `v<version>-claude` and
+`v<version>-codex` mark the published snapshots.
+
+For Claude on the measured POSIX surface, keep registration, the expected-HEAD
+gate and installation in one fail-fast chain:
+
+```sh
+claude plugin marketplace add 'https://github.com/keitruong191/KKdesign-kit.git#review/claude-0.5.0a3' --scope user &&
+test "$(git -C "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/kkdesign-kit-marketplace" rev-parse HEAD)" = 657594011d3d694b055eab48d4f6f1623a1f6799 &&
+claude plugin install kkdesign-kit@kkdesign-kit-marketplace --scope user
+```
+
+The expected SHA is the Claude `0.5.0a3` distribution commit in the owner's
+published record. A Git failure or mismatching HEAD blocks installation. Stop
+if that version is absent or the clone differs; obtain owner review rather
+than bypassing the gate. Do not run install separately after an add/check
+failure. An existing older source needs the
+[explicit upgrade and scope flow](claude-marketplace.md#upgrade-an-existing-installation),
+not this fresh-install recipe.
+
+This verifies registration-time identity, not immutable client-side pinning.
+Inspect HEAD again after marketplace update. Native commands affect the chosen
+profile; maintainer probes use fresh private profiles and copy no credentials.
+No end-user source clone/build is needed.
+
+## Historical 0.5.0a2 snapshots — retained, not current install targets
+
+Canonical build source: `7d083e35e099b2b88cdf26ea9f279a1d1f0d4143`.
+The `review/codex-0.5.0a2` and `review/claude-0.5.0a2` refs remain unchanged
+for historical review. Their bundle verifier rejects the host's `.in_use/`
+marker in an installed Claude plugin cache; that is fixed in `0.5.0a3`.
+The owner's record is the [PR #22 description](https://github.com/keitruong191/KKdesign-kit/pull/22),
+section **0.5.0a2 distribution commits**.
+
+| Provider | Immutable distribution commit | Deterministic builder ZIP SHA-256 |
+| --- | --- | --- |
+| Codex | `f49151a3b21501f52843385f5fce769009df39d2` | `f43df3730f10cd8cf0ae7c2f08a02238374349f5e4454d0c3b0f5ba2e146b2e5` |
+| Claude Code | `ec7fd565558b8adb065557382aa68d547dec13c6` | `a3b51041523a1ecde4547f454db0abe17e088fa6a2be9a8de19a778e1c94b74a` |
+
+## Historical 0.5.0a1 snapshots — retained, not current install targets
+
+Canonical build source: `a9a51940746e6940e038792a1e4a7e9f7e2d2587`.
+The older `review/wwa11-codex-0.5.0a1` and `review/wwa11-claude-0.5.0a1` refs
+remain unchanged for historical review.
+
+| Provider | Immutable distribution commit | Deterministic builder ZIP SHA-256 |
+| --- | --- | --- |
+| Codex | `e108483e7756e3ad4167531b524667a5f0beadb9` | `5284c352873a37141e1f14584a130358093d04e1280ade085781b6d35e4fd582` |
+| Claude Code | `bea7e433f4f576068bcf2eec15317d7d73e5e065` | `e535ee44a5574d576fbb20ee2b2766e9fe23228a690a56a34342d5d11271e2a6` |
+
+Historical public inventories: [Codex](https://github.com/keitruong191/KKdesign-kit/blob/e108483e7756e3ad4167531b524667a5f0beadb9/PROVENANCE.json),
+[Claude](https://github.com/keitruong191/KKdesign-kit/blob/bea7e433f4f576068bcf2eec15317d7d73e5e065/PROVENANCE.json).
+ZIP hashes describe builder outputs, not GitHub release assets.
+
+## Provenance and maintenance
+
+The canonical workflow remains in the integration/task source branch. Each
+provider's ZIP is generated by its existing `scripts/build_*_marketplace.py`
+from one clean canonical commit, extracted unchanged and committed on a new
+parentless distribution branch. Distribution snapshots are packaging outputs,
+not a second maintained workflow source. Do not edit the generated plugin.
+`PROVENANCE.json` records canonical commit, builder, version, archive SHA-256
+and every extracted file's SHA-256. Its inventory excludes itself. Bundle
+verification additionally checks the skill's canonical resource inventory.
+Hashes verify bytes, not publisher identity or human approval.
+
+Before publication inspect the builder allowlist and every output path, scan
+for private data/credentials/local paths, verify both extracted skill bundles,
+and verify that only the built catalog/plugin tree plus provenance is staged.
+The canonical collector's [privacy exclusions](../references/packaging.md#public-skill-versus-private-project-kit)
+apply inside resource directories as well as at the source root. They are not
+a secret-content scanner; Git ignore rules alone do not make an artifact safe.
+Use a new review ref if one already exists; inspect history first and never
+force-push or overwrite another publisher's work. Publish only those new refs,
+without merging main/integration. Tags and the release come afterwards, from
+the [release tags](#release-tags) workflow only. Follow-up evidence
+can name a distribution commit only after it exists; that evidence-only source
+commit is deliberately not recursively embedded in its own snapshot.
+
+## Release tags
+
+After both snapshots for a version are published and reviewed, the owner
+dispatches the `Marketplace release tags` workflow from `main` with the two
+distribution commits. It is the only workflow that creates marketplace tags.
+Before creating anything it checks that each commit's `PROVENANCE.json` names
+its provider, that both snapshots and their catalogs carry the same version,
+that both were built from the same canonical commit, that `manifest.json` at
+that commit has the version and that `main` contains it, and that no tag or
+release for the version exists. After `release-approval` it creates three tags
+that never move and a draft release that lists them with the install commands:
+
+| Tag | Points at |
+| --- | --- |
+| `v<version>` | The canonical source commit both snapshots were built from |
+| `v<version>-claude` | The published Claude Code marketplace snapshot |
+| `v<version>-codex` | The published Codex marketplace snapshot |
+
+A draft is not publication; the owner publishes the release after native
+install verification. The historical `Approved portable release` workflow
+creates no marketplace tags and is not dispatched for marketplace releases
+([legacy maintenance](legacy-maintenance.md#historical-release-workflow)).
+To check inputs without creating anything, a maintainer can run
+`python3 -I -B scripts/release_tags.py --repo keitruong191/KKdesign-kit --claude-commit <sha> --codex-commit <sha>`
+with an authenticated `gh`.
+
+Native updates remain provider-owned. Review branches may move in future only
+under explicit review and normal fast-forward publication; a commit pin stays
+on its snapshot. A same-version payload change may remain cached by a provider,
+so publish a new version for changed plugin bytes. Catalog names are stable;
+a profile cannot register two different sources with the same marketplace name.
+Remove the old registration before intentionally selecting another snapshot.
+No auto-update behavior, production approval or official directory listing is
+promised. Private runtime caches and project data remain outside plugin ownership.
+
+Provider references: [Codex native plugins](https://learn.chatgpt.com/docs/plugins)
+and native `codex plugin marketplace add --help` (`--ref`);
+[Claude Git source refs](https://code.claude.com/docs/en/plugins/host-marketplace).
