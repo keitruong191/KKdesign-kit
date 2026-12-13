@@ -421,6 +421,7 @@ class ProjectLifecycleTests(unittest.TestCase):
             "try:\n"
             "    held = project._acquire_lock(sys.argv[2])\n"
             "except ValueError as exc:\n"
+            "    import traceback; traceback.print_exc()\n"
             "    print('refused: ' + str(exc)); sys.exit(0)\n"
             "print('acquired', flush=True); time.sleep(2); project._release_lock(held)\n")
         workers = [subprocess.Popen([sys.executable, '-c', code, str(Path(project.__file__).parent),
