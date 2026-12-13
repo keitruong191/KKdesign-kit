@@ -13,7 +13,10 @@
   `get_variable_defs` and `get_metadata` output, so `init` can read Figma
   tokens on any plan with MCP access, without the Enterprise REST variables
   endpoint. The registry records these sources as `transport: mcp-capture`
-  with partial coverage and no modes.
+  with partial coverage and no modes. Checked against live MCP output from a
+  real file.
+- Figma source locations no longer need a title segment, so a pasted
+  `figma.com/file/KEY?node-id=…` link works.
 
 ### Planning and review
 

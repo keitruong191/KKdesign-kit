@@ -608,7 +608,7 @@ def _validate_declaration(declaration, index):
         if (not port_ok or parsed.scheme != 'https' or parsed.hostname != 'www.figma.com' or
                 parsed.username or parsed.password or
                 any(_SECRET_KEY.fullmatch(key) for key, _ in parse_qsl(parsed.query)) or
-                len(parts) < 3):
+                len(parts) < 2):
             raise ValueError('Figma location must be a credential-free HTTPS design/file URL')
         if 'capture' in declaration:
             _safe_relative(declaration['capture'], 'Figma capture path')
@@ -907,10 +907,14 @@ def main(argv=None):
             out = Path(args.out)
             with out.open('x', encoding='utf-8') as handle:
                 handle.write(json.dumps(capture, ensure_ascii=False, indent=2) + '\n')
-            print(json.dumps({'status': 'written', 'capture': str(out),
-                              'components': len(capture.get('components', [])),
-                              'componentSets': len(capture.get('componentSets', [])),
-                              'variables': len(capture.get('variables', {}).get('variables', []))},
+            counts = {'components': len(capture.get('components', [])),
+                      'componentSets': len(capture.get('componentSets', [])),
+                      'variables': len(capture.get('variables', {}).get('variables', []))}
+            notes = []
+            if 'components' in capture and not counts['components'] + counts['componentSets']:
+                notes.append('get_metadata output has no component definitions (only instances or frames); '
+                             'read the page or frame that holds the library components.')
+            print(json.dumps({'status': 'written', 'capture': str(out), **counts, 'notes': notes},
                              ensure_ascii=False, indent=2))
             return 0
         if args.command == 'scan':

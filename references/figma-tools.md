@@ -46,9 +46,14 @@ The Figma REST variables endpoint needs an Enterprise plan, so most designers
 cannot let `init` read variables over REST. MCP output works on any plan with
 MCP access:
 
-1. Call `get_variable_defs` and `get_metadata` on the library frame or page the
-   user names. Save each tool's text output unchanged in the project, for
-   example `design/captures/variable-defs.json` and `design/captures/metadata.xml`.
+1. Call `get_metadata` with no node ID to list the pages, then on the page or
+   frame that holds the library components (a screens page shows only
+   `instance` elements, so it yields no components). Call `get_variable_defs`
+   on a frame or layer, not a page: on a page it fails with "nothing selected".
+   Variables come only from what that frame uses, so pick a frame that uses the
+   tokens you need. Save each tool's text output unchanged in the project, for
+   example `design/captures/variable-defs.json` and `design/captures/metadata.xml`;
+   the note Figma appends after the XML can stay.
 2. Convert them into a capture file (`$KK` is the launcher from
    [helpers.md](helpers.md)):
 

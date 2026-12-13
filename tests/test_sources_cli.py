@@ -162,6 +162,17 @@ class CaptureFromMcpTests(unittest.TestCase):
                                '--out', str(self.base / 'capture.json'))
         self.assertEqual(bad_url.returncode, 1)
 
+    def test_short_figma_links_and_screens_without_components(self):
+        (self.base / 'screens.xml').write_text(
+            '<canvas id="5:1" name="Screens"><frame id="5:2" name="Home"><instance id="5:3" name="Button"/>'
+            '</frame></canvas>IMPORTANT: trailing tool note kept as pasted.', encoding='utf-8')
+        result = self.run_cli('capture-from-mcp', '--location', 'https://www.figma.com/file/syntheticMcpExample1234?node-id=5-1',
+                              '--metadata', str(self.base / 'screens.xml'), '--out', str(self.base / 'capture.json'))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual(report['components'], 0)
+        self.assertIn('no component definitions', report['notes'][0])
+
     def test_unknown_capture_origin_is_rejected(self):
         (self.base / 'capture.json').write_text(json.dumps({
             'schemaVersion': '1.0.0', 'kind': 'figma-capture', 'origin': 'guess',
