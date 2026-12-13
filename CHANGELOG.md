@@ -3,8 +3,8 @@
 ## 0.5.0a4 — Stability and data integrity prerelease
 
 New version so providers do not keep serving the cached `0.5.0a3` bytes.
-Marketplace install docs keep pointing at the published `0.5.0a3` snapshot
-until the `0.5.0a4` distribution refs and release tags exist.
+The first release with tags: install commands use `v0.5.0a4-claude` and
+`v0.5.0a4-codex`, and the commits are listed on the GitHub release.
 
 ### Source scanning
 

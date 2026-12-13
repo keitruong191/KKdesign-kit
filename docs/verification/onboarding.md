@@ -8,17 +8,17 @@ permission to release, tag, submit a listing or merge main.
 ## Publication observation
 
 WWA-11 established historical `0.5.0a1` review availability. Current
-`0.5.0a3` uses new provider refs in [source provenance](../marketplace-sources.md).
-Consult the [`keitruong191`-authored release PR description](https://github.com/keitruong191/KKdesign-kit/pull/27),
-section **0.5.0a3 distribution commits** (not comments),
-for exact commands, immutable
-snapshots and measured pin limitations. The default branch is not the built
+`0.5.0a4` uses the release tags in [source provenance](../marketplace-sources.md).
+Consult the [`v0.5.0a4` GitHub release](https://github.com/keitruong191/KKdesign-kit/releases/tag/v0.5.0a4)
+for the exact snapshot commits, and source provenance for commands and
+measured pin limitations. The default branch is not the built
 marketplace. Review-channel availability does not establish production release
 approval, authenticated menu/Setup or observed non-dev usability.
 
 A repo marketplace, OpenAI public directory, Anthropic Directory and
-claude-plugins-official are separate publication/review states. No release,
-tag, legacy release-workflow dispatch or official submission was performed.
+claude-plugins-official are separate publication/review states. The
+`0.5.0a4` release tags came from the `Marketplace release tags` workflow; no
+legacy release-workflow dispatch or official submission was performed.
 
 ## Available maintainer entrypoints
 
@@ -51,8 +51,8 @@ Actual installed-package execution probes:
 | `python -B scripts/smoke_posix_setup.py --incomplete-python '<absolute-Linux-interpreter>'` | Same native Linux smoke after independently confirming this actual system Python lacks venv or ensurepip. Do not fake the interpreter or remove system modules. |
 | `python -B scripts/smoke_windows_setup.py --inspect-artifacts` | Downloads and checks both pinned Windows archives and contents without executing Windows bytes; portable integrity only. |
 | `python -B scripts/smoke_windows_setup.py` | On each native Windows CPU: actual Windows PowerShell acquisition/helpers/reuse, spaces/CWD, trust rejection/preservation. Skips or syntax parsing on another OS are not Windows acceptance. |
-| `python -B scripts/smoke_remote_marketplaces.py --output '<new-outside-source>/remote' --codex-ref "$CODEX_DISTRIBUTION_SHA" --claude-ref review/claude-0.5.0a3 --claude-sha "$CLAUDE_DISTRIBUTION_SHA"` | Set both SHA variables from the owner's published `0.5.0a3` source record first. Persistent public Git sources: separate clean profiles, exact clone revisions before install, enabled inventory/fresh discovery without model calls, real Setup/helpers and removal/preservation. |
-| `python -B scripts/smoke_remote_marketplaces.py --output '<new-outside-source>/migration' --codex-ref "$CODEX_DISTRIBUTION_SHA" --claude-ref review/claude-0.5.0a3 --claude-sha "$CLAUDE_DISTRIBUTION_SHA" --from-codex-ref f49151a3b21501f52843385f5fce769009df39d2 --from-claude-ref review/claude-0.5.0a2 --from-claude-sha ec7fd565558b8adb065557382aa68d547dec13c6 --from-version 0.5.0a2` | Set target SHA variables from the owner's a3 record as above. Explicit a2 → a3 migration for both providers: old/new clone checks, native removal/source replacement, Claude disabled-upgrade choice, then explicit smoke-only enable for discovery, real runtime reuse without renewed consent and private/project preservation. All four `--from-*` arguments are required together. |
+| `python -B scripts/smoke_remote_marketplaces.py --output '<new-outside-source>/remote' --codex-ref "$CODEX_DISTRIBUTION_SHA" --claude-ref v0.5.0a4-claude --claude-sha "$CLAUDE_DISTRIBUTION_SHA"` | Set both SHA variables from the `v0.5.0a4` GitHub release first; the probe needs the Codex commit, not its tag. Persistent public Git sources: separate clean profiles, exact clone revisions before install, enabled inventory/fresh discovery without model calls, real Setup/helpers and removal/preservation. |
+| `python -B scripts/smoke_remote_marketplaces.py --output '<new-outside-source>/migration' --codex-ref "$CODEX_DISTRIBUTION_SHA" --claude-ref v0.5.0a4-claude --claude-sha "$CLAUDE_DISTRIBUTION_SHA" --from-codex-ref 000139161d35dd65b0178aba0fb6fc8dd8a13692 --from-claude-ref review/claude-0.5.0a3 --from-claude-sha 657594011d3d694b055eab48d4f6f1623a1f6799 --from-version 0.5.0a3` | Set both target SHA variables from the a4 release as above. Explicit a3 → a4 migration for both providers: old/new clone checks, native removal/source replacement, Claude disabled-upgrade choice, then explicit smoke-only enable for discovery, real runtime reuse without renewed consent and private/project preservation. All four `--from-*` arguments are required together. |
 | `python -B scripts/smoke_native_lifecycle.py --output '<new-outside-source>/lifecycle'` | On native macOS/GNU Linux with both provider CLIs: isolated Git smart-HTTP marketplaces, native install/update/enable/disable/remove/reinstall, real shared runtimes and surviving consumers/project data. No model credentials or human interaction. |
 | `python -B scripts/smoke_standalone_migration.py` | POSIX relocated plugin Setup: actual synthetic managed migration, retained ledgers/backups/project data, both provider layouts. Historical copies are test fixtures, not fallback installation. |
 
@@ -61,10 +61,9 @@ The remote probe's target plugin version comes from its source checkout's
 adds a separately verified prior version through all four `--from-*` inputs.
 Use a matching historical checkout only when reproducing a fresh historical
 install; do not pass an old target snapshot to the current probe and infer
-a publication failure. Immutable revisions come from the owner's
-[release PR description](https://github.com/keitruong191/KKdesign-kit/pull/27),
-section **0.5.0a3 distribution commits**, authored by `keitruong191` (not comments),
-not the snapshot-era copy of a verification page.
+a publication failure. Immutable revisions come from the
+[`v0.5.0a4` GitHub release](https://github.com/keitruong191/KKdesign-kit/releases/tag/v0.5.0a4) and its tags, not the
+snapshot-era copy of a verification page.
 
 For a direct project-start check after consented Setup in a disposable test home,
 set `SKILL_DIR` to either extracted skill directory above and `PROJECT_ROOT` to
@@ -129,7 +128,7 @@ only with non-private facts:
 ```text
 Case: native-agent / usability / acquisition / lifecycle / migration
 Date: YYYY-MM-DD
-Plugin version: 0.5.0a3 (example; record actual)
+Plugin version: 0.5.0a4 (example; record actual)
 Catalog: approved public source + immutable revision, or "isolated review source"
 Provider: name, version, surface; user/project scope
 Platform: OS version, CPU; Linux distro/libc when applicable

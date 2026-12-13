@@ -1,5 +1,44 @@
 # Marketplace source verification
 
+## 0.5.0a4 — author-operated prerelease, 2026-12-13
+
+The owner requested this release after PR #34 merged. The authoritative record
+is the [`v0.5.0a4` GitHub release](https://github.com/keitruong191/KKdesign-kit/releases/tag/v0.5.0a4) and its three tags, created by
+the `Marketplace release tags` workflow; tags never move.
+
+Canonical build commit: `580a620c8491995e14d8179297843c6ee3f6a742` (tag
+`v0.5.0a4`). Both parentless generated snapshots were atomically pushed as new
+refs; the `0.5.0a1`–`0.5.0a3` refs are unchanged.
+
+| Provider | Release tag | Review ref | Immutable distribution commit | Deterministic ZIP SHA-256 |
+| --- | --- | --- | --- | --- |
+| Codex | `v0.5.0a4-codex` | `review/codex-0.5.0a4` | `26a0c15c97a80f431dbb22760f9640781aca24e3` | `2ca88599028506753a573436ea33dd225f13e946e6b6e92bcd2428d5c5a45ada` |
+| Claude Code | `v0.5.0a4-claude` | `review/claude-0.5.0a4` | `0068542c329b4f94f69c6546b95a3e7e6d4fc94a` | `cba309dc6630ad8844bdcf543c9ac25744380368ddf926a9b49a6179157b8527` |
+
+Public provenance: [Codex](https://github.com/keitruong191/KKdesign-kit/blob/26a0c15c97a80f431dbb22760f9640781aca24e3/PROVENANCE.json),
+[Claude](https://github.com/keitruong191/KKdesign-kit/blob/0068542c329b4f94f69c6546b95a3e7e6d4fc94a/PROVENANCE.json).
+
+### Pre-publication checks (Linux, Python 3.12)
+
+| Check | Observed result |
+| --- | --- |
+| Deterministic build | Each builder run twice from the clean canonical commit produced byte-identical ZIPs. |
+| Payload | 91 catalog/plugin files per provider plus provenance. New since `0.5.0a3`: `examples/minimal/design/handoff-demo.json`, `examples/minimal/design/sources.json` and `references/doctor.md`. No links, executables, `.git`, local paths or credential patterns. |
+| Provenance | The generator first rebuilt both published `0.5.0a3` snapshots from `df2e7ab`: each `PROVENANCE.json` matched byte-for-byte and each Git tree hash matched. Both a4 commits use the existing synthetic contributor identity and `100644` modes. |
+| Bundle verification | Both extracted bundles verify at `0.5.0a4`: Codex 88 / Claude 89 skill files, 51 required resources each. |
+| Release tag check | `scripts/release_tags.py` passed for both commits before dispatch; the workflow then created the three tags on the listed commits. |
+
+### Native install (Linux x86_64, clean private profiles)
+
+| Provider | Command | Observed result |
+| --- | --- | --- |
+| Codex CLI 0.177.4 | `codex plugin marketplace add … --ref v0.5.0a4-codex && codex plugin add kkdesign-kit@kkdesign-kit-codex` | Clone HEAD `26a0c15…`; plugin installed at `kkdesign-kit/0.5.0a4`. |
+| Claude Code 2.1.346 | Fresh-install chain with `#v0.5.0a4-claude` and the HEAD gate | HEAD gate passed (`0068542…`); plugin installed at `0.5.0a4`. |
+
+The same installs also passed from the review branch / commit before tagging.
+Discovery in a live session, Setup, helpers and a3 → a4 migration were **not**
+measured for `0.5.0a4`; they stay pending until run and recorded here.
+
 ## 0.5.0a3 — author-operated prerelease, 2026-12-11
 
 The owner requested this publication after PR #26 merged. The authoritative
