@@ -10,7 +10,38 @@ import subprocess
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 import kkdesign_project as project
+import kkdesign_core as core
 import kkdesign_task as tasks
+
+
+class SharingRetryTests(unittest.TestCase):
+    """Windows reports a delete-pending lock to open() as bare EACCES (no winerror)."""
+
+    def run_with(self, errors):
+        calls = []
+
+        def operation():
+            calls.append(None)
+            if errors:
+                raise errors.pop(0)
+            return b'ok'
+
+        with mock.patch.object(core.os, 'name', 'nt'), mock.patch.object(core.time, 'sleep'):
+            return core._sharing_retry(operation), len(calls)
+
+    def test_crt_eacces_without_winerror_is_retried(self):
+        self.assertEqual(self.run_with([PermissionError(13, 'Permission denied')]), (b'ok', 2))
+
+    def test_winerror_sharing_violation_is_retried(self):
+        error = PermissionError(13, 'in use')
+        error.winerror = 32
+        self.assertEqual(self.run_with([error]), (b'ok', 2))
+
+    def test_other_permission_errors_are_raised(self):
+        error = PermissionError(13, 'denied')
+        error.winerror = 1314
+        with self.assertRaises(PermissionError):
+            self.run_with([error])
 
 
 class ProjectLifecycleTests(unittest.TestCase):
