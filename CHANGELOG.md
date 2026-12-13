@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.6.0a2 — Refresh report and DTCG 2025.10 prerelease
 
-Phase 6 (P2) of the improvement plan.
+Phase 6 (P2) of the improvement plan. The install docs keep pointing at the
+`v0.6.0a1-claude` and `v0.6.0a1-codex` tags until the 0.6.0a2 snapshots are
+published and tagged.
 
 ### Refresh report
 
