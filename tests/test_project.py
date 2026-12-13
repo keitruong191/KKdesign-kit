@@ -262,6 +262,82 @@ class ProjectLifecycleTests(unittest.TestCase):
         self.assertEqual(delta['changed'], ['color.primary'])
         affected = {item['id']: item['files'] for item in refresh['affectedReferences']}
         self.assertIn('design/asset-notes.txt', affected['color.primary'])
+    def refresh_with_task(self):
+        self.write_source('one', [
+            {'id': 'color.primary', 'name': 'Primary', 'data': {'$type': 'color', '$value': '#111111'}},
+            {'id': 'color.old', 'name': 'Old', 'data': {'$type': 'color', '$value': '#222222'}}])
+        initial = self.plan(); project.apply_plan(self.root, initial['id'])
+        task_dir = self.root / 'design/tasks/checkout'
+        task_dir.mkdir(parents=True)
+        task = json.loads((Path(project.ROOT) / 'examples/minimal/design/tasks/demo/task.json').read_text())
+        profile = json.loads((self.root / 'design/profiles/adaptive.json').read_text())
+        task.update(taskId='checkout', objective='Synthetic checkout', productProfileId=profile['id'],
+                    screens=['Cart', {'name': 'Payment'}], selectedAssets=['color.old', 'color.primary'])
+        (task_dir / 'task.json').write_text(json.dumps(task))
+        self.write_source('one', [
+            {'id': 'color.primary', 'name': 'Primary', 'data': {'$type': 'color', '$value': '#333333'}},
+            {'id': 'color.new', 'name': 'New', 'data': {'$type': 'color', '$value': '#444444'}}])
+        return self.plan(refresh=True)
+
+    def test_refresh_report_names_value_changes_and_affected_tasks(self):
+        refresh = self.refresh_with_task()
+        report = project.plan_report(self.root, refresh['id'])
+        self.assertEqual(refresh['report'], report['markdown'])
+        self.assertEqual(report['sources'][0]['status'], 'updated')
+        self.assertTrue(report['sources'][0]['contentChanged'])
+        self.assertEqual(report['changedValues'], [{'category': 'tokens', 'id': 'color.primary', 'change': {
+            '$value': {'before': '"#111111"', 'after': '"#333333"'}}}])
+        task = report['impact']['tasks'][0]
+        self.assertEqual((task['taskId'], task['objective'], task['screens']),
+                         ('checkout', 'Synthetic checkout', ['Cart', 'Payment']))
+        self.assertEqual(task['removedAssets'], ['tokens:color.old'])
+        self.assertEqual(report['removedAssetReferences'], 1)
+        markdown = report['markdown']
+        for text in ('# Refresh report', '1 added, 1 changed, 1 removed assets; 1 task affected',
+                     '`color.primary` (tokens): $value "#111111" \u2192 "#333333"',
+                     'Screens: Cart, Payment', 'Removed, needs a replacement: `tokens:color.old`'):
+            self.assertIn(text, markdown)
+
+    def test_tampered_report_blocks_apply(self):
+        refresh = self.refresh_with_task()
+        path = self.root / refresh['planPath']
+        plan = json.loads(path.read_text())
+        plan['report']['impact']['tasks'] = []
+        path.write_text(json.dumps(plan))
+        with self.assertRaisesRegex(ValueError, 'Plan report does not match'):
+            project.apply_plan(self.root, refresh['id'])
+
+    def test_report_tolerates_malformed_task_screens_and_requires_a_report(self):
+        refresh = self.refresh_with_task()
+        task_path = self.root / 'design/tasks/checkout/task.json'
+        self.assertEqual(project._task_summary(self.root, 'checkout')['screens'], ['Cart', 'Payment'])
+        task = json.loads(task_path.read_text())
+        task['screens'] = 'Home'
+        task['designPlan'] = dict(task.get('designPlan') or {}, screens={'name': 'Odd'})
+        task_path.write_text(json.dumps(task))
+        self.assertEqual(project._task_summary(self.root, 'checkout')['screens'], [])
+        again = self.plan(refresh=True)
+        self.assertIn('Task `checkout`', again['report'])
+        path = self.root / again['planPath']
+        plan = json.loads(path.read_text())
+        del plan['report']
+        path.write_text(json.dumps(plan))
+        with self.assertRaisesRegex(ValueError, 'no change report'):
+            project.apply_plan(self.root, again['id'])
+        self.assertTrue(refresh['id'])
+
+    def test_report_cli_prints_markdown_and_json(self):
+        refresh = self.refresh_with_task()
+        script = Path(project.__file__)
+        base = [sys.executable, '-B', str(script), 'report', '--project', str(self.root), '--plan', refresh['id']]
+        text = subprocess.run(base, capture_output=True, text=True, check=True).stdout
+        self.assertTrue(text.startswith('# Refresh report'))
+        data = json.loads(subprocess.run(base + ['--format', 'json'], capture_output=True, text=True, check=True).stdout)
+        self.assertEqual(data['operation'], 'refresh')
+        project.apply_plan(self.root, refresh['id'])
+        unchanged = self.plan(refresh=True)
+        self.assertIn('No source changed.', unchanged['report'])
+
     def test_unmanaged_file_is_conflict_on_refresh(self):
         first = self.plan(); project.apply_plan(self.root, first['id'])
         path = self.root / 'design/task-template.json'

@@ -1,5 +1,42 @@
 # Changelog
 
+## Unreleased
+
+Phase 6 (P2) of the improvement plan.
+
+### Refresh report
+
+- `init`/`refresh` plans carry a readable report: source revisions before and
+  after, asset counts, the data keys that changed (old → new value), and the
+  tasks (objective, status, screens) and design files that mention a removed
+  or changed asset. `kkdesign_project report --plan ID` prints it as Markdown
+  or JSON. `apply` refuses a plan whose report was edited.
+
+### DTCG 2025.10 tokens
+
+- `tokens.json` follows the DTCG Format Module 2025.10: `$root` tokens,
+  group `$extends`, `$deprecated`, type taken from an alias target, alias
+  cycle and type-mismatch errors. Names containing `.`, `{` or `}` are now
+  rejected (they were silently flattened before). Unresolved aliases,
+  pointers and non-standard types are listed as source limitations.
+- `tokens.resolver.json` (DTCG Resolver Module 2025.10) is read as a token
+  source; each modifier context, such as a light/dark theme, becomes a mode
+  holding only the tokens it changes.
+- `kkdesign_sources export-dtcg` writes registry tokens back as DTCG
+  `tokens.json` plus a resolver for theme modes; provider-native Figma data is
+  listed as skipped, not converted by guess.
+
+### Plugin manifests
+
+- Claude: `displayName`, `homepage`, `repository`, `documentationUrl`,
+  `keywords`. No `userConfig` token, `CLAUDE_PLUGIN_DATA` runtime or
+  `engines`; the reasons are in `docs/claude-marketplace.md`.
+- Codex: keywords, homepage, repository and fuller `interface` fields. The
+  `.codex-plugin/plugin.json` layout stays: Codex CLI 0.177.4 loses version,
+  interface and keywords with a root-only `plugin.json`
+  (`docs/verification/codex-plugin-layout.md`,
+  `scripts/smoke_codex_plugin_layout.py`).
+
 ## 0.6.0a1 — Figma MCP and browser evidence prerelease
 
 Phase 5 of the improvement plan. Install commands use the release tags

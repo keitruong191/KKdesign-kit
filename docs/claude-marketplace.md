@@ -141,6 +141,28 @@ before archiving verified managed copies after helper validation; see
 [standalone migration](../references/setup.md#standalone-conflicts-and-migration)
 and [migration evidence](verification/standalone-migration.md).
 
+## Manifest fields
+
+`.claude-plugin/plugin.json` carries `displayName`, `homepage`, `repository`,
+`documentationUrl` and `keywords` for listings and search. Some fields from
+the [manifest reference](https://code.claude.com/docs/en/plugins/manifest-reference)
+are left out on purpose (checked against Claude Code 2.1.346):
+
+- No `userConfig` for a Figma token. A saved value reaches hooks, MCP and LSP
+  servers only; the kit's helpers run through the Bash tool, which gets no
+  `CLAUDE_PLUGIN_OPTION_*` variables, and a sensitive value in skill text
+  becomes a placeholder. Asking for a token the helpers cannot read would
+  mislead. Helpers keep reading `FIGMA_ACCESS_TOKEN` from the environment.
+- No `${CLAUDE_PLUGIN_DATA}` runtime. Setup keeps one trusted runtime under
+  `~/.kkdesign-kit/` shared with Codex; the plugin data directory is
+  Claude-only, is deleted on uninstall, and is not exported to Bash commands.
+- No `engines`. Claude Code 2.0.15 to 2.1.75 reject a manifest that has it,
+  and the kit has no feature that needs a newer host.
+
+`claude plugin validate --strict` passes on the source manifests and the built
+marketplace (CI job `claude-plugin-validate`). Its directory check suggests an
+icon; that is advisory and does not fail validation.
+
 ## Build from canonical resources
 
 Maintainers with Python 3.9+ can build a deterministic, allowlisted marketplace
