@@ -17,6 +17,32 @@ jobs:
       - run: python -m pip install ruff==0.16.9
       - run: ruff check scripts tests
       - run: python -m compileall -q scripts tests
+  claude-plugin-validate:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    env:
+      # Pinned Claude Code CLI; `claude plugin validate` needs no login or API key.
+      CLAUDE_CODE_VERSION: '2.1.346'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, Node 24
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0, Node 24
+        with:
+          python-version: '3.12'
+      - name: Install the pinned Claude Code CLI into a private prefix
+        run: |
+          npm install --global --no-fund --no-audit --prefix "$RUNNER_TEMP/claude-cli" "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSION"
+          echo "$RUNNER_TEMP/claude-cli/bin" >> "$GITHUB_PATH"
+      - name: Strict-validate the source manifests and the built Claude marketplace
+        run: |
+          export HOME="$RUNNER_TEMP/claude-home"
+          mkdir -p "$HOME"
+          claude --version
+          claude plugin validate .claude-plugin/plugin.json --strict
+          claude plugin validate .claude-plugin/marketplace.json --strict
+          python scripts/build_claude_marketplace.py --output "$RUNNER_TEMP/claude-marketplace.zip"
+          python -m zipfile -e "$RUNNER_TEMP/claude-marketplace.zip" "$RUNNER_TEMP/claude-marketplace"
+          claude plugin validate "$RUNNER_TEMP/claude-marketplace/kkdesign-marketplace" --strict
+          claude plugin validate "$RUNNER_TEMP/claude-marketplace/kkdesign-marketplace/plugins/kkdesign-kit" --strict
   validate:
     strategy:
       fail-fast: false

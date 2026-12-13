@@ -135,6 +135,26 @@ under **0.5.0a3 distribution commits**, not public comments. That description is
 authoritative if a copied evidence page differs. See
 [source provenance and pin limits](marketplace-sources.md) for details.
 
+### Release tags from the next release
+
+`0.5.0a3` has no Git tags; use the commands above for it. From the next release,
+the owner-approved release workflow creates tags that never move:
+
+| Tag | Points at |
+| --- | --- |
+| `v<version>` | The source commit the release was built from |
+| `v<version>-claude` | The published Claude Code marketplace snapshot |
+| `v<version>-codex` | The published Codex marketplace snapshot |
+
+The install commands for that release will use the tag in place of the branch
+or commit, for example
+`claude plugin marketplace add 'https://github.com/keitruong191/KKdesign-kit.git#v<version>-claude' --scope user`
+and `codex plugin marketplace add https://github.com/keitruong191/KKdesign-kit.git --ref v<version>-codex`.
+Claude Code accepts a tag as `#ref`. The tag's commit is listed on the GitHub
+release, so the Claude HEAD check compares against that instead of a PR
+description. A tag that does not exist yet means the release is not published:
+stop rather than substitute a branch.
+
 ## In the installed agent
 
 1. In the provider's native plugin browser, select the review marketplace,
