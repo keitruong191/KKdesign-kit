@@ -3,6 +3,7 @@
 import argparse
 import json
 from pathlib import Path
+import re
 import sys
 
 sys.dont_write_bytecode = True
@@ -18,6 +19,27 @@ def _finding(location, severity, impact, evidence, recommendation, verification,
         'verificationStatus': verification_status,
         'verification': verification,
     }
+
+
+_HEX = re.compile(r'^#[0-9a-fA-F]{6}$')
+# WCAG 2.2 AA minimums: 1.4.3 for text, 1.4.11 for UI components and graphics.
+_REQUIRED_RATIO = {'normal-text': 4.5, 'large-text': 3.0, 'non-text': 3.0}
+
+
+def _luminance(color):
+    channels = [int(color[index:index + 2], 16) / 255 for index in (1, 3, 5)]
+    linear = [value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4 for value in channels]
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+
+def contrast_ratio(foreground, background):
+    """Return the WCAG 2.x contrast ratio of two opaque #RRGGBB colors, rounded to two decimals."""
+    lighter, darker = sorted((_luminance(foreground), _luminance(background)), reverse=True)
+    return round((lighter + 0.05) / (darker + 0.05), 2)
+
+
+def _number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
 def analyze(document):
@@ -103,16 +125,37 @@ def analyze(document):
             ))
 
     for item in records.get('contrast', []):
-        ratio = item.get('ratio')
-        required = item.get('requiredRatio')
-        if (isinstance(ratio, (int, float)) and not isinstance(ratio, bool)
-                and isinstance(required, (int, float)) and not isinstance(required, bool)
-                and ratio < required):
+        location = item.get('location', 'unknown')
+        foreground, background = item.get('foreground'), item.get('background')
+        ratio, required = item.get('ratio'), item.get('requiredRatio')
+        computed = None
+        if isinstance(foreground, str) and isinstance(background, str) and \
+                _HEX.match(foreground) and _HEX.match(background):
+            computed = contrast_ratio(foreground, background)
+        elif not _number(ratio):
+            unassessed.append({'location': location, 'reason': (
+                'Contrast needs opaque #RRGGBB foreground and background colors or a measured ratio; '
+                'blend translucent colors with the actual background first.')})
+            continue
+        if computed is not None and _number(ratio) and abs(computed - ratio) > 0.05:
+            unassessed.append({'location': location, 'reason': (
+                'Recorded ratio ' + str(ratio) + ' differs from ' + str(computed) +
+                ' computed from the recorded colors; re-measure before reporting.')})
+            continue
+        ratio = computed if computed is not None else ratio
+        if not _number(required):
+            required = _REQUIRED_RATIO.get(item.get('textClass'))
+        if required is None:
+            unassessed.append({'location': location, 'reason': (
+                'Contrast requirement needs requiredRatio or textClass normal-text, large-text or non-text.')})
+            continue
+        if ratio < required:
             findings.append(_finding(
-                item.get('location', 'unknown'), 'P1',
+                location, 'P1',
                 'The recorded contrast ratio is below the supplied requirement, which can make this text difficult to perceive.',
-                {'kind': 'recorded-contrast-measurement', 'foreground': item.get('foreground'),
-                 'background': item.get('background'), 'ratio': ratio, 'requiredRatio': required,
+                {'kind': 'recorded-contrast-measurement', 'foreground': foreground,
+                 'background': background, 'ratio': ratio, 'requiredRatio': required,
+                 'ratioSource': 'computed-from-recorded-colors' if computed is not None else 'recorded',
                  'textClass': item.get('textClass'), 'mode': item.get('mode'), 'detail': item.get('evidence')},
                 'Choose colors that meet the applicable contrast requirement while preserving the intended visual hierarchy.',
                 'Measure the actual foreground/background colors in the rendered target for every applicable mode and verify against the correct criterion.',

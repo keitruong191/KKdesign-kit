@@ -44,6 +44,25 @@ Assess the user journey and visual communication together:
 - **Content and resilience:** Inspect long text, translated strings, large numbers, missing/slow assets, narrow/wide layouts, scrolling, clipping, truncation, wrapping, and dynamic content. Verify scroll containment and reachability of actions.
 - **Emotional journey:** Identify high-stakes moments, uncertainty, friction, reassurance and the last interaction. Ensure confidence is earned, not promised.
 
+## Accessibility focus (WCAG 2.2 AA)
+
+When the user asks for an accessibility review, or accessibility is in scope,
+check against WCAG 2.2 level AA and name the success criterion in each finding
+(for example `1.4.3 Contrast (Minimum)`). Use the
+[accessibility lens](review/lenses.md#accessibility-wcag-22-aa) for the list.
+
+- **Contrast:** record each foreground/background pair per mode as a `contrast`
+  record and run the structured-record check below; it computes the ratio from
+  opaque colors and applies 4.5:1 for normal text and 3:1 for large text and
+  non-text UI. A pair you did not sample in the assessed mode is not assessed.
+- **What each evidence type can show:** a canvas or screenshot shows contrast,
+  target size, visible focus styling and reading layout. Only a running UI shows
+  keyboard order, focus not obscured, accessible names, announcements and
+  reflow. An automated scan (axe or similar) finds a subset of failures; a clean
+  scan is not a pass and never approval.
+- **Report:** list criteria checked, criteria not assessed and why, and the
+  evidence for each finding. Do not give a "WCAG compliant" verdict.
+
 Use [review lenses](review/lenses.md) for evidence questions, [platform review](review/platforms.md) for independent platform-specific checks, and the [report template](review/report-template.md) for output structure.
 
 ## Evidence and findings
@@ -101,6 +120,11 @@ The input is a `design-review-record` JSON object with `schemaVersion`,
 `scope`, and `records` fields; supported record categories are `references`,
 `instances`, `textStyles`, `contentBounds`, and `contrast`. The helper compares
 only explicit fields in those records; see the bundled fixture for examples.
+For `contrast`, opaque `#RRGGBB` `foreground`/`background` colors give a
+computed WCAG ratio; `textClass` (`normal-text`, `large-text`, `non-text`) gives
+the AA requirement when `requiredRatio` is absent. Translucent colors, missing
+classes, or a recorded ratio that disagrees with the colors are reported as
+unassessed.
 Output is always `assessment: evidence-only` and `approval: not-assessed`.
 Missing platform metadata is reported as unassessed, not as a mismatch; empty
 findings mean no supported recorded mismatch, not a pass. It does not inspect

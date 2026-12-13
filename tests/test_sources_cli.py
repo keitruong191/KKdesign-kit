@@ -133,7 +133,8 @@ class CaptureFromMcpTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         capture = json.loads((self.base / 'capture.json').read_text(encoding='utf-8'))
         self.assertEqual(capture['componentSets'], [{'id': '2:1', 'name': 'Button'}])
-        self.assertEqual(capture['components'], [{'id': '2:2', 'name': 'Size=Small', 'componentSetId': '2:1'}])
+        self.assertEqual(capture['components'], [{'id': '2:2', 'name': 'Size=Small', 'componentSetId': '2:1',
+                                                  'variantProperties': {'Size': 'Small'}}])
         self.assertNotIn('variables', capture)
 
     def test_rejects_unsafe_or_malformed_input_and_never_overwrites(self):
@@ -161,6 +162,43 @@ class CaptureFromMcpTests(unittest.TestCase):
                                '--variables', str(self.EXAMPLES / 'variable-defs.json'),
                                '--out', str(self.base / 'capture.json'))
         self.assertEqual(bad_url.returncode, 1)
+
+    def test_short_figma_links_and_screens_without_components(self):
+        (self.base / 'screens.xml').write_text(
+            '<canvas id="5:1" name="Screens"><frame id="5:2" name="Home"><instance id="5:3" name="Button"/>'
+            '</frame></canvas>IMPORTANT: trailing tool note kept as pasted.', encoding='utf-8')
+        result = self.run_cli('capture-from-mcp', '--location', 'https://www.figma.com/file/syntheticMcpExample1234?node-id=5-1',
+                              '--metadata', str(self.base / 'screens.xml'), '--out', str(self.base / 'capture.json'))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual(report['components'], 0)
+        self.assertIn('no component definitions', report['notes'][0])
+
+    def test_component_sets_are_inferred_from_variant_frames_as_figma_emits_them(self):
+        (self.base / 'sets.xml').write_text(
+            '<canvas id="7:1" name="Page"><section id="7:2" name="Library">'
+            '<frame id="7:3" name="Nav-bottom"><symbol id="7:4" name="Tab=Home"/>'
+            '<symbol id="7:5" name="Tab=Settings, Badge=True"/></frame>'
+            '<frame id="7:6" name="Loose"><symbol id="7:7" name="Size=Large"/><instance id="7:8" name="Icon"/></frame>'
+            '<symbol id="7:9" name="Standalone"/>'
+            '<frame id="7:10" name="Bar"><instance id="7:11" name="\x08_Status_bar"/></frame>'
+            '</section></canvas>', encoding='utf-8')
+        result = self.convert('--metadata', str(self.base / 'sets.xml'))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        capture = json.loads((self.base / 'capture.json').read_text(encoding='utf-8'))
+        self.assertEqual(capture['componentSets'], [{'id': '7:3', 'name': 'Nav-bottom'}])
+        rows = {row['id']: row for row in capture['components']}
+        self.assertEqual(sorted(rows), ['7:4', '7:5', '7:7', '7:9'])
+        self.assertEqual(rows['7:5']['variantProperties'], {'Tab': 'Settings', 'Badge': 'True'})
+        self.assertEqual(rows['7:5']['componentSetId'], '7:3')
+        self.assertNotIn('componentSetId', rows['7:7'])
+        self.assertTrue(any('inferred' in item for item in capture['limitations']))
+        self.assertTrue(any('control characters' in item for item in capture['limitations']))
+        config = self.base / 'sources.json'
+        config.write_text(json.dumps({'sources': [{'id': 'f', 'provider': 'figma', 'location': self.URL,
+                                                   'capture': 'capture.json'}]}), encoding='utf-8')
+        registry = json.loads(self.run_cli('scan', '--config', str(config)).stdout)
+        self.assertEqual([row['id'] for row in registry['assets']['variants']], ['7:3'])
 
     def test_unknown_capture_origin_is_rejected(self):
         (self.base / 'capture.json').write_text(json.dumps({

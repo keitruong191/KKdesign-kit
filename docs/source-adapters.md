@@ -40,7 +40,7 @@ Normalized asset data rejects credential-like object keys, credential-bearing UR
 
 ## Figma
 
-Figma locations must be credential-free HTTPS URLs in the `www.figma.com/design/KEY/title` or `/file/KEY/title` form. Reads use the REST file and local-variable GET endpoints with an eight-second timeout and a 10 MiB per-response ceiling. Set `FIGMA_ACCESS_TOKEN` in the process environment; the token is never put in the registry, source location, or error text. `nodeIds` restricts the file request, subject to Figma's inclusion of ancestors and dependencies. Native component/set identities, property definitions and observed variant properties are retained. File style maps provide metadata, not resolved style definitions. Inaccessible variables produce `unavailable` coverage and explicit limitations.
+Figma locations must be credential-free HTTPS URLs in the `www.figma.com/design/KEY[/title]` or `/file/KEY[/title]` form; query strings such as `node-id` are dropped from the stored location. Reads use the REST file and local-variable GET endpoints with an eight-second timeout and a 10 MiB per-response ceiling. Set `FIGMA_ACCESS_TOKEN` in the process environment; the token is never put in the registry, source location, or error text. `nodeIds` restricts the file request, subject to Figma's inclusion of ancestors and dependencies. Native component/set identities, property definitions and observed variant properties are retained. File style maps provide metadata, not resolved style definitions. Inaccessible variables produce `unavailable` coverage and explicit limitations.
 
 The [file endpoint](https://developers.figma.com/docs/rest-api/file-endpoints/) is not a guaranteed exhaustive published-library inventory. Its components, variants and styles are reported as partial metadata. The [local variables endpoint](https://developers.figma.com/docs/rest-api/variables-endpoints/) requires an eligible Enterprise full member and `file_variables:read` permission. Variable modes preserve both native collection ID and mode ID; the composite registry identity `<collectionId>/<modeId>` avoids collisions across collections without inventing a Figma import key. Provider metadata never proves importability or live rendering.
 
@@ -71,10 +71,18 @@ workflow is in [Figma tools](../references/figma-tools.md).
   style name to resolved value. Each entry becomes a token whose ID and name are
   the Figma name and whose data is `{"resolvedValue": ...}`. MCP gives no native
   variable IDs, collections or modes, so none are invented.
-- `--metadata` is the `get_metadata` XML. `symbol`/`component` elements become
-  components and `component-set` elements become component sets, keeping their
-  native node `id` and `name`. Other elements are ignored. DOCTYPE and ENTITY
-  declarations are rejected.
+- `--metadata` is the `get_metadata` XML. `symbol` elements (Figma's tag for a
+  component) and `component` elements become components, keeping their native
+  node `id` and `name`. Live output (checked December 2026) has no tag for a
+  component set: it is a `frame` whose children are variant components named
+  `Prop=Value, Prop=Value`. Such a frame becomes a component set, its children
+  get `componentSetId` and parsed `variantProperties`, and a limitation says the
+  set was inferred. A `component-set` element is also accepted. Other
+  elements, including `instance`, are ignored, and the command notes when no
+  component was found. Control characters that Figma allows in layer names
+  but XML forbids are removed, with a count in the limitations. Text after the
+  XML (Figma appends a usage note) is ignored. DOCTYPE and ENTITY declarations
+  are rejected.
 - The output has `origin: "figma-mcp"` and is checked like any capture
   (file-key match, credential and path guards). The command refuses to
   overwrite an existing file.

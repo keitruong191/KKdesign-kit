@@ -17,7 +17,7 @@ from kkdesign_core import (_validate_web_artifacts, atomic_write_bytes, build_le
 TASK_SCHEMA = ROOT / 'schemas/task.schema.json'
 EVIDENCE_SCHEMA = ROOT / 'schemas/task-evidence.schema.json'
 PLATFORMS = {'web', 'macos', 'ios', 'android', 'windows', 'adaptive'}
-EVIDENCE_TYPES = {'snapshot', 'audit', 'style-review', 'correction'}
+EVIDENCE_TYPES = {'snapshot', 'audit', 'style-review', 'correction', 'screenshot', 'a11y-scan', 'code-connect'}
 
 
 

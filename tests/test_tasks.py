@@ -102,6 +102,22 @@ class DesignTaskTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'payload hash mismatch'):
             tasks.check_task(self.project, 'settings-review')
 
+    def test_browser_and_code_connect_evidence_types_are_recorded_outside_tasks(self):
+        self.begin()
+        run = self.project / 'design/a11y/settings-review/run-1'
+        run.mkdir(parents=True)
+        (run / 'axe-375.json').write_text('{"violations": []}', encoding='utf-8')
+        payload_path = Path(self.temp.name) / 'summary.json'
+        payload_path.write_text(json.dumps({'assessment': 'evidence-only', 'approval': 'not-assessed',
+                                            'runs': [{'viewport': {'width': 375}}]}), encoding='utf-8')
+        for evidence_type in ('a11y-scan', 'screenshot', 'code-connect'):
+            with self.subTest(evidence_type=evidence_type):
+                result = tasks.add_evidence(self.project, 'settings-review', evidence_type, 'Synthetic fixture only.',
+                                            payload_path, ['../../a11y/settings-review/run-1/axe-375.json'])
+                wrapper = json.loads((self.project / result['evidence']).read_text(encoding='utf-8'))
+                self.assertEqual(wrapper['record']['evidenceType'], evidence_type)
+        self.assertEqual(tasks.check_task(self.project, 'settings-review')['evidenceRecords'], 3)
+
     def test_evidence_rejects_references_outside_project(self):
         self.begin()
         payload_path = Path(self.temp.name) / 'payload.json'

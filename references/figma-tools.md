@@ -17,7 +17,7 @@ mean `connected`, not `authenticated` ([doctor](doctor.md)).
 | Check the render | `get_screenshot` | Image of one node. This is the visual readback after every meaningful change. |
 | Find DS assets before building | `search_design_system` | Components, variables and styles across connected libraries (remote server only). Search before creating anything. |
 | Edit the canvas | `use_figma` | Plugin API writes (remote server only). Insert library instances and bind existing variables; never redraw a DS component or paste raw values that a variable covers. |
-| Read code mappings | `get_code_connect_map` | Code components mapped to Figma components, when the file has Code Connect. |
+| Read code mappings | `get_code_connect_map` | Code components mapped to Figma components, when the file has Code Connect. Save the output as `code-connect` evidence; [prototype-web.md](prototype-web.md) uses it to pick components. |
 
 Rules that apply with these tools:
 
@@ -46,9 +46,14 @@ The Figma REST variables endpoint needs an Enterprise plan, so most designers
 cannot let `init` read variables over REST. MCP output works on any plan with
 MCP access:
 
-1. Call `get_variable_defs` and `get_metadata` on the library frame or page the
-   user names. Save each tool's text output unchanged in the project, for
-   example `design/captures/variable-defs.json` and `design/captures/metadata.xml`.
+1. Call `get_metadata` with no node ID to list the pages, then on the page or
+   frame that holds the library components (a screens page shows only
+   `instance` elements, so it yields no components). Call `get_variable_defs`
+   on a frame or layer, not a page: on a page it fails with "nothing selected".
+   Variables come only from what that frame uses, so pick a frame that uses the
+   tokens you need. Save each tool's text output unchanged in the project, for
+   example `design/captures/variable-defs.json` and `design/captures/metadata.xml`;
+   the note Figma appends after the XML can stay.
 2. Convert them into a capture file (`$KK` is the launcher from
    [helpers.md](helpers.md)):
 

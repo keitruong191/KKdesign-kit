@@ -265,6 +265,7 @@ _MCP_SCOPE_LIMITATION = ('Figma MCP output covers only the selected nodes; it is
                          'library inventory.')
 _MCP_VARIABLE_LIMITATION = ('Figma MCP variable definitions give names and values resolved for the '
                             'selection only: no native variable IDs, collections or modes.')
+_XML_CONTROL = re.compile('[\x00-\x08\x0b\x0c\x0e-\x1f]')
 _MCP_COMPONENT_TAGS = {'symbol': 'components', 'component': 'components',
                        'componentset': 'componentSets'}
 
@@ -608,7 +609,7 @@ def _validate_declaration(declaration, index):
         if (not port_ok or parsed.scheme != 'https' or parsed.hostname != 'www.figma.com' or
                 parsed.username or parsed.password or
                 any(_SECRET_KEY.fullmatch(key) for key, _ in parse_qsl(parsed.query)) or
-                len(parts) < 3):
+                len(parts) < 2):
             raise ValueError('Figma location must be a credential-free HTTPS design/file URL')
         if 'capture' in declaration:
             _safe_relative(declaration['capture'], 'Figma capture path')
@@ -816,19 +817,43 @@ def _mcp_variables(text):
     return rows
 
 
+def _variant_properties(name):
+    """Parse a Figma variant name such as 'Size=Large, State=Hover'; None if it is not one."""
+    pairs = [part.split('=', 1) for part in name.split(', ')]
+    if any(len(pair) != 2 or not pair[0].strip() for pair in pairs):
+        return None
+    properties = {key.strip(): value.strip() for key, value in pairs}
+    return properties if len(properties) == len(pairs) else None
+
+
 def _mcp_metadata(text):
     if re.search(r'<!\s*(?:DOCTYPE|ENTITY)', text, re.I):
         raise ValueError('get_metadata output must not contain DOCTYPE or ENTITY declarations')
-    body = re.sub(r'^\s*<\?xml[^>]*\?>', '', text)
+    # Figma layer names may hold control characters that XML 1.0 forbids.
+    body, removed = _XML_CONTROL.subn('', re.sub(r'^\s*<\?xml[^>]*\?>', '', text))
     try:
         root = ElementTree.fromstring('<kkdesign-mcp-root>' + body + '</kkdesign-mcp-root>')
     except ElementTree.ParseError as exc:
         raise ValueError('Invalid get_metadata XML: ' + str(exc)) from exc
     found = {'components': [], 'componentSets': []}
     seen = set()
+    notes = []
+    inferred_sets = 0
+
+    def kind(element):
+        return _MCP_COMPONENT_TAGS.get(element.tag.lower().replace('-', '').replace('_', ''))
 
     def visit(element, set_id):
-        key = _MCP_COMPONENT_TAGS.get(element.tag.lower().replace('-', '').replace('_', ''))
+        nonlocal inferred_sets
+        key = kind(element)
+        children = list(element)
+        # get_metadata has no component-set tag: a set is a frame whose children are all
+        # variant-named components.
+        if key is None and element.tag == 'frame' and children and all(
+                kind(child) == 'components' and _variant_properties(child.get('name') or '')
+                for child in children):
+            key = 'componentSets'
+            inferred_sets += 1
         identity, name = element.get('id'), element.get('name')
         if key:
             if not identity or not name:
@@ -839,14 +864,21 @@ def _mcp_metadata(text):
             row = {'id': identity, 'name': name}
             if key == 'components' and set_id:
                 row['componentSetId'] = set_id
+                properties = _variant_properties(name)
+                if properties:
+                    row['variantProperties'] = properties
             found[key].append(row)
-            if key == 'componentSets':
-                set_id = identity
-        for child in element:
+            set_id = identity if key == 'componentSets' else None
+        for child in children:
             visit(child, set_id)
 
     visit(root, None)
-    return found
+    if inferred_sets:
+        notes.append(str(inferred_sets) + ' component sets were inferred from frames whose children are all '
+                     'variant-named components; get_metadata has no component-set tag.')
+    if removed:
+        notes.append(str(removed) + ' control characters were removed from get_metadata layer names.')
+    return found, notes
 
 
 def capture_from_mcp(location, variables_text=None, metadata_text=None):
@@ -857,8 +889,10 @@ def capture_from_mcp(location, variables_text=None, metadata_text=None):
     capture = {'schemaVersion': '1.0.0', 'kind': 'figma-capture', 'origin': 'figma-mcp',
                'fileKey': _figma_file_key(location), 'limitations': []}
     if metadata_text is not None:
-        capture.update(_mcp_metadata(metadata_text))
+        found, notes = _mcp_metadata(metadata_text)
+        capture.update(found)
         capture['limitations'].append('Components come from a get_metadata selection subtree.')
+        capture['limitations'].extend(notes)
     if variables_text is not None:
         capture['variables'] = {'variables': _mcp_variables(variables_text)}
     return capture
@@ -907,10 +941,14 @@ def main(argv=None):
             out = Path(args.out)
             with out.open('x', encoding='utf-8') as handle:
                 handle.write(json.dumps(capture, ensure_ascii=False, indent=2) + '\n')
-            print(json.dumps({'status': 'written', 'capture': str(out),
-                              'components': len(capture.get('components', [])),
-                              'componentSets': len(capture.get('componentSets', [])),
-                              'variables': len(capture.get('variables', {}).get('variables', []))},
+            counts = {'components': len(capture.get('components', [])),
+                      'componentSets': len(capture.get('componentSets', [])),
+                      'variables': len(capture.get('variables', {}).get('variables', []))}
+            notes = []
+            if 'components' in capture and not counts['components'] + counts['componentSets']:
+                notes.append('get_metadata output has no component definitions (only instances or frames); '
+                             'read the page or frame that holds the library components.')
+            print(json.dumps({'status': 'written', 'capture': str(out), **counts, 'notes': notes},
                              ensure_ascii=False, indent=2))
             return 0
         if args.command == 'scan':

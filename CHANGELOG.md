@@ -13,7 +13,10 @@
   `get_variable_defs` and `get_metadata` output, so `init` can read Figma
   tokens on any plan with MCP access, without the Enterprise REST variables
   endpoint. The registry records these sources as `transport: mcp-capture`
-  with partial coverage and no modes.
+  with partial coverage and no modes. Checked against live MCP output from a
+  real file.
+- Figma source locations no longer need a title segment, so a pasted
+  `figma.com/file/KEY?node-id=…` link works.
 
 ### Planning and review
 
@@ -25,6 +28,23 @@
   context or left `not decided`. Review uses it to apply Apple HIG, Material 3,
   Windows or web conventions, and stops reporting a correct native convention
   as a defect.
+
+### Evidence and accessibility
+
+- New evidence types `screenshot`, `a11y-scan` and `code-connect`.
+- `scripts/prototype_a11y_check.mjs` captures, per breakpoint, a screenshot,
+  an axe-core WCAG 2.2 AA scan and an accessibility-tree snapshot of a local
+  HTML/React prototype, plus a keyboard focus walk. It uses the project's own
+  Playwright and `@axe-core/playwright`, installs nothing, accepts only
+  `file:` and loopback URLs, and marks its output `evidence-only`.
+- React prototypes use Code Connect mappings from `get_code_connect_map` as
+  the first candidate for reused components, recorded as `code-connect`
+  evidence.
+- Review has a WCAG 2.2 AA accessibility focus and lens. The `contrast`
+  record now computes the ratio from opaque `#RRGGBB` colors and takes the AA
+  requirement from `textClass` (`normal-text`, `large-text`, `non-text`);
+  translucent colors or a recorded ratio that disagrees with the colors are
+  reported as unassessed.
 
 ## 0.5.0a4 — Stability and data integrity prerelease
 
