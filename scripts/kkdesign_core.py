@@ -194,16 +194,25 @@ def _sharing_retry(operation, *args):
     """Run a file operation, retrying Windows sharing violations for up to ~2 seconds.
 
     Windows refuses to rename, delete or sometimes read a file while another process has it
-    open (WinError 32/5). Lock files are read by every contender, so these collisions are
-    expected and brief; on other platforms the operation runs once.
+    open (WinError 32/5), or while it is pending deletion. Lock files are read by every
+    contender, so these collisions are expected and brief; on other platforms the operation
+    runs once. ``open()`` reports them through the C runtime as plain EACCES with no
+    ``winerror``, so that shape is retried too.
     """
     for attempt in range(200):
         try:
             return operation(*args)
         except PermissionError as exc:
-            if os.name != 'nt' or getattr(exc, 'winerror', None) not in (5, 32) or attempt == 199:
+            if os.name != 'nt' or not _is_sharing_violation(exc) or attempt == 199:
                 raise
             time.sleep(0.01)
+
+
+def _is_sharing_violation(exc):
+    winerror = getattr(exc, 'winerror', None)
+    if winerror is None:
+        return exc.errno == errno.EACCES
+    return winerror in (5, 32)
 
 
 def _read_lock(path):
