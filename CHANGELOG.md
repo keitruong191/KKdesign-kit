@@ -1,5 +1,31 @@
 # Changelog
 
+## Unreleased
+
+### Figma MCP
+
+- New `references/figma-tools.md`: which official Figma MCP tool to use for
+  each step (`get_metadata`, `get_design_context`, `get_variable_defs`,
+  `get_screenshot`, `search_design_system`, `use_figma`,
+  `get_code_connect_map`), and the fallback without MCP. `design`,
+  `prototype`, `review` and `init` link to it.
+- `kkdesign_sources capture-from-mcp` builds a Figma capture from saved
+  `get_variable_defs` and `get_metadata` output, so `init` can read Figma
+  tokens on any plan with MCP access, without the Enterprise REST variables
+  endpoint. The registry records these sources as `transport: mcp-capture`
+  with partial coverage and no modes.
+
+### Planning and review
+
+- `design` and `prototype` planning has a required state checklist: color
+  modes, long and translated text, right-to-left, loading, empty and error.
+  Each is planned as required or recorded as not applicable with a reason.
+- A new PRODUCT.md has a `## Platform` section (`ios`, `android`, `web`,
+  `macos`, `windows`, `adaptive`), filled from `product.platforms` in the
+  context or left `not decided`. Review uses it to apply Apple HIG, Material 3,
+  Windows or web conventions, and stops reporting a correct native convention
+  as a defect.
+
 ## 0.5.0a4 — Stability and data integrity prerelease
 
 New version so providers do not keep serving the cached `0.5.0a3` bytes.

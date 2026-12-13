@@ -9,10 +9,14 @@
    canonical lessons and task history. Do not infer product capabilities from DS
    examples, or macOS rules from iOS/Android references.
 2. Read [source adapters](../docs/source-adapters.md) for exact formats and
-   capabilities. Only scan declared sources.
+   capabilities. Only scan declared sources. For a Figma library without an
+   Enterprise plan, build the source from Figma MCP output as in
+   [Figma tools](figma-tools.md#building-init-sources-from-mcp-output).
 3. Read [project lifecycle](../docs/project-kits.md) for context provenance and
    plan inspection. Missing facts stay open; ask only about unresolved decisions
-   that materially change product/platform/surface scope. Operate/Read/Persuade/
+   that materially change product/platform/surface scope. Pass confirmed
+   platforms as `product.platforms` in the context so PRODUCT.md gets its
+   `## Platform` section. Operate/Read/Persuade/
    Experience belong to the surface/task, not a global product default.
 
 ## Plan, inspect, authorize

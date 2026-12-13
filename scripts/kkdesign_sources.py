@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qsl, urlencode, urlsplit
 from urllib.request import Request, urlopen
+import xml.etree.ElementTree as ElementTree
 
 CATEGORIES = ('tokens', 'styles', 'components', 'variants', 'modes')
 _SLUG = re.compile(r'^[a-z0-9]+(?:-[a-z0-9]+)*$')
@@ -259,6 +260,13 @@ def _git_source(declaration, base):
 
 
 _FIGMA_KEY = re.compile(r'^[A-Za-z0-9_-]+$')
+_CAPTURE_ORIGINS = {'figma-plugin': 'plugin-capture', 'figma-mcp': 'mcp-capture'}
+_MCP_SCOPE_LIMITATION = ('Figma MCP output covers only the selected nodes; it is not a complete '
+                         'library inventory.')
+_MCP_VARIABLE_LIMITATION = ('Figma MCP variable definitions give names and values resolved for the '
+                            'selection only: no native variable IDs, collections or modes.')
+_MCP_COMPONENT_TAGS = {'symbol': 'components', 'component': 'components',
+                       'componentset': 'componentSets'}
 
 
 def _figma_file_key(url):
@@ -321,7 +329,8 @@ def _figma_variables(meta, source_id, label):
             raise ValueError(label + ' variable valuesByMode must be an object: ' + identity)
         tokens.append(_asset('tokens', identity, variable.get('name'), source_id,
                              {key: variable[key] for key in (
-                                 'key', 'variableCollectionId', 'resolvedType', 'valuesByMode', 'scopes')
+                                 'key', 'variableCollectionId', 'resolvedType', 'valuesByMode', 'scopes',
+                                 'resolvedValue')
                               if key in variable}))
     return modes, tokens
 
@@ -348,6 +357,9 @@ def _figma_capture(declaration, base):
         raise ValueError('Capture must have schemaVersion 1.0.0 and kind figma-capture')
     if capture.get('fileKey') != _figma_file_key(declaration['location']):
         raise ValueError('Figma capture fileKey does not match the declared source')
+    origin = capture.get('origin', 'figma-plugin')
+    if origin not in _CAPTURE_ORIGINS:
+        raise ValueError('Figma capture origin must be figma-plugin or figma-mcp')
     assets = {key: [] for key in CATEGORIES}
     def native_rows(key, category, id_keys):
         rows = capture.get(key, [])
@@ -462,13 +474,23 @@ def _figma_capture(declaration, base):
         for category in CATEGORIES:
             if assets[category] and coverage[category] == 'available':
                 coverage[category] = 'partial'
-    return assets, _hash(raw), str(revision) if revision else 'unknown', limitations, coverage
+    if origin == 'figma-mcp':
+        # MCP output covers only the selection: never a complete library inventory.
+        limitations.append(_MCP_SCOPE_LIMITATION)
+        for category in ('tokens', 'components', 'variants'):
+            if coverage[category] in ('available', 'empty'):
+                coverage[category] = 'partial'
+        if variables is not None:
+            coverage['modes'] = 'unavailable'
+            limitations.append(_MCP_VARIABLE_LIMITATION)
+    return (assets, _hash(raw), str(revision) if revision else 'unknown', limitations, coverage,
+            _CAPTURE_ORIGINS[origin])
 
 
 def _figma(declaration, base):
     if declaration.get('capture') is not None:
         return _figma_capture(declaration, base)
-    return _figma_source(declaration)
+    return _figma_source(declaration) + ('rest',)
 
 def _figma_source(declaration):
     file_key = _figma_file_key(declaration['location'])
@@ -614,7 +636,7 @@ def scan_sources(config, base):
         elif provider == 'git':
             assets, content_hash, revision, limitations, coverage = _git_source(declaration, base)
         else:
-            assets, content_hash, revision, limitations, coverage = _figma(declaration, base)
+            assets, content_hash, revision, limitations, coverage, transport = _figma(declaration, base)
         location = declaration['location']
         if provider == 'figma' and urlsplit(location).scheme:
             parsed = urlsplit(location)
@@ -626,7 +648,7 @@ def scan_sources(config, base):
         if provider == 'git':
             snapshot['selection'] = {'subdir': declaration.get('subdir', '.')}
         elif provider == 'figma':
-            snapshot['transport'] = 'plugin-capture' if declaration.get('capture') else 'rest'
+            snapshot['transport'] = transport
             if declaration.get('nodeIds') is not None:
                 node_ids = declaration['nodeIds']
                 if (not isinstance(node_ids, list) or not node_ids or
@@ -778,6 +800,81 @@ def validate_registry(registry):
     return errors
 
 
+def _mcp_variables(text):
+    try:
+        defs = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise ValueError('Invalid get_variable_defs JSON: ' + str(exc)) from exc
+    if not isinstance(defs, dict):
+        raise ValueError('get_variable_defs output must be a JSON object of name to value')
+    rows = []
+    for name, value in defs.items():
+        if not name or isinstance(value, (dict, list)) or value is None:
+            raise ValueError('get_variable_defs entries must map a name to a scalar value')
+        rows.append({'id': name, 'name': name, 'resolvedValue': value})
+    _safe_data(rows, 'variables')
+    return rows
+
+
+def _mcp_metadata(text):
+    if re.search(r'<!\s*(?:DOCTYPE|ENTITY)', text, re.I):
+        raise ValueError('get_metadata output must not contain DOCTYPE or ENTITY declarations')
+    body = re.sub(r'^\s*<\?xml[^>]*\?>', '', text)
+    try:
+        root = ElementTree.fromstring('<kkdesign-mcp-root>' + body + '</kkdesign-mcp-root>')
+    except ElementTree.ParseError as exc:
+        raise ValueError('Invalid get_metadata XML: ' + str(exc)) from exc
+    found = {'components': [], 'componentSets': []}
+    seen = set()
+
+    def visit(element, set_id):
+        key = _MCP_COMPONENT_TAGS.get(element.tag.lower().replace('-', '').replace('_', ''))
+        identity, name = element.get('id'), element.get('name')
+        if key:
+            if not identity or not name:
+                raise ValueError('get_metadata component requires native id and name attributes')
+            if identity in seen:
+                raise ValueError('get_metadata duplicate node id: ' + identity)
+            seen.add(identity)
+            row = {'id': identity, 'name': name}
+            if key == 'components' and set_id:
+                row['componentSetId'] = set_id
+            found[key].append(row)
+            if key == 'componentSets':
+                set_id = identity
+        for child in element:
+            visit(child, set_id)
+
+    visit(root, None)
+    return found
+
+
+def capture_from_mcp(location, variables_text=None, metadata_text=None):
+    """Build a figma-capture document from saved Figma MCP get_variable_defs/get_metadata output."""
+    if variables_text is None and metadata_text is None:
+        raise ValueError('Provide get_variable_defs and/or get_metadata output')
+    _validate_declaration({'id': 'mcp', 'provider': 'figma', 'location': location}, 0)
+    capture = {'schemaVersion': '1.0.0', 'kind': 'figma-capture', 'origin': 'figma-mcp',
+               'fileKey': _figma_file_key(location), 'limitations': []}
+    if metadata_text is not None:
+        capture.update(_mcp_metadata(metadata_text))
+        capture['limitations'].append('Components come from a get_metadata selection subtree.')
+    if variables_text is not None:
+        capture['variables'] = {'variables': _mcp_variables(variables_text)}
+    return capture
+
+
+def _read_mcp_output(path, label):
+    if path is None:
+        return None
+    path = Path(path)
+    if path.is_symlink() or not path.is_file():
+        raise ValueError(label + ' file is unavailable or a symlink')
+    if path.stat().st_size > _MAX_RESPONSE:
+        raise ValueError(label + ' exceeds 10 MiB limit')
+    return path.read_bytes().decode('utf-8-sig')
+
+
 def _load_json(path, label):
     path = Path(path)
     if path.is_symlink():
@@ -796,8 +893,26 @@ def main(argv=None):
     scan.add_argument('--base', help='directory that source locations resolve against (default: config directory)')
     validate = sub.add_parser('validate', help='Check a source registry and print pass/fail diagnostics')
     validate.add_argument('--registry', required=True, help='source registry JSON')
+    mcp = sub.add_parser('capture-from-mcp',
+                         help='Write a figma-capture file from saved Figma MCP tool output')
+    mcp.add_argument('--location', required=True, help='canonical Figma design/file URL')
+    mcp.add_argument('--variables', help='saved get_variable_defs output (JSON)')
+    mcp.add_argument('--metadata', help='saved get_metadata output (XML)')
+    mcp.add_argument('--out', required=True, help='new capture file to write; never overwritten')
     args = parser.parse_args(argv)
     try:
+        if args.command == 'capture-from-mcp':
+            capture = capture_from_mcp(args.location, _read_mcp_output(args.variables, 'Variables'),
+                                       _read_mcp_output(args.metadata, 'Metadata'))
+            out = Path(args.out)
+            with out.open('x', encoding='utf-8') as handle:
+                handle.write(json.dumps(capture, ensure_ascii=False, indent=2) + '\n')
+            print(json.dumps({'status': 'written', 'capture': str(out),
+                              'components': len(capture.get('components', [])),
+                              'componentSets': len(capture.get('componentSets', [])),
+                              'variables': len(capture.get('variables', {}).get('variables', []))},
+                             ensure_ascii=False, indent=2))
+            return 0
         if args.command == 'scan':
             config_path = Path(args.config).absolute()
             base = Path(args.base) if args.base else config_path.parent

@@ -60,6 +60,31 @@ declared URL. REST revision is unknown when the Plugin API cannot expose it;
 content hashes are not fabricated REST versions. Private captures stay outside
 this repository; only the synthetic capture example is bundled.
 
+### Captures from Figma MCP output
+
+`kkdesign_sources capture-from-mcp --location URL [--variables FILE] [--metadata FILE] --out FILE`
+turns saved output of the official Figma MCP server into a capture, so `init`
+can read Figma tokens without the Enterprise-only REST variables endpoint. The
+workflow is in [Figma tools](../references/figma-tools.md).
+
+- `--variables` is the `get_variable_defs` text: a JSON object of variable or
+  style name to resolved value. Each entry becomes a token whose ID and name are
+  the Figma name and whose data is `{"resolvedValue": ...}`. MCP gives no native
+  variable IDs, collections or modes, so none are invented.
+- `--metadata` is the `get_metadata` XML. `symbol`/`component` elements become
+  components and `component-set` elements become component sets, keeping their
+  native node `id` and `name`. Other elements are ignored. DOCTYPE and ENTITY
+  declarations are rejected.
+- The output has `origin: "figma-mcp"` and is checked like any capture
+  (file-key match, credential and path guards). The command refuses to
+  overwrite an existing file.
+
+Scanning an MCP capture gives `transport: "mcp-capture"`, revision `unknown`
+(content hash is the revision evidence), `partial` tokens/components/variants
+because the output covers only the selected nodes, and `unavailable` modes.
+Plugin API captures may set `origin: "figma-plugin"` (the default); other
+origins are rejected.
+
 The token reader supports the documented subset of the
 [DTCG format](https://www.designtokens.org/TR/2025.10/format/), not arbitrary
 Style Dictionary/JS/CSS/Swift source execution. Aliases are retained as authored,

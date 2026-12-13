@@ -82,6 +82,17 @@ class ProjectLifecycleTests(unittest.TestCase):
         self.assertTrue((self.root / 'design/lessons-index.json').is_file())
         self.assertEqual(project.validate_project(self.root)['status'], 'pass')
 
+    def test_product_md_has_platform_section_from_context_only(self):
+        plan = self.plan()
+        project.apply_plan(self.root, plan['id'])
+        text = (self.root / 'PRODUCT.md').read_text(encoding='utf-8')
+        self.assertIn('## Platform', text)
+        self.assertTrue(text.endswith('-->\n- not decided\n'))
+        (self.root / 'PRODUCT.md').unlink()
+        plan = self.plan(refresh=True, context={'product': {'name': 'Demo', 'platforms': ['ios', 'web']}})
+        product = next(change for change in plan['changes'] if change['path'] == 'PRODUCT.md')
+        self.assertIn('+- ios\n+- web\n', product['diff'])
+
     def test_existing_design_and_product_are_preserved_and_never_overwritten(self):
         self.root.joinpath('PRODUCT.md').write_text('Owner approved facts.\\n')
         self.root.joinpath('DESIGN.md').write_text('Custom guide.\\n')

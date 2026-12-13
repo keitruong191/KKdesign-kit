@@ -54,8 +54,9 @@ wrapper and schema version. Record at least:
   opens in a browser;
 - `target.destination`: `design/prototypes/<taskId>` (project-relative);
 - objective, users, flows, content, viewport/reference, required and
-  not-applicable states (each with a reason), acceptance criteria, decisions,
-  exceptions and open questions;
+  not-applicable states (each with a reason, covering every row of the
+  [state checklist](design.md#state-checklist)), acceptance criteria,
+  decisions, exceptions and open questions;
 - `flows` with stable IDs, entry/end and relevant actions/states, and
   acceptance criteria with stable IDs so scenarios and evidence map to them.
   These describe the brief, not an executable graph or DSL;

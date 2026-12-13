@@ -27,7 +27,7 @@
           },
           "limitations": {"type": "array", "items": {"type": "string"}},
           "assets": {"$ref": "#/$defs/assets"},
-          "transport": {"enum": ["rest", "plugin-capture"]},
+          "transport": {"enum": ["rest", "plugin-capture", "mcp-capture"]},
           "selection": {
             "type": "object",
             "properties": {
