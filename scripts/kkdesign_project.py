@@ -448,7 +448,8 @@ def _task_summary(project, task_id):
     summary['status'] = task.get('status') if isinstance(task.get('status'), str) else None
     plan = task.get('designPlan') if isinstance(task.get('designPlan'), dict) else {}
     screens = []
-    for row in (task.get('screens') or []) + (plan.get('screens') or []):
+    rows = [value for value in (task.get('screens'), plan.get('screens')) if isinstance(value, list)]
+    for row in [item for value in rows for item in value]:
         if isinstance(row, str):
             screens.append(row)
         elif isinstance(row, dict):
@@ -951,12 +952,13 @@ def _validate_plan_integrity(project, plan, plan_id):
     asset_changes, refs = _asset_diff(old, registry, project)
     if plan.get('assetChanges') != asset_changes or plan.get('affectedReferences') != refs:
         raise ValueError('Plan asset deltas/references do not match its registry')
-    if 'report' in plan:
-        migration = (plan.get('migration') or {}).get('reason')
-        expected_report = _plan_report(project, plan['operation'], current_registry, registry,
-                                       expected_source_changes, asset_changes, refs, changes, migration)
-        if plan['report'] != expected_report:
-            raise ValueError('Plan report does not match its registry and file changes')
+    if 'report' not in plan:
+        raise ValueError('Plan has no change report; stage it again with init or refresh')
+    migration = (plan.get('migration') or {}).get('reason')
+    expected_report = _plan_report(project, plan['operation'], current_registry, registry,
+                                   expected_source_changes, asset_changes, refs, changes, migration)
+    if plan['report'] != expected_report:
+        raise ValueError('Plan report does not match its registry and file changes')
     candidate_errors = _validate_candidate(project, normalized)
     if candidate_errors:
         raise ValueError('Candidate foundation validation failed: ' + '; '.join(candidate_errors))

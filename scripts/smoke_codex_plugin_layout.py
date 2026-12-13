@@ -18,9 +18,12 @@ import argparse
 import json
 import os
 from pathlib import Path
+import queue
 import shutil
 import subprocess
 import sys
+import threading
+import time
 import zipfile
 
 sys.dont_write_bytecode = True
@@ -30,6 +33,7 @@ import kkdesign_install as kit
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG = 'kkdesign-kit-codex'
 SKILL = kit.IDENTIFIER + ':' + kit.IDENTIFIER
+APP_SERVER_TIMEOUT = 120
 
 
 def _env(home):
@@ -64,9 +68,22 @@ def _plugin_read(codex, env, cwd, catalog_path):
             process.stdin.write(json.dumps(message) + '\n')
             process.stdin.flush()
 
+        lines = queue.Queue()
+
+        def pump():
+            for line in iter(process.stdout.readline, ''):
+                lines.put(line)
+            lines.put('')  # end of output
+        threading.Thread(target=pump, daemon=True).start()
+        deadline = time.monotonic() + APP_SERVER_TIMEOUT
+
         def receive(identifier):
             while True:
-                line = process.stdout.readline()
+                try:
+                    line = lines.get(timeout=max(0.0, deadline - time.monotonic()))
+                except queue.Empty:
+                    raise ValueError('Codex app server did not answer within '
+                                     + str(APP_SERVER_TIMEOUT) + ' seconds') from None
                 if not line:
                     raise ValueError('Codex app server closed before answering')
                 message = json.loads(line)

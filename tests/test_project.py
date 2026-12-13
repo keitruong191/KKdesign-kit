@@ -307,6 +307,25 @@ class ProjectLifecycleTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Plan report does not match'):
             project.apply_plan(self.root, refresh['id'])
 
+    def test_report_tolerates_malformed_task_screens_and_requires_a_report(self):
+        refresh = self.refresh_with_task()
+        task_path = self.root / 'design/tasks/checkout/task.json'
+        self.assertEqual(project._task_summary(self.root, 'checkout')['screens'], ['Cart', 'Payment'])
+        task = json.loads(task_path.read_text())
+        task['screens'] = 'Home'
+        task['designPlan'] = dict(task.get('designPlan') or {}, screens={'name': 'Odd'})
+        task_path.write_text(json.dumps(task))
+        self.assertEqual(project._task_summary(self.root, 'checkout')['screens'], [])
+        again = self.plan(refresh=True)
+        self.assertIn('Task `checkout`', again['report'])
+        path = self.root / again['planPath']
+        plan = json.loads(path.read_text())
+        del plan['report']
+        path.write_text(json.dumps(plan))
+        with self.assertRaisesRegex(ValueError, 'no change report'):
+            project.apply_plan(self.root, again['id'])
+        self.assertTrue(refresh['id'])
+
     def test_report_cli_prints_markdown_and_json(self):
         refresh = self.refresh_with_task()
         script = Path(project.__file__)

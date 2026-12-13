@@ -257,14 +257,15 @@ def _dtcg_tokens(value):
                 identity = '.'.join(path + [key])
                 if identity in rows:
                     raise ValueError('DTCG flattened token identity collision: ' + identity)
-                data = {'$type': child.get('$type', inherited_type), '$value': child['$value']}
+                data = {'$type': None, '$value': child['$value']}
                 for field in ('$description', '$extensions'):
                     if field in child:
                         data[field] = child[field]
                 deprecated = child.get('$deprecated', inherited_deprecated)
                 if deprecated is not None and deprecated is not False:
                     data['$deprecated'] = deprecated
-                rows[identity] = {'name': key if key != '$root' else (path[-1] if path else 'root'), 'data': data}
+                rows[identity] = {'name': key if key != '$root' else (path[-1] if path else 'root'), 'data': data,
+                                  'explicit': child.get('$type'), 'inherited': inherited_type}
             elif key == '$root':
                 raise ValueError('DTCG $root must be a token: ' + '.'.join(path + [key]))
             else:
@@ -279,17 +280,17 @@ def _dtcg_tokens(value):
         return match.group(1) if match else None
 
     def final_type(identity, seen):
+        # Format 2025.10 order: the token's own $type, then the referenced token's
+        # type, then the closest group $type. Only an explicit $type can mismatch.
         if identity in seen:
             raise ValueError('DTCG alias cycle: ' + ' -> '.join(seen + [identity]))
-        own = rows[identity]['data']['$type']
+        row = rows[identity]
         target = alias_of(identity)
-        if target is None or target not in rows:
-            return own
-        target_type = final_type(target, seen + [identity])
-        if own and target_type and own != target_type:
-            raise ValueError('DTCG alias type mismatch: ' + identity + ' (' + own + ') -> '
+        target_type = final_type(target, seen + [identity]) if target in rows else None
+        if row['explicit'] and target_type and row['explicit'] != target_type:
+            raise ValueError('DTCG alias type mismatch: ' + identity + ' (' + row['explicit'] + ') -> '
                              + target + ' (' + target_type + ')')
-        return own or target_type
+        return row['explicit'] or target_type or row['inherited']
 
     for identity in rows:
         data = rows[identity]['data']
@@ -301,7 +302,8 @@ def _dtcg_tokens(value):
         for kind, target in _embedded_references(data['$value'], []):
             if kind == 'alias' and target not in rows:
                 outside.append('{' + target + '}')
-            elif kind == 'pointer' and _walk(document, _pointer_parts(target, 'DTCG $ref')) is _MISSING:
+            elif kind == 'pointer' and (not target.startswith('#/')
+                                        or _walk(document, _pointer_parts(target, 'DTCG $ref')) is _MISSING):
                 pointers.append(target)
     notes = []
     if outside:
@@ -363,6 +365,8 @@ def _resolver_assets(raw, read, source_id):
 
     def external(ref, where):
         path, _, pointer = ref.partition('#')
+        while path.startswith('./'):
+            path = path[2:]
         _safe_relative(path, 'Resolver $ref at ' + where)
         if not path.endswith('.json'):
             raise ValueError('Resolver $ref must name a .json file: ' + where)

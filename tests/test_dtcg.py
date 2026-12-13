@@ -72,16 +72,34 @@ class DtcgImportTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, r'\$root must be a token'):
             self.scan({'tokens.json': {'a': {'$root': {'b': {}}}}}, 'root')
 
+    def test_alias_type_comes_before_the_group_type(self):
+        # Format 2025.10: own $type, then the referenced token's type, then the closest group $type.
+        registry = self.scan({'tokens.json': {
+            'size': {'$type': 'dimension', 'sm': {'$value': {'value': 4, 'unit': 'px'}}},
+            'semantic': {'$type': 'color', 'gap': {'$value': '{size.sm}'},
+                         'ink': {'$value': '{elsewhere.ink}'}}}}, 'order')
+        tokens = self.tokens(registry)
+        self.assertEqual(tokens['semantic.gap']['$type'], 'dimension')
+        self.assertEqual(tokens['semantic.ink']['$type'], 'color')
+
+    def test_resolver_accepts_dot_slash_paths(self):
+        resolver = {'version': '2025.10', 'sets': {'base': {'sources': [{'$ref': './tokens.json'}]}},
+                    'resolutionOrder': [{'$ref': '#/sets/base'}]}
+        registry = self.scan({'tokens.json': {'a': {'$type': 'number', '$value': 1}},
+                              'tokens.resolver.json': resolver}, 'dotslash')
+        self.assertEqual(self.tokens(registry)['a']['$value'], 1)
+
     def test_outside_aliases_pointers_and_custom_types_become_limitations(self):
         registry = self.scan({'tokens.json': {
             'brand': {'$type': 'color', '$value': '{core.blue}'},
             'border': {'$type': 'border', '$value': {'color': '{core.blue}', 'width': {'$ref': '#/missing/$value'},
-                                                    'style': 'solid'}},
+                                                    'style': {'$ref': 'other.json#/style'}}},
             'glow': {'$type': 'x-glow', '$value': 1},
             'group': {'$deprecated': True, '$type': 'number', 'old': {'$value': 2}}}})
         limitations = registry['sources'][0]['limitations']
         self.assertTrue(any('outside this source' in note and '{core.blue}' in note for note in limitations))
-        self.assertTrue(any('$ref pointers' in note and '#/missing/$value' in note for note in limitations))
+        self.assertTrue(any('$ref pointers' in note and '#/missing/$value' in note and 'other.json#/style' in note
+                            for note in limitations))
         self.assertTrue(any('x-glow' in note for note in limitations))
         self.assertIs(self.tokens(registry)['group.old']['$deprecated'], True)
 

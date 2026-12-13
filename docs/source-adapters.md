@@ -26,10 +26,11 @@ All five arrays are optional and default to empty. A category present with `[]` 
 `tokens.json` is read as the [DTCG Format Module 2025.10](https://www.designtokens.org/TR/2025.10/format/),
 a Community Group report rather than a W3C Standard:
 
-- A token is an object with `$value`; its `$type` is its own, the nearest
-  group's, or, for an alias, the type of the token it points to. A token with
-  no type from any of these fails the scan. An alias whose own type differs
-  from its target's fails, and so does an alias cycle.
+- A token is an object with `$value`. Its `$type` is, in order, its own
+  `$type`, the type of the token its alias points to, or the closest group's
+  `$type`. A token with no type from any of these fails the scan. An alias
+  whose own explicit `$type` differs from its target's fails, and so does an
+  alias cycle.
 - Token IDs are the dot-joined group path. Names must not be empty or contain
   `.`, `{` or `}`. A group's `$root` token keeps `$root` in its ID
   (`color.accent.$root`), matching the `{color.accent.$root}` alias form.
@@ -39,8 +40,8 @@ a Community Group report rather than a W3C Standard:
   referenced group; the extending group's own tokens win. Cycles fail.
 - Aliases (`{group.token}`) and `$ref` JSON Pointers are kept as authored,
   never resolved into invented values. Aliases to tokens outside the source,
-  pointers that do not resolve, and `$type` values outside the format are
-  listed in the source's `limitations`.
+  pointers that do not resolve or point into another file, and `$type` values
+  outside the format are listed in the source's `limitations`.
 - An explicit top-level `$modes` object still produces mode assets. It is a
   kit extension, not part of DTCG; modes are never inferred from names or values.
 
@@ -48,7 +49,7 @@ A source can instead carry `tokens.resolver.json`, read as the
 [DTCG Resolver Module 2025.10](https://www.designtokens.org/TR/2025.10/resolver/)
 (`version: "2025.10"`, `sets`, `modifiers` with `contexts` and optional
 `default`, `resolutionOrder`). `$ref` names token files beside it by relative
-path (no traversal, with an optional `#/pointer`), `#/sets/<name>`, or, in
+path (a leading `./` is allowed, `..` is not, with an optional `#/pointer`), `#/sets/<name>`, or, in
 `resolutionOrder`, `#/modifiers/<name>`; inline token objects are allowed in
 sources. The resolved document with every modifier at its default context gives
 the tokens. Each context becomes a mode asset `<modifier>/<context>` whose data
