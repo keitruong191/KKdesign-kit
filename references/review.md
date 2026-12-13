@@ -25,7 +25,7 @@ screenshot, a Figma link or a URL:
 
 ## Establish scope and authority
 
-1. Identify the specific surface, user goal, principal task, platform(s), viewport/device, themes/modes, and flows/states requested. Mark unknowns instead of inventing them. Choose mode per surface (Operate, Read, Persuade, Experience), not per product.
+1. Identify the specific surface, user goal, principal task, platform(s) (from the `## Platform` section of PRODUCT.md, see [platform review](review/platforms.md)), viewport/device, themes/modes, and flows/states requested. Mark unknowns instead of inventing them. Choose mode per surface (Operate, Read, Persuade, Experience), not per product.
 2. Read applicable product context, design-system sources, and only the scoped canonical lessons/task evidence. Treat product refs as product behavior/voice constraints; treat declared DS sources as visual/component authority; treat scoped lessons as prior evidence and constraints, not universal law. A conflict or stale reference is a finding to resolve, not permission to silently choose one.
 3. Inspect the actual target and evidence. For Figma, identify the exact file/page/frame/component and capture the relevant canvas view and selection. For shipped UI, identify the running build, route, environment and viewport. Source code, a design canvas, screenshots, and a live runtime are different evidence types; never infer one from another.
 4. State what was not accessible, exercised, or in scope, including native rendering, behavior, accessibility, performance and implementation parity.

@@ -17,11 +17,13 @@ user's selected project kit; the generic synthetic example is
    platform, delivery destination (file/page/frame or equivalent), reference
    instances/assets, target viewport/modes, required and explicitly inapplicable
    states, constraints, content, and acceptance criteria. Mark unknowns as open
-   questions; do not invent product requirements.
+   questions; do not invent product requirements. Go through the
+   [state checklist](#state-checklist) for every surface in scope.
 2. Inspect existing destination frames and actual reference instances/assets in
    the live design tool (with the Figma MCP server: `get_metadata`,
-   `get_design_context`, and `search_design_system` for reusable assets). Record identifiers/links and observed properties,
-   variants, bindings, and editability. A component definition alone does not
+   `get_design_context`, and `search_design_system` for reusable assets).
+   Record identifiers/links and observed properties, variants, bindings, and
+   editability. A component definition alone does not
    establish its instance behavior. If the tool is unavailable, record the
    specific blocked inspection as a gap; do not claim the destination was read.
 3. Resolve the installed project's design profile and active lessons. Review
@@ -59,6 +61,25 @@ user's selected project kit; the generic synthetic example is
    and [handoff record](../examples/minimal/design/handoff-demo.json). Keep
    handoff records outside `design/tasks/`, where every JSON file is validated
    as a task or evidence record.
+
+### State checklist
+
+Before planning, decide each state below for every surface in scope. Put it in
+the task's `states.required`, or in `states.notApplicable` with a one-line
+reason. An unknown answer is an open question, not a silent omission.
+
+| State | Decide |
+|---|---|
+| Color modes | Every mode the product supports (for example light and dark), using the DS mode or variable collection, not recolored copies. |
+| Long and translated text | Longest realistic strings, translated text (short labels can double in length), large numbers and missing values. |
+| Right-to-left | Whether an RTL language is in scope; if so, mirrored layout, icons and reading order. |
+| Loading | Initial load, slow load and in-place refresh; what stays usable meanwhile. |
+| Empty | First use, no results and cleared data, each with a next step. |
+| Error | Validation, failed request, offline and permission denied, each with what happened and how to recover. |
+
+Add other states the brief needs (success, partial data, disabled, destructive
+confirmation). Verification in step 2 covers every required state, not only the
+default frame.
 
 ## 2. Execute and verify the design
 

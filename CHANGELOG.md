@@ -15,6 +15,17 @@
   endpoint. The registry records these sources as `transport: mcp-capture`
   with partial coverage and no modes.
 
+### Planning and review
+
+- `design` and `prototype` planning has a required state checklist: color
+  modes, long and translated text, right-to-left, loading, empty and error.
+  Each is planned as required or recorded as not applicable with a reason.
+- A new PRODUCT.md has a `## Platform` section (`ios`, `android`, `web`,
+  `macos`, `windows`, `adaptive`), filled from `product.platforms` in the
+  context or left `not decided`. Review uses it to apply Apple HIG, Material 3,
+  Windows or web conventions, and stops reporting a correct native convention
+  as a defect.
+
 ## 0.5.0a4 — Stability and data integrity prerelease
 
 New version so providers do not keep serving the cached `0.5.0a3` bytes.

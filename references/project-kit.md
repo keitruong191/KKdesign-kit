@@ -14,7 +14,9 @@
    [Figma tools](figma-tools.md#building-init-sources-from-mcp-output).
 3. Read [project lifecycle](../docs/project-kits.md) for context provenance and
    plan inspection. Missing facts stay open; ask only about unresolved decisions
-   that materially change product/platform/surface scope. Operate/Read/Persuade/
+   that materially change product/platform/surface scope. Pass confirmed
+   platforms as `product.platforms` in the context so PRODUCT.md gets its
+   `## Platform` section. Operate/Read/Persuade/
    Experience belong to the surface/task, not a global product default.
 
 ## Plan, inspect, authorize

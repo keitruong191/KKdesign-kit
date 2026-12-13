@@ -279,7 +279,11 @@ def _build_files(project, registry, context, platforms):
     files = {}
     product = project / 'PRODUCT.md'
     if not product.exists():
-        files['PRODUCT.md'] = ('# Product context\n\nAdd approved product purpose, users, requirements, platform scope, and implementation/runtime constraints. Source observations are not approval.\n').encode()
+        declared = (context or {}).get('product', {}).get('platforms') if isinstance((context or {}).get('product'), dict) else None
+        platform_lines = ''.join('- ' + name + '\n' for name in declared) if declared else '- not decided\n'
+        files['PRODUCT.md'] = ('# Product context\n\nAdd approved product purpose, users, requirements, platform scope, and implementation/runtime constraints. Source observations are not approval.\n\n'
+                               '## Platform\n\n<!-- One or more of: ios, android, web, macos, windows, adaptive. Review uses this to pick platform conventions. -->\n'
+                               + platform_lines).encode()
     for name in ('task.schema.json', 'task-evidence.schema.json', 'lesson-index.schema.json', 'product-profile.schema.json', 'source-registry.schema.json'):
         schema_path = ROOT / 'schemas' / name
         if schema_path.is_file():

@@ -41,7 +41,10 @@ Before any graph mutation, record a `design-task` with the requested brief,
 platform, destination file/page, source/target frame IDs, direct links, reference
 instances, all relevant entry points, and current existing reactions. Specify
 required and excluded states, every edge, trigger, navigation method, transition,
-back/cancel behavior, and validation scenarios. Resolve ambiguous behavior with
+back/cancel behavior, and validation scenarios. Decide every row of the
+[state checklist](design.md#state-checklist) (color modes, long/translated text,
+RTL, loading, empty, error) as required or not applicable with a reason.
+Resolve ambiguous behavior with
 the user or mark it as an open question and block the affected edge. Review the
 applicable lessons before beginning the mutation (see [design.md](design.md)).
 The task CLI's `begin` command refuses an unresolved destination, planning record,

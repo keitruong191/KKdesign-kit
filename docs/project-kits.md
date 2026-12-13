@@ -77,6 +77,11 @@ registry establishes DS identities, not product permissions, target users or
 window sizes. Existing profiles remain authoritative project records; refresh
 must not rewrite their decisions to match a new DS snapshot.
 
+A new PRODUCT.md gets a `## Platform` section listing `product.platforms` from
+the context, or `not decided` without one. Review uses it to choose platform
+conventions ([platform review](../references/review/platforms.md)). An existing
+PRODUCT.md is never rewritten; add the section by hand.
+
 macOS remains independent of iOS/Android. Operate/Read/Persuade/Experience are
 surface/task-level decisions, not a product-wide default. Such a mode entry must
 include `surface`, `surfaceId`, `task` or `taskId`, not just a generic scope string.
