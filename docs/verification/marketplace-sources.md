@@ -1,5 +1,46 @@
 # Marketplace source verification
 
+## 0.6.0a1 — author-operated prerelease, 2026-12-13
+
+The owner requested this release after PR #38 merged. The authoritative record
+is the [`v0.6.0a1` GitHub release](https://github.com/keitruong191/KKdesign-kit/releases/tag/v0.6.0a1) and its three tags, created by
+the `Marketplace release tags` workflow; tags never move.
+
+Canonical build commit: `30a0fb63c61bc4600eb0808889af1aeefe4cd25d` (tag
+`v0.6.0a1`). Both parentless generated snapshots were pushed as new refs; the
+`0.5.0a1`–`0.5.0a4` refs are unchanged.
+
+| Provider | Release tag | Review ref | Immutable distribution commit | Deterministic ZIP SHA-256 |
+| --- | --- | --- | --- | --- |
+| Codex | `v0.6.0a1-codex` | `review/codex-0.6.0a1` | `fd65105ef149215e3dcf3c3806be6e111ba8f4a9` | `72047a945fde421402a0d4c8eb9e9328fc5afb2289c90d2ab6e5b622fca6364b` |
+| Claude Code | `v0.6.0a1-claude` | `review/claude-0.6.0a1` | `22f9d0e4d2b8e55c29ad2ef17cf0fc554dedce3f` | `0b5ba751506e014a421ded19b17aafc569c6825e2bec8cfa3ff01d94cf5f6634` |
+
+Public provenance: [Codex](https://github.com/keitruong191/KKdesign-kit/blob/fd65105ef149215e3dcf3c3806be6e111ba8f4a9/PROVENANCE.json),
+[Claude](https://github.com/keitruong191/KKdesign-kit/blob/22f9d0e4d2b8e55c29ad2ef17cf0fc554dedce3f/PROVENANCE.json).
+
+### Pre-publication checks (Linux, Python 3.12)
+
+| Check | Observed result |
+| --- | --- |
+| Payload | 95 catalog/plugin files per provider plus provenance. New since `0.5.0a4`: `examples/sources/figma-mcp/metadata.xml`, `examples/sources/figma-mcp/variable-defs.json`, `references/figma-tools.md` and `scripts/prototype_a11y_check.mjs`. All examples are synthetic. |
+| Provenance | The generator first rebuilt both published `0.5.0a4` snapshots from `580a620`: each matched byte-for-byte. Both 0.6.0a1 commits use the existing synthetic contributor identity. |
+| Release tags | The workflow created the three tags on the listed commits; `git ls-remote` confirmed each tag target. |
+
+### Native install (Linux x86_64, clean private profiles)
+
+| Provider | Command | Observed result |
+| --- | --- | --- |
+| Codex CLI 0.177.4 | `codex plugin marketplace add … --ref v0.6.0a1-codex && codex plugin add kkdesign-kit@kkdesign-kit-codex` | Clone HEAD `fd65105…`; plugin installed at `kkdesign-kit/0.6.0a1`. |
+| Claude Code 2.1.346 | Fresh-install chain with `#v0.6.0a1-claude` and the HEAD gate | HEAD gate passed (`22f9d0e…`); plugin installed at `0.6.0a1`, enabled in inventory. |
+
+Before tagging, both installs also passed from the review branch / commit,
+including fresh-session discovery, and the installed plugin contained
+`scripts/prototype_a11y_check.mjs`. Setup in the Linux test container stopped
+at "Bootstrap cache is writable by another account" for both providers and for
+the earlier `0.5.0a4` main as well, so it is a container permission result, not
+a release result. Setup, helpers and a4 → 0.6.0a1 migration on a real profile
+stay pending until run and recorded here.
+
 ## 0.5.0a4 — author-operated prerelease, 2026-12-13
 
 The owner requested this release after PR #34 merged. The authoritative record
