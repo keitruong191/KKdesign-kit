@@ -51,7 +51,7 @@
         "location": "Settings/Notifications/DisabledHint",
         "foreground": "#9A9A9A",
         "background": "#FFFFFF",
-        "ratio": 2.85,
+        "ratio": 2.81,
         "requiredRatio": 4.5,
         "textClass": "normal-text",
         "mode": "light",

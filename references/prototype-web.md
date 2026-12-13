@@ -68,7 +68,14 @@ wrapper and schema version. Record at least:
 - scoped `exceptions` and `openQuestions`, including missing sources, browser
   approximation and unverified states.
 
-Use real registry identities and provenance. Prefer suitable project component
+Use real registry identities and provenance. When the Figma file has Code
+Connect, read the mapping with `get_code_connect_map` for the components in
+scope ([Figma tools](figma-tools.md)). A mapped component is the first
+candidate for `reuse-code`: put its `source` path (and import) in
+`codeReference`, check that the file exists in this project, and save the raw
+map as `code-connect` evidence. A mapping shows intent recorded in Figma, not
+that the code renders the same variant; inspect it like any project component
+and record a mismatch as an exception. Prefer suitable project component
 code after inspecting its render/variant behavior; otherwise recreate what
 tokens, specs or references support (`implementation: recreated`), keeping
 semantic token/theme bindings. A source snapshot proves identities and coverage,
@@ -194,11 +201,40 @@ Screenshots do not replace interaction observation, nor imported code visual
 inspection. Invent no pixel-diff threshold without an agreed baseline.
 
 Record browser/version, viewport, launch/entry, actions and results, captures,
-DS comparison/provenance, simulations and gaps with the existing `snapshot` or
-`audit` type, keeping simulation distinct from live observation. Keep unwrapped
+DS comparison/provenance, simulations and gaps as `screenshot`, `a11y-scan`,
+`snapshot` or `audit` evidence, keeping simulation distinct from live
+observation. Keep unwrapped
 JSON payloads outside `design/tasks` (validation treats JSON there as task
 records), images in the task's `captures/`, and add payloads through the
 helper. Run task check and foundation validation before handoff.
+
+### Accessibility and breakpoint check (WCAG 2.2 AA)
+
+With browser launch authorized and Playwright plus `@axe-core/playwright`
+already in the project (the kit installs neither), run from the project
+directory:
+
+```sh
+node "$SKILL_DIR/scripts/prototype_a11y_check.mjs" \
+  --url "file://$PROJECT/design/prototypes/$TASK_ID/index.html" \
+  --out "$PROJECT/design/a11y/$TASK_ID/<run>" --widths 375,768,1280
+```
+
+It accepts only `file:` or loopback URLs and a new output directory. Per width
+it writes a full-page screenshot, an axe JSON scan with WCAG 2.2 AA tags and an
+accessibility-tree snapshot, then walks focus with Tab and notes elements with
+no visible indicator or covered/off-screen focus (axe cannot test keyboard
+use). `summary.json` is the evidence payload; record it with
+`--type a11y-scan`, referencing the files (from the task directory, for example
+`../../a11y/<taskId>/<run>/axe-375.json`). Record screenshots you compare with
+the brief as `screenshot` evidence.
+
+Treat the output as evidence, not a verdict: zero violations is not a pass,
+`incomplete` items need a person, and the focus walk needs a human check of
+order and visibility. Never mark a criterion, task or handoff approved because
+the scan is clean. Without the packages or a browser, record the check as
+blocked; another browser tool with axe-core gives equivalent evidence when it
+records the same fields.
 
 ## Handoff and failure behavior
 

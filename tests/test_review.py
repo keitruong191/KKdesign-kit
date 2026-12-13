@@ -27,6 +27,30 @@ class ReviewReadbackTests(unittest.TestCase):
              'Settings/Notifications/Heading', 'Settings/Notifications/PreferenceDescription',
              'Settings/Notifications/DisabledHint'])
 
+    def test_contrast_is_computed_from_colors_with_wcag_aa_defaults(self):
+        self.assertEqual(review.contrast_ratio('#000000', '#FFFFFF'), 21.0)
+        self.assertEqual(review.contrast_ratio('#767676', '#ffffff'), 4.54)
+        rows = [
+            {'location': 'body-fail', 'foreground': '#9A9A9A', 'background': '#FFFFFF', 'textClass': 'normal-text'},
+            {'location': 'body-pass', 'foreground': '#767676', 'background': '#FFFFFF', 'textClass': 'normal-text'},
+            {'location': 'large-pass', 'foreground': '#949494', 'background': '#FFFFFF', 'textClass': 'large-text'},
+            {'location': 'icon-fail', 'foreground': '#D0D0D0', 'background': '#FFFFFF', 'textClass': 'non-text'},
+            {'location': 'measured-only', 'ratio': 3.2, 'requiredRatio': 4.5},
+            {'location': 'translucent', 'foreground': '#00000080', 'background': '#FFFFFF', 'textClass': 'normal-text'},
+            {'location': 'disagrees', 'foreground': '#000000', 'background': '#FFFFFF', 'ratio': 3.0,
+             'textClass': 'normal-text'},
+            {'location': 'no-class', 'foreground': '#000000', 'background': '#FFFFFF'}]
+        result = review.analyze({'schemaVersion': '1.0.0', 'kind': 'design-review-record', 'scope': {},
+                                 'records': {'contrast': rows}})
+        found = {item['location']: item['evidence'] for item in result['findings']}
+        self.assertEqual(sorted(found), ['body-fail', 'icon-fail', 'measured-only'])
+        self.assertEqual((found['body-fail']['ratio'], found['body-fail']['requiredRatio']), (2.81, 4.5))
+        self.assertEqual(found['icon-fail']['requiredRatio'], 3.0)
+        self.assertEqual(found['measured-only']['ratioSource'], 'recorded')
+        self.assertEqual(sorted(item['location'] for item in result['unassessed']),
+                         ['disagrees', 'no-class', 'translucent'])
+        self.assertEqual(result['approval'], 'not-assessed')
+
     def test_empty_supported_records_are_not_a_pass(self):
         empty = {'schemaVersion': '1.0.0', 'kind': 'design-review-record',
                  'scope': {}, 'records': {}}

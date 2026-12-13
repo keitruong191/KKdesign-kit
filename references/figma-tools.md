@@ -17,7 +17,7 @@ mean `connected`, not `authenticated` ([doctor](doctor.md)).
 | Check the render | `get_screenshot` | Image of one node. This is the visual readback after every meaningful change. |
 | Find DS assets before building | `search_design_system` | Components, variables and styles across connected libraries (remote server only). Search before creating anything. |
 | Edit the canvas | `use_figma` | Plugin API writes (remote server only). Insert library instances and bind existing variables; never redraw a DS component or paste raw values that a variable covers. |
-| Read code mappings | `get_code_connect_map` | Code components mapped to Figma components, when the file has Code Connect. |
+| Read code mappings | `get_code_connect_map` | Code components mapped to Figma components, when the file has Code Connect. Save the output as `code-connect` evidence; [prototype-web.md](prototype-web.md) uses it to pick components. |
 
 Rules that apply with these tools:
 

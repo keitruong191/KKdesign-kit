@@ -33,7 +33,10 @@
             "snapshot",
             "audit",
             "style-review",
-            "correction"
+            "correction",
+            "screenshot",
+            "a11y-scan",
+            "code-connect"
           ]
         },
         "historicalStatus": {
