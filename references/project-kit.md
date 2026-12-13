@@ -27,8 +27,10 @@ $KK kkdesign_project refresh --project "<PROJECT>" --sources "<SOURCE_CONFIG>"
 ```
 
 Both commands stage a reviewable plan, not an implicit write authorization.
-Inspect the returned plan and report source coverage, revisions, asset additions,
-removals, changes, affected references, conflicts and migration requirements.
+Show the user the plan's `report` (Markdown: source revisions, asset changes
+with old and new values, affected tasks and screens, conflicts) before asking
+to apply; `$KK kkdesign_project report --project "<PROJECT>" --plan "<PLAN_ID>"`
+prints it again. Add coverage limits and migration requirements from the plan.
 A source relocation/replacement needs an explicit migration reason; preserve old
 source history, lesson IDs, product decisions and task records.
 

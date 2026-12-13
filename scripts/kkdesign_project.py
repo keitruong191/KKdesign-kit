@@ -405,6 +405,217 @@ def _asset_diff(old, new, project):
     return delta, refs
 
 
+REPORT_VALUE_LIMIT = 80
+REPORT_LIST_LIMIT = 40
+
+
+def _short_value(value):
+    text = json.dumps(value, ensure_ascii=False, sort_keys=True)
+    return text if len(text) <= REPORT_VALUE_LIMIT else text[:REPORT_VALUE_LIMIT - 1] + '\u2026'
+
+
+def _value_change(before, after):
+    """Only the data keys that differ, so a report shows what moved, not whole records."""
+    old, new = before.get('data', {}), after.get('data', {})
+    keys = sorted(key for key in set(old) | set(new) if old.get(key) != new.get(key))
+    change = {key: {'before': _short_value(old.get(key)) if key in old else None,
+                    'after': _short_value(new.get(key)) if key in new else None} for key in keys}
+    if before.get('name') != after.get('name'):
+        change['name'] = {'before': before.get('name'), 'after': after.get('name')}
+    if before.get('sourceId') != after.get('sourceId'):
+        change['sourceId'] = {'before': before.get('sourceId'), 'after': after.get('sourceId')}
+    return change
+
+
+def _task_summary(project, task_id):
+    path = Path(project) / 'design/tasks' / task_id / 'task.json'
+    summary = {'taskId': task_id, 'objective': None, 'status': None, 'screens': []}
+    try:
+        task = json.loads(path.read_text(encoding='utf-8')) if path.is_file() and not path.is_symlink() else {}
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        task = {}
+    if not isinstance(task, dict):
+        return summary
+    summary['objective'] = task.get('objective') if isinstance(task.get('objective'), str) else None
+    summary['status'] = task.get('status') if isinstance(task.get('status'), str) else None
+    plan = task.get('designPlan') if isinstance(task.get('designPlan'), dict) else {}
+    screens = []
+    for row in (task.get('screens') or []) + (plan.get('screens') or []):
+        if isinstance(row, str):
+            screens.append(row)
+        elif isinstance(row, dict):
+            label = next((row[key] for key in ('name', 'title', 'id') if isinstance(row.get(key), str)), None)
+            if label:
+                screens.append(label)
+    summary['screens'] = list(dict.fromkeys(screens))
+    return summary
+
+
+def _plan_report(project, operation, old_registry, registry, source_changes, asset_changes, affected,
+                 changes, migration):
+    """Readable summary of what a refresh changes and which tasks/files it touches.
+
+    Built only from the plan's own inputs, so apply can recompute and compare it.
+    """
+    sources = []
+    for item in source_changes:
+        before, after = item['before'], item['after']
+        if before is None:
+            status = 'added'
+        elif after is None:
+            status = 'removed'
+        elif _migration_required(before, after):
+            status = 'relocated'
+        else:
+            status = 'updated'
+        sources.append({'id': item['id'], 'status': status,
+                        'provider': (after or before).get('provider'),
+                        'revisionBefore': before.get('revision') if before else None,
+                        'revisionAfter': after.get('revision') if after else None,
+                        'contentChanged': bool(before and after and before.get('contentHash') != after.get('contentHash'))})
+    old_assets = (old_registry or {}).get('assets', {})
+    new_assets = registry.get('assets', {})
+    values = []
+    for category in CATEGORIES:
+        old = {row['id']: row for row in old_assets.get(category, [])}
+        new = {row['id']: row for row in new_assets.get(category, [])}
+        for identifier in asset_changes[category]['changed']:
+            values.append({'category': category, 'id': identifier, 'change': _value_change(old[identifier], new[identifier])})
+    removed = {(category, identifier) for category in CATEGORIES for identifier in asset_changes[category]['removed']}
+    tasks, others, unreferenced = {}, {}, []
+    for ref in affected:
+        key = ref['category'] + ':' + ref['id']
+        if not ref['files']:
+            unreferenced.append({'category': ref['category'], 'id': ref['id'],
+                                 'kind': 'removed' if (ref['category'], ref['id']) in removed else 'changed'})
+        for rel in ref['files']:
+            parts = PurePosixPath(rel).parts
+            if len(parts) > 3 and parts[:2] == ('design', 'tasks'):
+                entry = tasks.setdefault(parts[2], {'files': set(), 'assets': set(), 'removedAssets': set()})
+            else:
+                entry = others.setdefault(rel, {'files': {rel}, 'assets': set(), 'removedAssets': set()})
+            entry['files'].add(rel)
+            entry['assets'].add(key)
+            if (ref['category'], ref['id']) in removed:
+                entry['removedAssets'].add(key)
+    impacted_tasks = []
+    for task_id in sorted(tasks):
+        entry = tasks[task_id]
+        impacted_tasks.append(dict(_task_summary(project, task_id), files=sorted(entry['files']),
+                                   assets=sorted(entry['assets']), removedAssets=sorted(entry['removedAssets'])))
+    other_files = [{'path': rel, 'assets': sorted(entry['assets']), 'removedAssets': sorted(entry['removedAssets'])}
+                   for rel, entry in sorted(others.items())]
+    actions = {}
+    for item in changes:
+        actions[item['action']] = actions.get(item['action'], 0) + 1
+    counts = {category: {kind: len(asset_changes[category][kind]) for kind in ('added', 'removed', 'changed')}
+              for category in CATEGORIES}
+    breaking = sum(len(item['removedAssets']) for item in impacted_tasks + other_files)
+    report = {'operation': operation, 'sources': sources, 'assetCounts': counts,
+              'assetChanges': asset_changes, 'changedValues': values,
+              'impact': {'tasks': impacted_tasks, 'otherFiles': other_files, 'unreferenced': unreferenced},
+              'files': actions, 'conflicts': [item['path'] for item in changes if item['action'] == 'conflict'],
+              'migrationReason': migration, 'removedAssetReferences': breaking}
+    report['markdown'] = _report_markdown(report)
+    return report
+
+
+def _clip(rows):
+    rows = list(rows)
+    shown = rows[:REPORT_LIST_LIMIT]
+    if len(rows) > REPORT_LIST_LIMIT:
+        shown.append('\u2026 and ' + str(len(rows) - REPORT_LIST_LIMIT) + ' more (see the plan JSON)')
+    return shown
+
+
+def _revision(value):
+    if not value:
+        return '(none)'
+    return value[:12] if re.fullmatch(r'[0-9a-f]{40,64}', value) else value
+
+
+def _code_list(rows):
+    shown = ', '.join('`' + row + '`' for row in rows[:REPORT_LIST_LIMIT])
+    hidden = len(rows) - REPORT_LIST_LIMIT
+    return shown + (', \u2026 and ' + str(hidden) + ' more' if hidden > 0 else '')
+
+
+def _report_markdown(report):
+    title = 'Refresh report' if report['operation'] == 'refresh' else 'Init report'
+    lines = ['# ' + title, '']
+    total = {kind: sum(row[kind] for row in report['assetCounts'].values()) for kind in ('added', 'removed', 'changed')}
+    impacted = len(report['impact']['tasks'])
+    headline = (str(total['added']) + ' added, ' + str(total['changed']) + ' changed, ' + str(total['removed'])
+                + ' removed assets; ' + str(impacted) + (' task' if impacted == 1 else ' tasks') + ' affected')
+    if report['removedAssetReferences']:
+        count = report['removedAssetReferences']
+        headline += '; ' + str(count) + (' reference' if count == 1 else ' references') + ' to removed assets'
+    if report['conflicts']:
+        headline += '; ' + str(len(report['conflicts'])) + ' conflicting files block apply'
+    lines += [headline + '.', '']
+    lines.append('## Sources')
+    if not report['sources']:
+        lines.append('- No source changed.')
+    for item in report['sources']:
+        revision = ''
+        if item['revisionBefore'] or item['revisionAfter']:
+            revision = ': ' + _revision(item['revisionBefore']) + ' \u2192 ' + _revision(item['revisionAfter'])
+        note = ' (content changed)' if item['contentChanged'] and item['revisionBefore'] == item['revisionAfter'] else ''
+        lines.append('- `' + item['id'] + '` ' + item['status'] + revision + note)
+    if report['migrationReason']:
+        lines.append('- Migration reason: ' + report['migrationReason'])
+    lines += ['', '## Asset changes']
+    rows = [(category, counts) for category, counts in report['assetCounts'].items() if any(counts.values())]
+    if not rows:
+        lines.append('- No asset changed.')
+    else:
+        lines += ['| Category | Added | Changed | Removed |', '|---|---|---|---|']
+        lines += ['| ' + category + ' | ' + ' | '.join(str(counts[k]) for k in ('added', 'changed', 'removed')) + ' |'
+                  for category, counts in rows]
+    for category, delta in report['assetChanges'].items():
+        for kind in ('added', 'removed'):
+            if delta[kind]:
+                lines.append('- ' + kind.capitalize() + ' ' + category + ': ' + _code_list(delta[kind]))
+    if report['changedValues']:
+        lines += ['', '### Changed values']
+        for item in _clip(report['changedValues']):
+            if isinstance(item, str):
+                lines.append('- ' + item)
+                continue
+            parts = [key + ' ' + str(diff['before']) + ' \u2192 ' + str(diff['after']) for key, diff in item['change'].items()]
+            lines.append('- `' + item['id'] + '` (' + item['category'] + '): ' + '; '.join(parts))
+    lines += ['', '## Impact']
+    impact = report['impact']
+    if not impact['tasks'] and not impact['otherFiles']:
+        lines.append('- No task or design file mentions a removed or changed asset.')
+    for task in impact['tasks']:
+        label = '`' + task['taskId'] + '`'
+        if task['objective']:
+            label += ' ' + task['objective']
+        if task['status']:
+            label += ' [' + task['status'] + ']'
+        lines.append('- Task ' + label)
+        if task['screens']:
+            lines.append('  - Screens: ' + ', '.join(task['screens']))
+        lines.append('  - Assets: ' + _code_list(task['assets']))
+        if task['removedAssets']:
+            lines.append('  - Removed, needs a replacement: ' + _code_list(task['removedAssets']))
+    for item in _clip(impact['otherFiles']):
+        if isinstance(item, str):
+            lines.append('- ' + item)
+            continue
+        lines.append('- File `' + item['path'] + '`: ' + _code_list(item['assets']))
+    if impact['unreferenced']:
+        lines.append('- Not referenced in design files: '
+                     + _code_list([x['category'] + ':' + x['id'] for x in impact['unreferenced']]))
+    lines += ['', '## Files']
+    lines.append('- ' + ', '.join(action + ' ' + str(count) for action, count in sorted(report['files'].items())))
+    if report['conflicts']:
+        lines.append('- Conflicts (resolve before apply): ' + _code_list(report['conflicts']))
+    lines += ['', 'Matches are text references found in design files; check each before applying.', '']
+    return '\n'.join(lines)
+
+
 def _preserved_inventory(project):
     project = Path(project).absolute()
     preserved = []
@@ -516,13 +727,15 @@ def _plan(project, config_path, context_path=None, migration=None, refresh=False
         changes.append({'path': rel, 'action': state, 'beforeHash': precondition, 'afterHash': _hash(data),
                         'diff': _unified(rel, before or b'', data) if state not in ('preserve', 'unchanged') else ''})
     preserved = _preserved_inventory(project)
+    report = _plan_report(project, 'refresh' if refresh else 'init', old_registry, registry, source_changes,
+                          asset_changes, affected, changes, migration)
     candidate_errors = _validate_candidate(project, states)
     plan = {'schemaVersion': '1.0.0', 'kind': 'project-plan', 'id': plan_id,
             'createdAt': utcnow(), 'project': '.', 'operation': 'refresh' if refresh else 'init',
             'status': 'review-required', 'migration': {'reason': migration, 'sources': source_changes} if migration else None,
             'sourceChanges': source_changes, 'assetChanges': asset_changes, 'affectedReferences': affected,
             'changes': changes, 'conflicts': [x for x in changes if x['action'] == 'conflict'],
-            'preserved': preserved, 'candidateErrors': candidate_errors, 'files': states,
+            'preserved': preserved, 'candidateErrors': candidate_errors, 'report': report, 'files': states,
             'contextSchema': 'Context JSON schema 1.0.0; see project lifecycle contract.'}
     _no_symlink(control, project)
     control.mkdir(parents=True, exist_ok=True)
@@ -535,7 +748,7 @@ def _plan(project, config_path, context_path=None, migration=None, refresh=False
     return {'id': plan_id, 'status': plan['status'], 'operation': plan['operation'], 'changes': changes,
             'sourceChanges': source_changes, 'assetChanges': asset_changes, 'affectedReferences': affected,
             'conflicts': plan['conflicts'], 'preserved': preserved, 'candidateErrors': candidate_errors,
-            'planPath': '.kkdesign-kit/project/plans/' + plan_id + '.json'}
+            'report': report['markdown'], 'planPath': '.kkdesign-kit/project/plans/' + plan_id + '.json'}
 
 
 def _unified(name, before, after):
@@ -730,6 +943,12 @@ def _validate_plan_integrity(project, plan, plan_id):
     asset_changes, refs = _asset_diff(old, registry, project)
     if plan.get('assetChanges') != asset_changes or plan.get('affectedReferences') != refs:
         raise ValueError('Plan asset deltas/references do not match its registry')
+    if 'report' in plan:
+        migration = (plan.get('migration') or {}).get('reason')
+        expected_report = _plan_report(project, plan['operation'], current_registry, registry,
+                                       expected_source_changes, asset_changes, refs, changes, migration)
+        if plan['report'] != expected_report:
+            raise ValueError('Plan report does not match its registry and file changes')
     candidate_errors = _validate_candidate(project, normalized)
     if candidate_errors:
         raise ValueError('Candidate foundation validation failed: ' + '; '.join(candidate_errors))
@@ -738,6 +957,13 @@ def _validate_plan_integrity(project, plan, plan_id):
 def inspect_plan(project, plan_id):
     plan = load(_plan_path(project, plan_id))
     return plan
+
+
+def plan_report(project, plan_id):
+    plan = inspect_plan(project, plan_id)
+    if not isinstance(plan.get('report'), dict) or not isinstance(plan['report'].get('markdown'), str):
+        raise ValueError('Plan has no report; stage it again with this version')
+    return plan['report']
 
 
 def _plan_path(project, plan_id):
@@ -1070,6 +1296,9 @@ def main(argv=None):
         if name == 'refresh': p.add_argument('--migration')
     p = sub.add_parser('apply'); p.add_argument('--project', required=True); p.add_argument('--plan', required=True)
     p = sub.add_parser('plan'); p.add_argument('--project', required=True); p.add_argument('--plan', required=True)
+    p = sub.add_parser('report', help='Print the readable change report of a staged plan')
+    p.add_argument('--project', required=True); p.add_argument('--plan', required=True)
+    p.add_argument('--format', choices=('markdown', 'json'), default='markdown')
     for name in ('recover', 'rollback', 'validate'):
         p = sub.add_parser(name); p.add_argument('--project', required=True)
         if name in ('recover', 'rollback'): p.add_argument('--plan')
@@ -1079,6 +1308,12 @@ def main(argv=None):
             result = _plan(args.project, args.sources, args.context, getattr(args, 'migration', None),
                            args.command == 'refresh', args.agent_pointers)
         elif args.command == 'plan': result = inspect_plan(args.project, args.plan)
+        elif args.command == 'report':
+            report = plan_report(args.project, args.plan)
+            if args.format == 'markdown':
+                print(report['markdown'], end='')
+                return 0
+            result = report
         elif args.command == 'apply': result = apply_plan(args.project, args.plan)
         elif args.command == 'recover': result = recover(args.project, args.plan)
         elif args.command == 'rollback': result = rollback(args.project, args.plan)

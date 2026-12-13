@@ -102,6 +102,26 @@ or replaced asset can invalidate task references even when a new asset has the
 same display name. Later declared sources take precedence, with recorded
 source-to-source override provenance.
 
+### Change report
+
+Every `init`/`refresh` result carries `report`, a Markdown summary stored in
+the plan as `report.markdown` with the same data as JSON:
+
+- each changed source with its revision before and after (Git commits are
+  shortened to 12 characters, local sources use `local:<hash>`);
+- added, changed and removed asset counts per category, with the data keys
+  that changed (`$value "#2457A6" → "#1D4B8F"`);
+- the tasks whose files mention a removed or changed asset, with objective,
+  status, screens (from `screens` or `designPlan.screens`) and the removed
+  assets that need a replacement; other design files that mention them;
+- file actions and conflicts.
+
+Print it again with `kkdesign_project report --project … --plan <PLAN_ID>`
+(`--format json` for the data). `apply` rebuilds the report from the plan's
+registry and refuses a plan whose report was edited. Matches are text
+references, so the report points at files to check; it does not prove a task
+is broken or safe.
+
 For source relocation, removal or replacement, provide an explicit migration
 reason with `refresh --migration "<reason>"`. Review incompatible asset references
 before applying. Prior source history remains available; stable lesson IDs,
