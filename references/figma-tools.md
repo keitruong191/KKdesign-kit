@@ -80,6 +80,49 @@ tokens/components/variants, `unavailable` modes and revision `unknown`; tell the
 user what that means before they rely on it. Format details are in
 [source adapters](../docs/source-adapters.md).
 
+## Indexing screens and flows
+
+`design/screens.json` is an optional index of the file's flows and screens. A
+section is a flow (sections can nest); a frame placed directly on a page or in a
+section is a screen. Labels, inner frames, components and instances are not
+indexed. The last part of a screen name after ` · `, ` / ` or ` - ` gives its
+state when it names one (`Login · Error`, `Consent · Checked`).
+
+1. Call `get_metadata` with no node ID to list the pages, then once with the
+   page ID of each page the user picked. Save each output unchanged, for
+   example `design/captures/screens/<page>.xml`. A section or frame ID also
+   works when a page is too large; its scope is then that node.
+2. Preview, show the report to the user, then write:
+
+   ```sh
+   $KK kkdesign_screens index --project "$PROJECT" \
+     --location "https://www.figma.com/design/<FILE_KEY>/<NAME>" \
+     --metadata "$PROJECT/design/captures/screens/<page>.xml"
+   ```
+
+   Repeat `--metadata` for more pages, and add `--write` once the user agrees.
+   The report lists `added`, `relinked`, `changed`, `missing`,
+   `needsConfirmation` and `pruned` entries.
+3. Run the same command again to refresh the index. Only the scanned pages are
+   compared; other pages stay as they are. When a node ID changed, the entry is
+   relinked by itself if exactly one new node has the same name and section, or
+   the same section, position and size. A same-named node in another section,
+   or more than one candidate, goes to `needsConfirmation`: ask the user, then
+   pass each confirmed pair as `--link OLD_ID=NEW_ID`. A node that is gone
+   becomes `missing` and stays listed; `--prune` drops entries that were
+   already missing and still are.
+
+Find a flow and its screens, or screens by words:
+
+```sh
+$KK kkdesign_screens find --project "$PROJECT" --flow "login"
+$KK kkdesign_screens find --project "$PROJECT" --query "login error" --page "iOS"
+```
+
+`find --flow` lists the flow's screens with their states and the state kinds the
+flow has. The index is only as fresh as its last scan: read a node live with
+`get_metadata` before relying on it, and re-index when it is gone.
+
 ## Without the MCP server
 
 - **Reading sources for `init`:** use the read-only Plugin API exporter

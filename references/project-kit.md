@@ -45,6 +45,18 @@ block sits between `<!-- kkdesign-kit:pointer:start -->` and
 updates an existing block in place and never adds a second one. Show the
 block's diff with the rest of the plan; it is written only on `apply`.
 
+### Screen index (optional, ask once)
+
+On `init`, in the same turn as the pointer question, ask once whether to also
+index the screens and flows of the design file, and which pages hold screens.
+Say what it is for: later design tasks find the flow and reference screens in
+the index instead of searching the file. The default is no: `init` indexes the
+design system only. With a yes, after `apply` follow
+[Indexing screens and flows](figma-tools.md#indexing-screens-and-flows). The
+user can ask for it at any later time too. On `refresh`, when
+`design/screens.json` exists, offer to re-index the scanned pages; the screen
+index is not part of the refresh plan.
+
 Apply only when the user authorized the specific plan. A request to initialize
 or refresh authorizes scanning/planning, not overwriting conflicting files.
 
