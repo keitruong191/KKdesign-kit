@@ -1,0 +1,6 @@
+{
+  "surface": {
+    "background": {"$value": "{color.gray.900}"},
+    "text": {"$value": "{color.gray.100}"}
+  }
+}
