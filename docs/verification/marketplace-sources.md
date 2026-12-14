@@ -1,5 +1,37 @@
 # Marketplace source verification
 
+## 0.7.0 — design-system conformance check, 2026-12-14
+
+The owner requested this release after PR #47 merged. It ships plan items 6.6
+(PR #45, `kkdesign_conform check`) and 6.7 (PR #46, opt-in conformance hook).
+The authoritative record is the
+[`v0.7.0` GitHub release](https://github.com/keitruong191/KKdesign-kit/releases/tag/v0.7.0) and its three tags, created by
+the `Marketplace release tags` workflow; tags never move.
+
+Canonical build commit: `afc4901e943263c7b5cddaa300b3d853a365552c` (tag
+`v0.7.0`). Both parentless generated snapshots were pushed as new refs; the
+`0.5.0a1`–`0.6.0` refs are unchanged.
+
+| Provider | Release tag | Review ref | Immutable distribution commit | Deterministic ZIP SHA-256 |
+| --- | --- | --- | --- | --- |
+| Codex | `v0.7.0-codex` | `review/codex-0.7.0` | `6e30038802e35a18888f5c16ab489150a6ea5553` | `b311bd6f4df76de188e7c1b4b1738cf299d3e99d017fbd6b3b35e61ca0055765` |
+| Claude Code | `v0.7.0-claude` | `review/claude-0.7.0` | `e1c9da8165fc8ce7d056cc70ba0dfb6db65f3c31` | `f738560fcd6acd3982b0a160142e40b368fbdcdf7426de2f7a1c455d8370803c` |
+
+Public provenance: [Codex](https://github.com/keitruong191/KKdesign-kit/blob/6e30038802e35a18888f5c16ab489150a6ea5553/PROVENANCE.json),
+[Claude](https://github.com/keitruong191/KKdesign-kit/blob/e1c9da8165fc8ce7d056cc70ba0dfb6db65f3c31/PROVENANCE.json).
+
+| Check | Observed result |
+| --- | --- |
+| Payload | 106 catalog/plugin files per provider plus provenance (100 in `0.6.0`), including `scripts/kkdesign_conform.py`, `references/conformance.md` and the synthetic `examples/conformance/` example. |
+| Release tags | The workflow created the three tags on the listed commits; `git ls-remote` confirmed each tag target. Not marked as a prerelease. |
+| Codex CLI 0.177.4 | `--ref v0.7.0-codex`: clone HEAD `6e30038…`; plugin installed at `kkdesign-kit/0.7.0`. |
+| Claude Code 2.1.346 | `#v0.7.0-claude` with the HEAD gate: passed (`e1c9da8…`); plugin installed at `0.7.0`, enabled; the installed plugin contains `scripts/kkdesign_conform.py`. |
+
+Both installs also passed from the review branches before tagging (Linux
+x86_64, clean private profiles). Setup, helpers, the conformance hook and
+0.6.0 → 0.7.0 migration on a real profile stay pending until run and recorded
+here.
+
 ## 0.6.0 — first stable release, 2026-12-14
 
 The owner chose to release 0.6.0 as the first stable version because the kit is
