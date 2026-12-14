@@ -2,9 +2,9 @@
 
 ## 0.7.0 — Design-system conformance check
 
-New features, so the middle number goes up. The install docs keep pointing at
-the `v0.6.0-claude` and `v0.6.0-codex` tags until the 0.7.0 snapshots are
-published and tagged.
+New features, so the middle number goes up. Install commands use the release
+tags `v0.7.0-claude` and `v0.7.0-codex`; the commits are listed on the GitHub
+release.
 
 ### Design-system conformance check
 
