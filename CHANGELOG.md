@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.7.0 — Design-system conformance check
 
-New features, so the next release is 0.7.0.
+New features, so the middle number goes up. The install docs keep pointing at
+the `v0.6.0-claude` and `v0.6.0-codex` tags until the 0.7.0 snapshots are
+published and tagged.
 
 ### Design-system conformance check
 
