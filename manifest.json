@@ -1,7 +1,7 @@
 {
   "name": "KKdesign-kit",
   "identifier": "kkdesign-kit",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "status": "workflow-preview",
   "targets": [
     "codex",
@@ -114,6 +114,7 @@
     "schemas/lesson-index.schema.json",
     "schemas/product-profile.schema.json",
     "schemas/source-registry.schema.json",
+    "schemas/screen-index.schema.json",
     "scripts/kkdesign_install.py",
     "scripts/kkdesign_run.py",
     "scripts/kkdesign_core.py",
@@ -128,6 +129,7 @@
     "examples/conformance/src/FlawedScreen.tsx",
     "examples/conformance/src/flawed.css",
     "scripts/kkdesign_learn.py",
+    "scripts/kkdesign_screens.py",
     "scripts/figma_prototype.js",
     "scripts/prototype_a11y_check.mjs",
     "docs/codex-marketplace.md",

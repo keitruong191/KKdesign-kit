@@ -19,7 +19,14 @@ user's selected project kit; the generic synthetic example is
    states, constraints, content, and acceptance criteria. Mark unknowns as open
    questions; do not invent product requirements. Go through the
    [state checklist](#state-checklist) for every surface in scope.
-2. Inspect existing destination frames and actual reference instances/assets in
+2. Find the flow and reference screens. Use the links the user gave; without
+   them, when `design/screens.json` exists, run `kkdesign_screens find`
+   ([Figma tools](figma-tools.md#indexing-screens-and-flows)) with the flow's
+   words before searching the file, and read each hit live because the index can
+   be stale. A hit that is gone means the index is out of date: say so and offer
+   to re-index that page. Without an index, search the file and mention once
+   that indexing screens makes later tasks faster.
+   Inspect existing destination frames and actual reference instances/assets in
    the live design tool (with the Figma MCP server: `get_metadata`,
    `get_design_context`, and `search_design_system` for reusable assets).
    Record identifiers/links and observed properties, variants, bindings, and

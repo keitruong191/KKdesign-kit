@@ -22,6 +22,7 @@ DIRECTORIES = ('agents', 'references', 'docs', 'schemas', 'templates', 'examples
 SCRIPTS = ('kkdesign_install.py', 'kkdesign_core.py', 'kkdesign_project.py',
            'kkdesign_sources.py', 'figma_capture.js', 'materialize_example.py',
            'kkdesign_task.py', 'kkdesign_review.py', 'kkdesign_conform.py', 'kkdesign_learn.py',
+           'kkdesign_screens.py',
            'figma_prototype.js', 'kkdesign_run.py', 'kkdesign_setup.py',
            'kkdesign_setup_posix.sh', 'kkdesign_setup_windows.ps1',
            'kkdesign_windows_security.ps1', 'kkdesign_migration.py', 'prototype_a11y_check.mjs')

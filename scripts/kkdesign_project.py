@@ -24,10 +24,14 @@ PLATFORMS = {'web', 'macos', 'ios', 'android', 'windows', 'adaptive'}
 STATUS = {'confirmed', 'observed', 'inferred', 'open', 'superseded'}
 # Agent instruction files that may carry a consented pointer to PRODUCT.md/DESIGN.md.
 POINTER_FILES = ('AGENTS.md', 'CLAUDE.md')
+PROJECT_SCHEMAS = ('task.schema.json', 'task-evidence.schema.json', 'lesson-index.schema.json',
+                   'product-profile.schema.json', 'source-registry.schema.json', 'screen-index.schema.json')
 POINTER_START = '<!-- kkdesign-kit:pointer:start -->'
 POINTER_END = '<!-- kkdesign-kit:pointer:end -->'
 POINTER_BLOCK = (POINTER_START + '\n## Design context\n\n'
                  'Before UI or design work, read [PRODUCT.md](PRODUCT.md) and [DESIGN.md](DESIGN.md).\n'
+                 'If design/screens.json exists, find existing flows and reference screens with '
+                 '`kkdesign_screens find` before searching the design file.\n'
                  'KKdesign-kit `refresh` updates this block; edit outside the markers.\n' + POINTER_END + '\n')
 
 
@@ -295,7 +299,7 @@ def _build_files(project, registry, context, platforms):
         files['PRODUCT.md'] = ('# Product context\n\nAdd approved product purpose, users, requirements, platform scope, and implementation/runtime constraints. Source observations are not approval.\n\n'
                                '## Platform\n\n<!-- One or more of: ios, android, web, macos, windows, adaptive. Review uses this to pick platform conventions. -->\n'
                                + platform_lines).encode()
-    for name in ('task.schema.json', 'task-evidence.schema.json', 'lesson-index.schema.json', 'product-profile.schema.json', 'source-registry.schema.json'):
+    for name in PROJECT_SCHEMAS:
         schema_path = ROOT / 'schemas' / name
         if schema_path.is_file():
             files['design/schemas/' + name] = schema_path.read_bytes()
@@ -876,8 +880,7 @@ def _validate_plan_integrity(project, plan, plan_id):
     allowed_exact = {'PRODUCT.md', 'DESIGN.md', 'design/sources.json', 'design/LESSON.md',
                      'design/lessons-index.json', 'design/task-template.json', *POINTER_FILES}
     allowed_schemas = {'design/schemas/' + name for name in
-                       ('task.schema.json', 'task-evidence.schema.json', 'lesson-index.schema.json',
-                        'product-profile.schema.json', 'source-registry.schema.json')}
+                       PROJECT_SCHEMAS}
     managed_path = project / '.kkdesign-kit/project/managed.json'
     _no_symlink(managed_path, project)
     managed = load(managed_path) if managed_path.is_file() else {}
@@ -1031,8 +1034,7 @@ def _validate_journal_entries(project, entries):
                      'design/lessons-index.json', 'design/task-template.json',
                      '.kkdesign-kit/project/managed.json', *POINTER_FILES}
     allowed_schemas = {'design/schemas/' + name for name in
-                       ('task.schema.json', 'task-evidence.schema.json', 'lesson-index.schema.json',
-                        'product-profile.schema.json', 'source-registry.schema.json')}
+                       PROJECT_SCHEMAS}
     seen = set()
     for entry in entries:
         if not isinstance(entry, dict) or not isinstance(entry.get('path'), str):
@@ -1291,7 +1293,32 @@ def validate_project(project):
     else:
         result['errors'].append('Missing design/sources.json')
         result['status'] = 'fail'
+    screens_path = design / 'screens.json'
+    if screens_path.exists() or screens_path.is_symlink():
+        screen_errors = validate_screen_index(project)
+        result['screenIndexErrors'] = screen_errors
+        result['errors'].extend('screen index: ' + e for e in screen_errors)
+        result['status'] = 'fail' if result['errors'] else 'pass'
     return result
+
+
+def validate_screen_index(project):
+    """Errors in the optional design/screens.json (schema plus id and flow checks)."""
+    project = Path(project).absolute()
+    path = project / 'design' / 'screens.json'
+    try:
+        _no_symlink(path, project)
+        if not path.is_file():
+            return ['design/screens.json is missing']
+        from kkdesign_core import schema_errors
+        from kkdesign_screens import validate_index
+        index = load(path)
+        schema_path = ROOT / 'schemas/screen-index.schema.json'
+        errors = schema_errors(index, schema_path) if schema_path.is_file() else ['Bundled screen-index.schema.json is missing']
+        errors.extend(validate_index(index))
+        return errors
+    except Exception as exc:
+        return [str(exc)]
 
 
 

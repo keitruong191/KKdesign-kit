@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.8.0 — Index screens and flows
+
+A new feature, so the middle number goes up. The install docs keep pointing at
+the last published tags until the 0.8.0 snapshots are published and tagged.
+
+- **Screen and flow index (optional).** The new `kkdesign_screens` helper reads
+  the Figma MCP `get_metadata` output of the pages you pick and writes
+  `design/screens.json`. Each section is a flow and each frame directly on a
+  page or in a section is a screen, with its page, section path, size, link and
+  the state its name shows (`Login · Error` is an error state). `init` still
+  indexes only the design system; the agent asks once whether to index screens
+  too, and you can run it any time later.
+- **Find reference screens without searching the file.** `kkdesign_screens find
+  --flow login` lists the login flow's screens and their states; `--query`
+  searches screen, section and page names in any language, accents ignored.
+  The design workflow looks here before searching Figma and reads each hit live
+  before using it.
+- **The index stays current.** Running `index` again compares only the pages you
+  scanned. A screen whose node id changed is relinked when exactly one new
+  screen has the same name and section, or the same section, position and size;
+  the old id is kept in `previousIds`. A same-named screen in another section,
+  or several candidates, is listed for you to confirm (`--link OLD=NEW`).
+  Deleted screens are marked `missing` instead of disappearing; `--prune`
+  removes them. Nothing is written without `--write`.
+- `validate` also checks `design/screens.json` when it exists, and projects get
+  the new `screen-index.schema.json`. The agent pointer block mentions the
+  index, so `refresh` updates that block.
+
 ## 0.7.1 — Fixes for projects upgraded from 0.5.x
 
 Bug fixes only, so the last number goes up. Reported in issue #50. The install
