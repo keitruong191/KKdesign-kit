@@ -6,7 +6,7 @@
     {
       "name": "kkdesign-kit",
       "source": "./",
-      "version": "0.7.0",
+      "version": "0.7.1",
       "description": "Design-system-aware UX workflows: Figma screens, UI/UX and accessibility review, HTML/React/Figma prototypes. Explicit agent Setup required."
     }
   ]
