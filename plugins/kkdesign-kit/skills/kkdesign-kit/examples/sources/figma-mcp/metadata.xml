@@ -1,0 +1,8 @@
+<frame id="10:1" name="Synthetic components" x="0" y="0" width="640" height="320">
+  <frame id="10:2" name="Button" x="0" y="0" width="320" height="120">
+    <symbol id="10:3" name="Variant=Primary" x="16" y="16" width="120" height="40" />
+    <symbol id="10:4" name="Variant=Secondary" x="152" y="16" width="120" height="40" />
+  </frame>
+  <symbol id="10:5" name="Synthetic badge" x="360" y="16" width="64" height="24" />
+  <instance id="10:6" name="Synthetic badge" x="360" y="64" width="64" height="24" />
+</frame>
