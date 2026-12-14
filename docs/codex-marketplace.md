@@ -63,6 +63,24 @@ codex plugin add kkdesign-kit@kkdesign-kit-codex &&
 codex plugin list --json
 ```
 
+Older Codex installations may be registered as
+`kkdesign-kit@kkdesign-kit-marketplace`: the repository was added without
+`--ref`, so Codex followed the default branch and read the Claude catalog. If
+the inventory shows that name and no `kkdesign-kit-codex`, replace that
+registration instead (the chain above would fail at its first `remove`):
+
+```sh
+codex plugin remove kkdesign-kit@kkdesign-kit-marketplace &&
+codex plugin marketplace remove kkdesign-kit-marketplace &&
+codex plugin marketplace add https://github.com/keitruong191/KKdesign-kit.git --ref v0.6.0-codex &&
+codex plugin add kkdesign-kit@kkdesign-kit-codex &&
+codex plugin list --json
+```
+
+This touches only Codex; a Claude Code marketplace of the same name is
+separate. If both names are registered in Codex, remove both plugins and both
+marketplaces before adding, so Codex never loads two copies.
+
 If there is no existing plugin/registration, use the fresh-install path above
 instead. If add reports `already added from a different source`, stop: the old
 source remains registered. Never run plugin add independently after that failure.

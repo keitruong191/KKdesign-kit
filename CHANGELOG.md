@@ -4,6 +4,12 @@
 
 New features, so the next release is 0.7.0.
 
+### Docs
+
+- Codex upgrade steps now cover an older registration named
+  `kkdesign-kit@kkdesign-kit-marketplace` (repository added without `--ref`),
+  which the previous recipe could not remove.
+
 ### Design-system conformance check
 
 - New helper `kkdesign_conform check` reads UI source files (CSS, HTML,

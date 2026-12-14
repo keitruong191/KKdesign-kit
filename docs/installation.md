@@ -75,7 +75,27 @@ default branch.
    codex plugin add kkdesign-kit@kkdesign-kit-codex
    ```
 
-3. Check that the installed path ends in `kkdesign-kit/0.6.0`.
+   If the inventory instead shows `kkdesign-kit@kkdesign-kit-marketplace` and
+   no `kkdesign-kit-codex` marketplace, this profile has an older Codex
+   registration: the repository was added without `--ref`, so Codex followed
+   the default branch and read the Claude catalog. That copy does not update to
+   0.6.0, and the step 2 chain fails at its first `remove`. Replace that
+   registration instead, as one chain:
+
+   ```sh
+   codex plugin remove kkdesign-kit@kkdesign-kit-marketplace &&
+   codex plugin marketplace remove kkdesign-kit-marketplace &&
+   codex plugin marketplace add https://github.com/keitruong191/KKdesign-kit.git --ref v0.6.0-codex &&
+   codex plugin add kkdesign-kit@kkdesign-kit-codex
+   ```
+
+   This removes only the Codex registration of that name; a Claude Code
+   marketplace with the same name lives in Claude's own settings and is not
+   touched. If both names are registered in Codex, remove both plugins and both
+   marketplaces before the `add` lines, so Codex never loads two copies.
+
+3. Check that the installed path ends in `kkdesign-kit/0.6.0` and that no
+   `kkdesign-kit@kkdesign-kit-marketplace` entry remains in Codex.
 4. Enable and start: open a new Codex session (the host controls enable/disable
    settings; see the [Codex guide](codex-marketplace.md#upgrade-an-existing-installation)),
    then choose Setup to verify or reuse the compatible runtime.
