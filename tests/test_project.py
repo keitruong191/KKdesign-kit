@@ -412,7 +412,7 @@ class ProjectLifecycleTests(unittest.TestCase):
             {'$schema': '../../../schemas/task-evidence.schema.json', 'kind': 'task-evidence'}), encoding='utf-8')
         result = project.validate_project(self.root)
         self.assertEqual(result['status'], 'fail')
-        self.assertTrue(any('raw/claimed.json' in e for e in result['errors']))
+        self.assertTrue(any('claimed.json' in e for e in result['errors']))  # Windows paths use backslashes.
 
     def test_platform_decisions_remain_scoped_and_surface_modes_need_scope(self):
         context = {'product': {'name': 'Demo', 'platforms': ['macos', 'ios']},
