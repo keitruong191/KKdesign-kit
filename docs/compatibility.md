@@ -71,7 +71,10 @@ handoffs. Other OS/CPU combinations are unverified and are not advertised.
 | Public author-operated marketplace | Version 0.8.0 uses the release tags `v0.8.0-claude` and `v0.8.0-codex`; the [GitHub release](https://github.com/keitruong191/KKdesign-kit/releases/tag/v0.8.0) lists the commits and [source verification](verification/marketplace-sources.md) the measured results; production approval pending |
 | OpenAI public directory | No approved/published KKdesign listing verified; local-execution eligibility/review is separate from repo CLI checks |
 | Anthropic Directory / claude-plugins-official | Neither listing is verified; separate submission/review routes, neither implied by a private marketplace |
-| Codex IDE, desktop app, cloud and other Claude surfaces | No KKdesign native evidence here; do not infer coverage from CLI or another product's support |
+| Codex in the ChatGPT desktop app (macOS ARM64) | CLI install is listed in **Plugins** at 0.8.0; menu and read-only doctor ran in a chat; see [desktop app checks](verification/desktop-apps.md). Windows not measured |
+| Claude Desktop Code tab | Shares the CLI's user-scope install per Anthropic's docs; CLI discovery measured, the tab's UI not driven |
+| Claude Desktop Cowork and Chat | Not measured. Chat has no local execution, so Setup/helpers cannot run there |
+| Codex IDE, cloud and other surfaces | No KKdesign native evidence here; do not infer coverage from CLI or another product's support |
 | Session without authorized local execution | Setup/helpers unavailable; use an administrator-approved local environment when available |
 
 Provider documentation may describe broader capabilities; this matrix records

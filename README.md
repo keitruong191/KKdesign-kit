@@ -72,7 +72,9 @@ codex plugin marketplace add https://github.com/keitruong191/KKdesign-kit.git --
 codex plugin add kkdesign-kit@kkdesign-kit-codex
 ```
 
-Then open a new session. If a command fails, stop: do not run the last line on
+Then open a new session. The desktop apps use this same install: Claude
+Desktop's Code tab and Codex in the ChatGPT app pick it up after a restart
+(see [desktop apps](docs/installation.md#desktop-apps)). If a command fails, stop: do not run the last line on
 its own. A message that the marketplace was already added from a different
 source means an older version is installed; follow the numbered
 [upgrade steps](docs/installation.md#upgrade-an-existing-installation) instead.

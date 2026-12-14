@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Desktop apps in the install guide.** `docs/installation.md` now covers
+  Codex in the ChatGPT desktop app and Claude Desktop (Code tab, Cowork, Chat).
+  Codex in the ChatGPT app was checked on macOS: the CLI install appears in
+  **Plugins**, and the menu and doctor run in a chat. See
+  `docs/verification/desktop-apps.md`.
+
 ## 0.8.0 — Index screens and flows
 
 A new feature, so the middle number goes up. Install commands use the release
