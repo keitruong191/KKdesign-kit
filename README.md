@@ -158,7 +158,9 @@ platforms remain separate. See the [support matrix](docs/compatibility.md) and
 **Do I need Hoangsa, Impeccable or hooks?**  
 No local Hoangsa or Impeccable installation is required. The review guidance and
 [upstream attribution/licenses](docs/review-attribution.md) are bundled.
-Installation does not enable hooks or configure external tools.
+Installation does not enable hooks or configure external tools. An optional
+[conformance hook](references/conformance.md#optional-hook-off-by-default) can be
+added by hand.
 
 ## More documentation
 

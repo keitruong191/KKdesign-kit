@@ -60,6 +60,7 @@ Example: [conformance.json](../examples/conformance/conformance.json).
 - `spacing.scale` replaces the scale read from tokens; `allow` adds values.
 - `components.modules` are glob patterns matched against the import text.
   React, Next, Vue, Svelte, React Native and router packages are always allowed.
+- `hook` (`enabled`, `level`) controls the optional hook below for this project.
 - `ignore` is the exception list. Each entry needs a `reason` and at least one
   of `path` (glob), `rules`, `values`. Matches move to `suppressed`.
 
@@ -86,6 +87,39 @@ one, `suggestion` (matching tokens, or nearest scale steps).
 
 Unsupported, missing, excluded or outside-project paths are listed in
 `files.skipped`, not errors, so a caller can pass any edited file.
+
+## Optional hook (off by default)
+
+The kit enables no hook. On the user's explicit request, a PostToolUse hook can
+run this check on each UI file the agent writes and give the findings back to
+the agent as context. It never blocks or undoes an edit, exits 0, and does
+nothing for files outside a project with `design/sources.json`, unsupported
+file types, notes-only results (default level `warning`) or a project whose
+config has `"hook": {"enabled": false}` (`"level"` picks the lowest level
+shown). An invalid config is reported to the agent instead of findings.
+
+Add or update it with the helper, which keeps other hooks in the file and
+replaces an older kkdesign_conform entry:
+
+```sh
+$KK kkdesign_conform hook-config --harness claude --write "$PROJECT/.claude/settings.local.json"
+$KK kkdesign_conform hook-config --harness codex --write "$HOME/.codex/hooks.json"
+```
+
+Without `--write` it prints the JSON to add by hand; `--remove FILE` takes it
+out. The command holds this installed copy's absolute path, so:
+
+- Claude Code: use `.claude/settings.local.json` (not committed) or
+  `~/.claude/settings.json`. Matcher `Write|Edit|MultiEdit`; the hook reads
+  `tool_input.file_path`.
+- Codex: use `~/.codex/hooks.json` (or a trusted project's
+  `.codex/hooks.json`), then review and trust it in `/hooks`; Codex runs no
+  untrusted hook and asks again after any change. Matcher
+  `apply_patch|Edit|Write`; the hook reads the file names in the patch.
+- After updating the kit, run the same `--write` again: the old path stops
+  working, and the agent shows the hook's error until it is replaced.
+- Windows (`--platform windows`, the default there) writes a Windows
+  PowerShell 5.1 launcher command; it is not yet verified on a Windows agent.
 
 ## Reporting
 

@@ -42,7 +42,8 @@ These apply to every command.
 
 1. **No publication.** No command, plan, task, prototype or package authorizes
    publishing, deploying, uploading, share links or external sharing. The kit
-   enables no hooks; external tools need their own authentication.
+   enables no hooks (the optional conformance hook is added only on explicit
+   request); external tools need their own authentication.
 2. **Explicit authority.** Change files, canvases or kits only within the
    user's explicit request and scope. Review is findings-only. Plans, task
    records and prototype selection never authorize themselves. Dependency
