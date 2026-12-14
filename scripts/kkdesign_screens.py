@@ -471,6 +471,10 @@ def _link_pairs(values):
 
 
 def main(argv=None):
+    # Screen names are often not ASCII; a Windows console code page cannot print them.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, 'reconfigure'):
+            stream.reconfigure(encoding='utf-8')
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     sub = parser.add_subparsers(dest='command', required=True)
     index = sub.add_parser('index', help='Compare saved get_metadata output with design/screens.json')

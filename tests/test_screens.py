@@ -220,7 +220,7 @@ class CliTests(unittest.TestCase):
 
     def run_cli(self, *args):
         return subprocess.run([sys.executable, '-I', '-B', str(ROOT / 'scripts/kkdesign_screens.py'), *args],
-                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=60)
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding='utf-8', timeout=60)
 
     def test_preview_does_not_write_and_write_does(self):
         args = ('index', '--project', str(self.project), '--location', LOCATION, '--metadata', str(self.xml))
