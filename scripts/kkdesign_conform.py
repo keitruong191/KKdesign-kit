@@ -19,11 +19,12 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import sys
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from kkdesign_core import package_version  # noqa: E402
+from kkdesign_core import atomic_write_bytes, json_bytes, package_version  # noqa: E402
 from kkdesign_sources import validate_registry  # noqa: E402
 
 SCHEMA_VERSION = '1.0.0'
@@ -286,7 +287,7 @@ def load_config(path):
     if document and (document.get('schemaVersion') != SCHEMA_VERSION or document.get('kind') != 'conformance-config'):
         raise ConformError('Conformance config needs schemaVersion "1.0.0" and kind "conformance-config"')
     unknown = set(document) - {'$schema', 'schemaVersion', 'kind', 'rules', 'include', 'exclude', 'spacing',
-                               'colors', 'components', 'ignore'}
+                               'colors', 'components', 'ignore', 'hook'}
     if unknown:
         raise ConformError('Unknown conformance config keys: ' + ', '.join(sorted(unknown)))
     rules = document.get('rules', {})
@@ -324,6 +325,10 @@ def load_config(path):
         if color is None:
             raise ConformError('config colors.allow entries must be hex, rgb() or hsl() colors: ' + item)
         allowed_colors.append(color)
+    hook = document.get('hook', {})
+    if not isinstance(hook, dict) or set(hook) - {'enabled', 'level'} or \
+            not isinstance(hook.get('enabled', True), bool) or hook.get('level', 'warning') not in LEVELS:
+        raise ConformError('config hook takes enabled (true/false) and level ("note", "warning" or "error")')
     ignore = document.get('ignore', [])
     if not isinstance(ignore, list):
         raise ConformError('config ignore must be an array')
@@ -354,6 +359,7 @@ def load_config(path):
         'componentAllow': _string_list(components.get('allow'), 'config components.allow'),
         'allowModules': _string_list(components.get('allowModules'), 'config components.allowModules'),
         'ignore': entries,
+        'hookEnabled': hook.get('enabled', True), 'hookLevel': hook.get('level', 'warning'),
     }
 
 
@@ -896,6 +902,181 @@ def to_text(report):
     return '\n'.join(lines) + '\n'
 
 
+# ---------------------------------------------------------------- opt-in agent hook (plan 6.7)
+
+HOOK_MATCHERS = {'claude': 'Write|Edit|MultiEdit', 'codex': 'apply_patch|Edit|Write'}
+HOOK_TIMEOUT = 60
+HOOK_CONTEXT_LIMIT = 4000
+HOOK_MAX_FINDINGS = 20
+PATCH_FILE = re.compile(r'^\*\*\* (?:Add File|Update File|Move to): (.+?)\s*$', re.M)
+
+
+def hook_files(payload):
+    """Absolute paths a Claude Code or Codex PostToolUse payload says were written."""
+    if not isinstance(payload, dict):
+        return []
+    cwd = payload.get('cwd') if isinstance(payload.get('cwd'), str) and payload.get('cwd') else os.getcwd()
+    tool_input = payload.get('tool_input') if isinstance(payload.get('tool_input'), dict) else {}
+    found = []
+    for key in ('file_path', 'path'):
+        if isinstance(tool_input.get(key), str) and tool_input[key]:
+            found.append(tool_input[key])
+    patch = tool_input.get('command')
+    if isinstance(patch, list):
+        patch = '\n'.join(part for part in patch if isinstance(part, str))
+    if isinstance(patch, str) and '*** Begin Patch' in patch:
+        found.extend(PATCH_FILE.findall(patch))
+    paths = []
+    for item in found:
+        path = os.path.abspath(os.path.join(cwd, os.path.expanduser(item)))
+        if path not in paths:
+            paths.append(path)
+    return paths
+
+
+def _project_of(path):
+    """Nearest ancestor holding design/sources.json, else None."""
+    current = Path(path).parent
+    for candidate in [current] + list(current.parents):
+        if (candidate / REGISTRY_PATH).is_file():
+            return candidate
+    return None
+
+
+def _describe(finding):
+    text = '- %s:%d:%d %s [%s] %s' % (finding['path'], finding['line'], finding['column'], finding['level'],
+                                      finding['ruleId'], finding['message'])
+    suggestion = finding.get('suggestion') or {}
+    if suggestion.get('nearest'):
+        text += ' Nearest steps: ' + ', '.join(
+            step['value'] + (' (' + ', '.join(token['id'] for token in step['tokens'][:2]) + ')'
+                             if step['tokens'] else '') for step in suggestion['nearest']) + '.'
+    return text
+
+
+def run_hook(payload):
+    """Hook output object for a PostToolUse payload, or None when there is nothing to say.
+
+    Never blocks: the edit already happened. Findings are added as context for
+    the agent through hookSpecificOutput.additionalContext (Claude Code and Codex).
+    """
+    groups = {}
+    for path in hook_files(payload):
+        if Path(path).suffix.lower() not in EXTENSIONS:
+            continue
+        root = _project_of(path)
+        if root is not None:
+            groups.setdefault(root, []).append(path)
+    lines = []
+    for root, paths in sorted(groups.items()):
+        config_path = root / CONFIG_PATH
+        try:
+            config = load_config(config_path if config_path.is_file() else None)
+            if not config['hookEnabled']:
+                continue
+            report = check(paths, root, load_registry(root / REGISTRY_PATH), config,
+                           config_label=CONFIG_PATH if config_path.is_file() else None)
+        except ConformError as error:
+            lines.append('- ' + str(error).replace(str(root) + os.sep, ''))
+            continue
+        threshold = LEVELS.index(config['hookLevel'])
+        lines.extend(_describe(finding) for finding in report['findings']
+                     if LEVELS.index(finding['level']) >= threshold)
+    if not lines:
+        return None
+    shown = lines[:HOOK_MAX_FINDINGS]
+    if len(lines) > len(shown):
+        shown.append('- ... %d more; run kkdesign_conform check for the full report.' % (len(lines) - len(shown)))
+    context = ('KKdesign-kit design-system conformance check on the file(s) just edited (rule-based, from '
+               'design/sources.json; not a visual review):\n' + '\n'.join(shown) + '\nUse the named DS token, '
+               'spacing step or DS component where the finding is real. For an intended exception, add an '
+               'ignore entry with a reason to design/conformance.json or a kkdesign-conform-ignore-line comment.')
+    if len(context) > HOOK_CONTEXT_LIMIT:
+        context = context[:HOOK_CONTEXT_LIMIT - 20].rstrip() + '\n- ... (truncated)'
+    return {'hookSpecificOutput': {'hookEventName': 'PostToolUse', 'additionalContext': context}}
+
+
+def hook_command(package_root, style):
+    """Launcher command line for `kkdesign_conform hook`; style is posix, cmd or powershell."""
+    root = str(package_root)
+    if style == 'posix':
+        return ' '.join(shlex.quote(part) for part in (
+            '/bin/sh', root.rstrip('/') + '/scripts/kkdesign_setup_posix.sh', '--package-root', root,
+            '--helper', 'kkdesign_conform', 'hook'))
+    script = root.rstrip('\\/') + r'\scripts\kkdesign_setup_windows.ps1'
+    tail = (r'\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -File "' + script
+            + '" -PackageRoot "' + root + '" -Helper kkdesign_conform hook')
+    if style == 'cmd':
+        return '"%SystemRoot%' + tail
+    return '& "$env:SystemRoot' + tail
+
+
+def hook_config(harness, package_root, platform):
+    """The hooks JSON block a user adds by hand to enable the opt-in hook."""
+    handler = {'type': 'command', 'command': hook_command(package_root, 'posix'), 'timeout': HOOK_TIMEOUT,
+               'statusMessage': 'KKdesign-kit conformance check'}
+    if platform == 'windows' and harness == 'codex':
+        handler['commandWindows'] = hook_command(package_root, 'cmd')
+    elif platform == 'windows':
+        handler['command'] = hook_command(package_root, 'powershell')
+        handler['shell'] = 'powershell'
+    return {'hooks': {'PostToolUse': [{'matcher': HOOK_MATCHERS[harness], 'hooks': [handler]}]}}
+
+
+def _is_our_handler(handler):
+    return isinstance(handler, dict) and isinstance(handler.get('command'), str) and \
+        'kkdesign_conform hook' in handler['command']
+
+
+def update_hook_file(path, harness, package_root, platform, remove=False):
+    """Add (or with remove, take out) the hook in a settings/hooks JSON file; other entries are kept.
+
+    An older kkdesign_conform hook entry, for example one pointing at a previous
+    plugin version, is replaced. Returns 'added', 'updated', 'removed' or 'unchanged'.
+    """
+    path = Path(path)
+    if path.is_symlink():
+        raise ConformError('Refusing to write through a symbolic link: ' + str(path))
+    if path.exists():
+        try:
+            document = json.loads(path.read_text(encoding='utf-8'))
+        except (OSError, ValueError) as error:
+            raise ConformError('Cannot read ' + str(path) + ' as JSON; fix it by hand first: ' + str(error)) from error
+    else:
+        document = {}
+    hooks = document.get('hooks', {}) if isinstance(document, dict) else None
+    groups = hooks.get('PostToolUse', []) if isinstance(hooks, dict) else None
+    if not isinstance(groups, list) or any(not isinstance(group, dict) for group in groups):
+        raise ConformError(str(path) + ' has an unexpected hooks layout; edit it by hand')
+    kept, found = [], False
+    for group in groups:
+        handlers = group.get('hooks') if isinstance(group.get('hooks'), list) else []
+        remaining = [handler for handler in handlers if not _is_our_handler(handler)]
+        found = found or len(remaining) != len(handlers)
+        if remaining or not handlers:
+            kept.append(dict(group, hooks=remaining) if handlers else group)
+    wanted = hook_config(harness, package_root, platform)['hooks']['PostToolUse'][0]
+    if not remove:
+        kept.append(wanted)
+    if remove and not found:
+        return 'unchanged'
+    if not remove and wanted in groups and len(kept) == len(groups) and found:
+        return 'unchanged'
+    new_hooks = dict(hooks)
+    if kept:
+        new_hooks['PostToolUse'] = kept
+    else:
+        new_hooks.pop('PostToolUse', None)
+    new_document = dict(document)
+    if new_hooks:
+        new_document['hooks'] = new_hooks
+    else:
+        new_document.pop('hooks', None)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    atomic_write_bytes(path, json_bytes(new_document))
+    return 'removed' if remove else ('updated' if found else 'added')
+
+
 def _read_list(source):
     text = sys.stdin.read() if source == '-' else Path(source).read_text(encoding='utf-8')
     return [line.strip() for line in text.splitlines() if line.strip()]
@@ -915,10 +1096,46 @@ def main(argv=None):
                      help='lowest finding level that makes the exit code 1 (default: warning)')
     run.add_argument('--output', help='write the report to this new file instead of stdout')
     commands.add_parser('rules', help='list rule ids, default levels and descriptions as JSON')
+    commands.add_parser('hook', help='opt-in PostToolUse hook: read the agent payload on stdin, report findings '
+                                     'as additionalContext; always exits 0')
+    config = commands.add_parser('hook-config', help='print the hooks JSON to add by hand to enable the hook')
+    config.add_argument('--harness', choices=sorted(HOOK_MATCHERS), required=True)
+    config.add_argument('--platform', choices=('posix', 'windows'),
+                        default='windows' if os.name == 'nt' else 'posix')
+    config.add_argument('--write', metavar='FILE', help='add the hook to this settings/hooks JSON file, keeping '
+                        'other entries and replacing an older kkdesign_conform hook')
+    config.add_argument('--remove', metavar='FILE', help='take the kkdesign_conform hook out of this file')
     try:
         args = parser.parse_args(argv)
     except SystemExit as exit_:
         return EXIT_ERROR if exit_.code else EXIT_OK
+    if args.command == 'hook':
+        try:
+            output = run_hook(json.loads(sys.stdin.read() or 'null'))
+        except Exception as error:  # a hook must never break the agent's edit loop
+            sys.stderr.write('kkdesign_conform hook: ' + str(error) + '\n')
+            return EXIT_OK
+        if output is not None:
+            sys.stdout.write(json.dumps(output, ensure_ascii=False) + '\n')
+        return EXIT_OK
+    if args.command == 'hook-config':
+        root = Path(__file__).resolve().parent.parent
+        if args.write and args.remove:
+            sys.stderr.write('kkdesign_conform: use --write or --remove, not both\n')
+            return EXIT_ERROR
+        if args.write or args.remove:
+            try:
+                result = update_hook_file(args.write or args.remove, args.harness, root, args.platform,
+                                          remove=bool(args.remove))
+            except (ConformError, OSError) as error:
+                sys.stderr.write('kkdesign_conform: ' + str(error) + '\n')
+                return EXIT_ERROR
+            json.dump({'file': str(args.write or args.remove), 'result': result}, sys.stdout)
+            sys.stdout.write('\n')
+            return EXIT_OK
+        json.dump(hook_config(args.harness, root, args.platform), sys.stdout, indent=2)
+        sys.stdout.write('\n')
+        return EXIT_OK
     if args.command == 'rules':
         json.dump([{'id': rule, 'level': meta['level'], 'description': meta['short'], 'help': meta['help']}
                    for rule, meta in RULES.items()], sys.stdout, indent=2)

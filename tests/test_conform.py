@@ -403,3 +403,165 @@ class PackagingTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class HookTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.write('design/sources.json', json.dumps(_registry(BASE_TOKENS)))
+        self.screen = self.write('src/Screen.jsx', "export const S = () => <div style={{ padding: 10, "
+                                                   "color: '#2457A6', background: '#010203' }} />;\n")
+
+    def payload(self, **tool_input):
+        return {'session_id': 's', 'cwd': str(self.root), 'hook_event_name': 'PostToolUse',
+                'tool_name': 'Write', 'tool_input': tool_input}
+
+    def test_paths_from_claude_and_codex_payloads(self):
+        self.assertEqual(conform.hook_files(self.payload(file_path=str(self.screen))), [str(self.screen)])
+        self.assertEqual(conform.hook_files(self.payload(file_path='src/Screen.jsx')), [str(self.screen)])
+        patch = ('*** Begin Patch\n*** Update File: src/a.css\n*** Move to: src/b.css\n@@\n-x\n+y\n'
+                 '*** Add File: src/c.tsx\n+x\n*** Delete File: src/d.css\n*** End Patch\n')
+        codex = {'cwd': str(self.root), 'tool_name': 'apply_patch', 'tool_input': {'command': patch}}
+        self.assertEqual(conform.hook_files(codex), [str(self.root / 'src' / name)
+                                                     for name in ('a.css', 'b.css', 'c.tsx')])
+        codex['tool_input']['command'] = ['apply_patch', patch]
+        self.assertEqual(len(conform.hook_files(codex)), 3)
+        for bad in (None, [], {'tool_input': 'x'}, {'tool_input': {'command': 'ls -la'}}):
+            self.assertEqual(conform.hook_files(bad), [])
+
+    def test_findings_become_agent_context_without_blocking(self):
+        output = conform.run_hook(self.payload(file_path=str(self.screen)))
+        self.assertEqual(set(output), {'hookSpecificOutput'})
+        self.assertEqual(output['hookSpecificOutput']['hookEventName'], 'PostToolUse')
+        context = output['hookSpecificOutput']['additionalContext']
+        self.assertIn('src/Screen.jsx:1:', context)
+        self.assertIn('[spacing-off-scale]', context)
+        self.assertIn('Nearest steps: 8px (space.2), 16px (space.4)', context)
+        self.assertIn('equals token color.brand', context)
+        self.assertNotIn('#010203', context)  # notes are below the default hook level
+        self.assertNotIn(str(self.root), context)
+
+    def test_quiet_cases(self):
+        clean = self.write('src/Clean.css', '.a { padding: 8px; color: var(--brand); }\n')
+        notes = self.write('src/Notes.md', 'padding: 3px')
+        self.assertIsNone(conform.run_hook(self.payload(file_path=str(clean))))
+        self.assertIsNone(conform.run_hook(self.payload(file_path=str(notes))))
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+        loose = Path(outside.name) / 'loose.css'
+        loose.write_text('.a { padding: 3px; }', encoding='utf-8')
+        self.assertIsNone(conform.run_hook(self.payload(file_path=str(loose))))
+        self._config({'hook': {'enabled': False}})
+        self.assertIsNone(conform.run_hook(self.payload(file_path=str(self.screen))))
+
+    def test_level_cap_and_invalid_config(self):
+        self._config({'hook': {'level': 'note'}})
+        context = conform.run_hook(self.payload(file_path=str(self.screen)))['hookSpecificOutput']['additionalContext']
+        self.assertIn('#010203', context)
+        many = self.write('src/many.css', ''.join('.c%d { padding: %dpx; }\n' % (i, 100 + i) for i in range(40)))
+        context = conform.run_hook(self.payload(file_path=str(many)))['hookSpecificOutput']['additionalContext']
+        self.assertIn('... 20 more', context)
+        self.assertLessEqual(len(context), conform.HOOK_CONTEXT_LIMIT)
+        self.write('design/conformance.json', '{"schemaVersion": "1.0.0", "kind": "conformance-config", '
+                                              '"hook": {"level": "loud"}}')
+        context = conform.run_hook(self.payload(file_path=str(self.screen)))['hookSpecificOutput']['additionalContext']
+        self.assertIn('config hook takes enabled', context)
+
+    def test_cli_hook_always_exits_zero(self):
+        for stdin, has_output in ((json.dumps(self.payload(file_path=str(self.screen))), True),
+                                  ('not json', False), ('', False), ('{"tool_input": {}}', False)):
+            result = subprocess.run([sys.executable, '-I', '-B', str(SCRIPT), 'hook'], input=stdin,
+                                    capture_output=True, text=True, timeout=60, cwd=self.root)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(bool(result.stdout.strip()), has_output, stdin)
+            if has_output:
+                self.assertIn('additionalContext', json.loads(result.stdout)['hookSpecificOutput'])
+
+
+class HookConfigTests(Base):
+    def test_generated_commands(self):
+        root = Path('/opt/kit with space/kkdesign-kit')
+        claude = conform.hook_config('claude', root, 'posix')['hooks']['PostToolUse'][0]
+        self.assertEqual(claude['matcher'], 'Write|Edit|MultiEdit')
+        handler = claude['hooks'][0]
+        self.assertEqual(handler['type'], 'command')
+        self.assertEqual(handler['command'], "/bin/sh '/opt/kit with space/kkdesign-kit/scripts/"
+                                             "kkdesign_setup_posix.sh' --package-root '/opt/kit with space/"
+                                             "kkdesign-kit' --helper kkdesign_conform hook")
+        codex = conform.hook_config('codex', root, 'posix')['hooks']['PostToolUse'][0]
+        self.assertEqual(codex['matcher'], 'apply_patch|Edit|Write')
+        self.assertNotIn('commandWindows', codex['hooks'][0])
+        win = r'C:\Users\A B\.claude\plugins\cache\kk\kkdesign-kit\0.7.0'
+        claude_win = conform.hook_config('claude', win, 'windows')['hooks']['PostToolUse'][0]['hooks'][0]
+        self.assertEqual(claude_win['shell'], 'powershell')
+        self.assertTrue(claude_win['command'].startswith('& "$env:SystemRoot\\System32\\WindowsPowerShell'))
+        self.assertIn('-File "' + win + '\\scripts\\kkdesign_setup_windows.ps1" -PackageRoot "' + win
+                      + '" -Helper kkdesign_conform hook', claude_win['command'])
+        codex_win = conform.hook_config('codex', win, 'windows')['hooks']['PostToolUse'][0]['hooks'][0]
+        self.assertTrue(codex_win['commandWindows'].startswith('"%SystemRoot%\\System32'))
+        self.assertNotIn('ExecutionPolicy', codex_win['commandWindows'] + claude_win['command'])
+
+    def test_write_merges_updates_and_removes(self):
+        settings = self.root / '.claude/settings.local.json'
+        settings.parent.mkdir()
+        other = {'matcher': 'Bash', 'hooks': [{'type': 'command', 'command': 'echo other'}]}
+        settings.write_text(json.dumps({'permissions': {'allow': ['Read']},
+                                        'hooks': {'PostToolUse': [other], 'Stop': [other]}}), encoding='utf-8')
+        old_root = self.root / 'kit-0.6.0'
+        self.assertEqual(conform.update_hook_file(settings, 'claude', old_root, 'posix'), 'added')
+        self.assertEqual(conform.update_hook_file(settings, 'claude', old_root, 'posix'), 'unchanged')
+        new_root = self.root / 'kit-0.7.0'
+        self.assertEqual(conform.update_hook_file(settings, 'claude', new_root, 'posix'), 'updated')
+        document = json.loads(settings.read_text(encoding='utf-8'))
+        self.assertEqual(document['permissions'], {'allow': ['Read']})
+        self.assertEqual(document['hooks']['Stop'], [other])
+        groups = document['hooks']['PostToolUse']
+        self.assertEqual(groups[0], other)
+        self.assertEqual(len(groups), 2)
+        self.assertIn('kit-0.7.0', groups[1]['hooks'][0]['command'])
+        self.assertEqual(conform.update_hook_file(settings, 'claude', new_root, 'posix', remove=True), 'removed')
+        self.assertEqual(json.loads(settings.read_text(encoding='utf-8'))['hooks'],
+                         {'PostToolUse': [other], 'Stop': [other]})
+        self.assertEqual(conform.update_hook_file(settings, 'claude', new_root, 'posix', remove=True), 'unchanged')
+        fresh = self.root / 'home/.codex/hooks.json'
+        self.assertEqual(conform.update_hook_file(fresh, 'codex', new_root, 'posix'), 'added')
+        self.assertEqual(conform.update_hook_file(fresh, 'codex', new_root, 'posix', remove=True), 'removed')
+        self.assertEqual(json.loads(fresh.read_text(encoding='utf-8')), {})
+
+    def test_write_refuses_unreadable_layouts_and_links(self):
+        broken = self.write('broken.json', '{"hooks": ')
+        layout = self.write('layout.json', '{"hooks": {"PostToolUse": {"matcher": "x"}}}')
+        for path in (broken, layout):
+            before = path.read_bytes()
+            with self.assertRaises(conform.ConformError):
+                conform.update_hook_file(path, 'claude', self.root, 'posix')
+            self.assertEqual(path.read_bytes(), before)
+        if hasattr(os, 'symlink'):
+            target = self.write('target.json', '{}')
+            link = self.root / 'link.json'
+            try:
+                os.symlink(target, link)
+            except OSError:
+                return
+            with self.assertRaises(conform.ConformError):
+                conform.update_hook_file(link, 'claude', self.root, 'posix')
+
+    def test_cli_hook_config(self):
+        printed = subprocess.run([sys.executable, '-I', '-B', str(SCRIPT), 'hook-config', '--harness', 'codex',
+                                  '--platform', 'posix'], capture_output=True, text=True, timeout=60)
+        self.assertEqual(printed.returncode, 0, printed.stderr)
+        handler = json.loads(printed.stdout)['hooks']['PostToolUse'][0]['hooks'][0]
+        self.assertIn(str(ROOT / 'scripts/kkdesign_setup_posix.sh'), handler['command'])
+        target = self.root / 'hooks.json'
+        written = subprocess.run([sys.executable, '-I', '-B', str(SCRIPT), 'hook-config', '--harness', 'codex',
+                                  '--write', str(target)], capture_output=True, text=True, timeout=60)
+        self.assertEqual(json.loads(written.stdout)['result'], 'added')
+        both = subprocess.run([sys.executable, '-I', '-B', str(SCRIPT), 'hook-config', '--harness', 'codex',
+                               '--write', str(target), '--remove', str(target)], capture_output=True, text=True)
+        self.assertEqual(both.returncode, 2)
+
+    def test_manifest_records_the_hook_as_optional(self):
+        manifest = json.loads((ROOT / 'manifest.json').read_text(encoding='utf-8'))
+        self.assertIn('optional-conformance-hook', manifest['implemented'])
+        self.assertNotIn('optional-hooks', manifest['planned'])
+        self.assertFalse((ROOT / 'hooks').exists() or (ROOT / '.claude-plugin/hooks.json').exists())

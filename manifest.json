@@ -28,6 +28,7 @@
     "prototype-web-react",
     "learn",
     "conformance-check",
+    "optional-conformance-hook",
     "extracted-package-verification",
     "managed-helper-runtime",
     "agent-setup-consent",
@@ -49,9 +50,7 @@
     ],
     "guide": "docs/legacy-maintenance.md"
   },
-  "planned": [
-    "optional-hooks"
-  ],
+  "planned": [],
   "externalRuntimeDependencies": [
     "Python >=3.9",
     "jsonschema >=4.18,<5"
@@ -71,7 +70,7 @@
       "invocation": "/kkdesign-kit"
     }
   },
-  "hooks": "not-installed; opt-in integration deferred",
+  "hooks": "not-installed; optional conformance hook added only on explicit request (references/conformance.md)",
   "compatibility": {
     "toolAccess": "Codex CLI or Claude Code must be installed and authenticated separately; live design operations need a separately authorized design-tool connection",
     "optionalIntegrations": "Hoangsa, Impeccable, MCP servers and hooks are not installed or required",

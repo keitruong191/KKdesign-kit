@@ -22,6 +22,18 @@ New features, so the next release is 0.7.0.
 - Guide: `references/conformance.md`; review and web prototype guides point to
   it. Synthetic example in `examples/conformance/`.
 
+### Optional conformance hook
+
+- Off by default; installing the kit still enables no hook.
+  `kkdesign_conform hook-config --harness claude|codex --write FILE` adds a
+  PostToolUse hook to a Claude Code settings file or a Codex `hooks.json`
+  (other hooks are kept; `--remove FILE` takes it out; without `--write` it
+  prints the JSON).
+- After the agent writes a UI file in a project with `design/sources.json`,
+  the hook runs the check on that file and gives warnings back to the agent as
+  context. It never blocks an edit and always exits 0. Turn it off for one
+  project with `"hook": {"enabled": false}` in `design/conformance.json`.
+
 ## 0.6.0 — First stable release
 
 KKdesign-kit is already used on real projects, so 0.6.0 drops the alpha label.

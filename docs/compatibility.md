@@ -82,7 +82,8 @@ start through the same verified OS entrypoints, without system Python.
 Live Figma operations require separately authorized, authenticated design tools.
 Local/Git/Figma source reads, synthetic helper checks and contract validation do
 not prove live rendering, interaction playback, accessibility, performance or
-human design approval. The kit installs no hooks, MCP servers, Hoangsa or Impeccable.
+human design approval. The kit installs no hooks, MCP servers, Hoangsa or Impeccable; the optional
+conformance hook is added only on explicit request.
 
 Prototype output is selected explicitly as Figma, HTML, or React from the brief.
 If the intended target is unresolved, ask rather than defaulting or generating
