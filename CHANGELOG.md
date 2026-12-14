@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+New features, so the next release is 0.7.0.
+
+### Design-system conformance check
+
+- New helper `kkdesign_conform check` reads UI source files (CSS, HTML,
+  JS/TS/JSX/TSX, Vue, Svelte) and the project's `design/sources.json`, with no
+  AI or network, and reports raw colors that equal a token
+  (`raw-color-has-token`), colors outside the palette (`color-off-palette`),
+  margin/padding/gap off the spacing scale (`spacing-off-scale`) and
+  components imported from a package that is not a DS module
+  (`component-outside-ds`).
+- Output as JSON, SARIF 2.1.0 (for GitHub code scanning or an editor) or
+  text. Exit code 0 = clean, 1 = findings at or above `--fail-on`, 2 = bad
+  input.
+- Optional `design/conformance.json` sets rule levels, include/exclude, the
+  spacing scale, DS component modules and an exception list where every entry
+  needs a reason. `kkdesign-conform-ignore-line` comments suppress one line.
+- Guide: `references/conformance.md`; review and web prototype guides point to
+  it. Synthetic example in `examples/conformance/`.
+
 ## 0.6.0 — First stable release
 
 KKdesign-kit is already used on real projects, so 0.6.0 drops the alpha label.

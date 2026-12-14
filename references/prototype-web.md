@@ -207,6 +207,9 @@ observation. Keep unwrapped
 JSON payloads outside `design/tasks` (validation treats JSON there as task
 records), images in the task's `captures/`, and add payloads through the
 helper. Run task check and foundation validation before handoff.
+For a project with a source registry, also run the
+[conformance check](conformance.md) on the prototype's source files and resolve
+or record each finding before handoff.
 
 ### Accessibility and breakpoint check (WCAG 2.2 AA)
 

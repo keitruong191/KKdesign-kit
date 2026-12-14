@@ -107,6 +107,15 @@ When evidence is insufficient, keep the finding provisional, record the gap, and
 
 [Flawed design fixture](../examples/review/flawed-design.json) contains deliberately seeded defects and evidence limits. Its [expected findings](../examples/review/expected-findings.json) show how to report the defects without falsely asserting live/native approval. It is an offline training fixture, not a Figma export or test of any real interface.
 
+## Optional source conformance check
+
+When the target includes UI source files (CSS, HTML, JSX/TSX, Vue, Svelte) and
+the project has a source registry, run the rule-based
+[conformance check](conformance.md) on the files in scope. It flags raw colors
+that duplicate a token, spacing off the token scale and components imported
+from outside the DS modules. Confirm each finding in the rendered target before
+reporting it; a clean result is not a DS pass.
+
 ## Optional structured-record check
 
 For deterministic readback of structured, observed records (`$KK` is the
