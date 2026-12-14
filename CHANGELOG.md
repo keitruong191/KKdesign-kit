@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.0 — First stable release
+
+KKdesign-kit is already used on real projects, so 0.6.0 drops the alpha label.
+The code is the same as 0.6.0a2; only the version number changes. From here on,
+a release that only fixes bugs raises the last number (0.6.1), and a release
+with new features or a breaking change raises the middle number (0.7.0).
+
+The install docs keep pointing at the `v0.6.0a2-claude` and `v0.6.0a2-codex`
+tags until the 0.6.0 snapshots are published and tagged.
+
 ## 0.6.0a2 — Refresh report and DTCG 2025.10 prerelease
 
 Phase 6 (P2) of the improvement plan. Install commands use the release tags
