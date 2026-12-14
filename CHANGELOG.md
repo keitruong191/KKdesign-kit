@@ -36,6 +36,12 @@ release.
   context. It never blocks an edit and always exits 0. Turn it off for one
   project with `"hook": {"enabled": false}` in `design/conformance.json`.
 
+### Docs
+
+- Codex upgrade steps now cover an older registration named
+  `kkdesign-kit@kkdesign-kit-marketplace` (repository added without `--ref`),
+  which the previous recipe could not remove.
+
 ## 0.6.0 — First stable release
 
 KKdesign-kit is already used on real projects, so 0.6.0 drops the alpha label.
