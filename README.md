@@ -16,22 +16,22 @@ Figma, HTML or React. Keep decisions, feedback and evidence with the project.
 
 ## Install
 
-Current version: `0.7.1`, the current release. You need
+Current version: `0.8.0`, the current release. You need
 Claude Code or Codex, Git and HTTPS access to GitHub. Copy the block for your
 provider into a terminal and run it as one piece; no clone or build is needed.
 
 **Claude Code**
 
 ```sh
-claude plugin marketplace add 'https://github.com/keitruong191/KKdesign-kit.git#v0.7.1-claude' --scope user &&
-test "$(git -C "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/kkdesign-kit-marketplace" rev-parse HEAD)" = d863fe02eaf906e0bcfdd1aa44f4ab0ac6da5ac3 &&
+claude plugin marketplace add 'https://github.com/keitruong191/KKdesign-kit.git#v0.8.0-claude' --scope user &&
+test "$(git -C "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/kkdesign-kit-marketplace" rev-parse HEAD)" = 23e76af2c810b40a920ccd230e6190747c34ebfb &&
 claude plugin install kkdesign-kit@kkdesign-kit-marketplace --scope user
 ```
 
 **Codex**
 
 ```sh
-codex plugin marketplace add https://github.com/keitruong191/KKdesign-kit.git --ref v0.7.1-codex &&
+codex plugin marketplace add https://github.com/keitruong191/KKdesign-kit.git --ref v0.8.0-codex &&
 codex plugin add kkdesign-kit@kkdesign-kit-codex
 ```
 
@@ -42,9 +42,9 @@ source means an older version is installed; follow the numbered
 Pins, checksums, scopes and troubleshooting are in
 [installation guidance](docs/installation.md).
 
-These commands use the release tags `v0.7.1-claude` and `v0.7.1-codex`,
+These commands use the release tags `v0.8.0-claude` and `v0.8.0-codex`,
 which never move. The Claude line also checks the cloned commit against the one
-listed on the [GitHub release](https://github.com/keitruong191/KKdesign-kit/releases/tag/v0.7.1).
+listed on the [GitHub release](https://github.com/keitruong191/KKdesign-kit/releases/tag/v0.8.0).
 
 ## First project
 
@@ -147,10 +147,10 @@ records. Refresh preserves existing project history. See
 **What has been verified?**  
 Native CLI checks on macOS ARM64 covered fresh public installs, discovery,
 Setup/helpers and explicit a1-to-a2 migration for both providers, including
-runtime reuse and project-data preservation. The current 0.7.1 snapshots
+runtime reuse and project-data preservation. The current 0.8.0 snapshots
 were rebuilt deterministically, and a fresh native install and discovery from
-the 0.7.1 tags succeeded in clean Linux profiles (Codex CLI 0.177.4, Claude
-Code 2.1.346); 0.7.1 Setup and 0.7.0-to-0.7.1 migration have not been measured yet. Authenticated agent/non-dev
+the 0.8.0 tags succeeded in clean Linux profiles (Codex CLI 0.177.4, Claude
+Code 2.1.346); 0.8.0 Setup and 0.7.1-to-0.8.0 migration have not been measured yet. Authenticated agent/non-dev
 observation, browser/Figma acceptance, human approval and unmeasured native
 platforms remain separate. See the [support matrix](docs/compatibility.md) and
 [publication verification record](docs/verification/marketplace-sources.md).
@@ -199,7 +199,7 @@ python3 -I -B ../kkdesign-kit-extracted/kkdesign-kit/scripts/kkdesign_install.py
 These commands build and inspect a source artifact; they do not install a plugin,
 authenticate the publisher or authorize publication. Use the
 [marketplace handoff](docs/verification/onboarding.md) for native builders and
-installed-package smoke. Published 0.7.1 snapshots remain frozen at their recorded
+installed-package smoke. Published 0.8.0 snapshots remain frozen at their recorded
 canonical build commit; do not rebuild/re-publish them from later source edits.
 
 Packaging collects reusable skill resources, not the surrounding product project,
