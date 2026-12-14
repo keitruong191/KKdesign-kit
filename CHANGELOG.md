@@ -2,8 +2,9 @@
 
 ## 0.8.0 — Index screens and flows
 
-A new feature, so the middle number goes up. The install docs keep pointing at
-the last published tags until the 0.8.0 snapshots are published and tagged.
+A new feature, so the middle number goes up. Install commands use the release
+tags `v0.8.0-claude` and `v0.8.0-codex`; the commits are listed on the GitHub
+release.
 
 - **Screen and flow index (optional).** The new `kkdesign_screens` helper reads
   the Figma MCP `get_metadata` output of the pages you pick and writes

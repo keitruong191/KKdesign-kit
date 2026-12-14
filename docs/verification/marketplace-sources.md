@@ -1,5 +1,35 @@
 # Marketplace source verification
 
+## 0.8.0 — screen and flow index, 2026-12-14
+
+Feature release for the optional screen index (PRs #55 and #56). The version
+was bumped in those PRs. The authoritative record is the
+[`v0.8.0` GitHub release](https://github.com/keitruong191/KKdesign-kit/releases/tag/v0.8.0) and its three tags, created by
+the `Marketplace release tags` workflow; tags never move.
+
+Canonical build commit: `a3902d099acf1f9a981be224ed655577fa211d2c` (tag
+`v0.8.0`). Both parentless generated snapshots were pushed as new refs.
+
+| Provider | Release tag | Review ref | Immutable distribution commit | Deterministic ZIP SHA-256 |
+| --- | --- | --- | --- | --- |
+| Codex | `v0.8.0-codex` | `review/codex-0.8.0` | `12bba4abea1987319cfd6c8fe13615ddf2e6a1e4` | `736b98573e3d8c925a09755b529d9d416c29f93a83626692b1218a0ba86cf215` |
+| Claude Code | `v0.8.0-claude` | `review/claude-0.8.0` | `23e76af2c810b40a920ccd230e6190747c34ebfb` | `019fd9313c61146f53229dc06fcec38b16921cffb11233c0070fcb4ce9e6d0d2` |
+
+Public provenance: [Codex](https://github.com/keitruong191/KKdesign-kit/blob/12bba4abea1987319cfd6c8fe13615ddf2e6a1e4/PROVENANCE.json),
+[Claude](https://github.com/keitruong191/KKdesign-kit/blob/23e76af2c810b40a920ccd230e6190747c34ebfb/PROVENANCE.json).
+
+| Check | Observed result |
+| --- | --- |
+| Payload | 108 catalog/plugin files per provider plus provenance (106 in `0.7.1`), including `scripts/kkdesign_screens.py`. |
+| Release tags | The workflow created the three tags on the listed commits; `git ls-remote` confirmed each tag target. Not marked as a prerelease. |
+| Codex CLI 0.177.4 | `--ref v0.8.0-codex`: clone HEAD `12bba4a…`; plugin installed at `kkdesign-kit/0.8.0`. |
+| Claude Code 2.1.346 | `#v0.8.0-claude` with the HEAD gate: passed (`23e76af…`); plugin installed at `0.8.0`, enabled; the installed plugin contains `scripts/kkdesign_screens.py`. |
+
+Both installs also passed from the review branches before tagging (Linux
+x86_64, clean private profiles). Screen indexing against a live Figma file and
+0.7.1 → 0.8.0 migration on a real profile stay pending until run and recorded
+here.
+
 ## 0.7.1 — fixes for projects upgraded from 0.5.x, 2026-12-14
 
 Patch release for issue #50 (fixes in PR #51; version bump in PR #52). The
