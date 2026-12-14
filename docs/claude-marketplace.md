@@ -4,7 +4,7 @@ This adapter loads the canonical root `SKILL.md` as
 `/kkdesign-kit:kkdesign-kit`. It does not copy or fork the workflow into a
 provider-specific skill. `.claude-plugin/plugin.json` declares `skills: ["./"]`;
 the source repository also supplies `.claude-plugin/marketplace.json`.
-The canonical version and both descriptors must agree (`0.6.0a2`).
+The canonical version and both descriptors must agree (`0.6.0`).
 
 Native install makes instructions available; it does not provision Python,
 verify helpers, authenticate design tools or grant approval. The menu needs

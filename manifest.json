@@ -1,7 +1,7 @@
 {
   "name": "KKdesign-kit",
   "identifier": "kkdesign-kit",
-  "version": "0.6.0a2",
+  "version": "0.6.0",
   "status": "workflow-preview",
   "targets": [
     "codex",
