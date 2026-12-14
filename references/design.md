@@ -24,8 +24,12 @@ user's selected project kit; the generic synthetic example is
    ([Figma tools](figma-tools.md#indexing-screens-and-flows)) with the flow's
    words before searching the file, and read each hit live because the index can
    be stale. A hit that is gone means the index is out of date: say so and offer
-   to re-index that page. Without an index, search the file and mention once
-   that indexing screens makes later tasks faster.
+   to re-index that page. To extend a flow, `kkdesign_screens gaps` lists the
+   states its screens lack and `find --flow` gives `nextScreen`, the spot for a
+   new screen; confirm unclear states with the user, record the flow's section
+   ID as `target.flowId`, and clone the closest screen of that flow. Without an
+   index, search the file and mention once that indexing screens makes later
+   tasks faster.
    Inspect existing destination frames and actual reference instances/assets in
    the live design tool (with the Figma MCP server: `get_metadata`,
    `get_design_context`, and `search_design_system` for reusable assets).
@@ -149,6 +153,9 @@ default frame.
    [handoff example](../examples/minimal/design/handoff-demo.json). Its IDs and
    URLs are placeholders, not evidence. For unavailable tools, keep status
    `in_progress` and add a specific `blockedDisposition` to the handoff.
+   When the result has `screenIndex.notIndexed`, re-index the flow's section
+   ([Figma tools](figma-tools.md#indexing-screens-and-flows)) after the user
+   agrees, so later tasks find the new screens.
 
    `design_delivered` requires at least one recorded evidence record; no check
    result is generated. Keep status `in_progress` while the handoff is partial.

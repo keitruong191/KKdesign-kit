@@ -314,7 +314,36 @@ def update_handoff(project, task_id, handoff_file, status):
     if issues:
         raise ValueError('Invalid updated task record: ' + '; '.join(issues))
     atomic_write_bytes(task_path, json_bytes(task))
-    return {'status': 'updated', 'taskId': task_id, 'taskStatus': status}
+    result = {'status': 'updated', 'taskId': task_id, 'taskStatus': status}
+    screen_index = _screen_index_hint(project, task, handoff['createdNodeIds'])
+    if screen_index:
+        result['screenIndex'] = screen_index
+    return result
+
+
+def _screen_index_hint(project, task, created):
+    """Created frames that the optional screen index does not list yet, and how to add them."""
+    path = project / 'design/screens.json'
+    if path.is_symlink() or not path.is_file():
+        return None
+    try:
+        index = load(path)
+        known = {row['id'] for row in index.get('screens', []) if isinstance(row, dict) and isinstance(row.get('id'), str)}
+        known.update(value for row in index.get('screens', []) if isinstance(row, dict)
+                     for value in row.get('previousIds', []) if isinstance(value, str))
+    except (OSError, ValueError, AttributeError) as exc:
+        return {'error': 'design/screens.json is unreadable: ' + str(exc)}
+    missing = [value for value in created if isinstance(value, str) and value not in known]
+    if not missing:
+        return None
+    target = task.get('target') if isinstance(task.get('target'), dict) else {}
+    # Inner layers are never indexed, so only new screens among these need a re-index.
+    hint = {'notIndexed': missing,
+            'next': 'Save get_metadata of the flow section (or its page) and run kkdesign_screens index '
+                    '--metadata <file>, then add --write, so later tasks find these screens.'}
+    if isinstance(target.get('flowId'), str):
+        hint['flowId'] = target['flowId']
+    return hint
 
 
 

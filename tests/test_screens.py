@@ -207,6 +207,64 @@ class IndexTests(unittest.TestCase):
         self.assertEqual(screens.find(self.first, query='login', page='archive')['screens'], [])
 
 
+# A later scan of the Login section alone, as get_metadata returns it for that node: the
+# section's own coordinates and no page or parent section. One new screen was added.
+LOGIN_SECTION = '''<section id="2:2" name="Login" x="100" y="50" width="1900" height="900">
+  <frame id="3:1" name="Login · Default" x="50" y="75" width="393" height="852" />
+  <frame id="3:4" name="Login · Error" x="500" y="75" width="393" height="852" />
+  <frame id="3:8" name="Login · Empty" x="1400" y="75" width="393" height="852" />
+</section>'''
+
+
+class FlowTests(unittest.TestCase):
+    def setUp(self):
+        self.index, _ = build(screens.empty_index(), PAGE)
+
+    def test_gaps_lists_missing_states_per_screen(self):
+        result = screens.gaps(self.index, 'login')
+        self.assertEqual(result['required'], ['loading', 'empty', 'error'])
+        login = next(f for f in result['flows'] if f['id'] == '2:2')
+        self.assertEqual([(s['screen'], s['missing']) for s in login['screens']], [('Login', ['empty'])])
+        self.assertEqual(login['placeholders'], ['Login · Loading'])
+        settings = screens.gaps(self.index, 'settings')['flows'][0]
+        self.assertEqual({s['screen']: s['missing'] for s in settings['screens']},
+                         {'Settings': ['loading', 'empty', 'error'], 'Profile': ['loading', 'empty', 'error']})
+        custom = screens.gaps(self.index, 'login', required=['success', 'error'], not_applicable=['success'])
+        self.assertEqual(custom['required'], ['error'])
+        self.assertEqual(custom['flows'][0]['screens'][0]['missing'], [])
+
+    def test_state_kinds_from_words(self):
+        self.assertEqual(screens.state_kind('Error (offline)'), 'error')
+        self.assertEqual(screens.state_kind('Permission prompt'), 'permission prompt')
+        self.assertEqual(screens.base_name('2.2 · Recovery consent · Checked'), '2.2 · Recovery consent')
+        self.assertEqual(screens.base_name('Settings'), 'Settings')
+
+    def test_next_screen_goes_right_of_the_last_one(self):
+        login = screens.find(self.index, flow='login')['flows'][0]
+        self.assertEqual(login['nextScreen'], {'relativeTo': '2:2', 'x': 1400, 'y': 75, 'width': 393,
+                                               'height': 852, 'gap': 57, 'fitsInSection': False})
+        settings = next(f for f in self.index['flows'] if f['id'] == '4:1')
+        self.assertEqual(screens.placement(self.index, settings)['x'], 950)
+        auth = next(f for f in self.index['flows'] if f['id'] == '2:1')
+        self.assertIsNone(screens.placement(self.index, auth)['width'])
+
+    def test_section_scan_keeps_page_parents_and_detects_deletions(self):
+        again, report = build(self.index, LOGIN_SECTION)
+        self.assertEqual([item['id'] for item in report['added']], ['3:8'])
+        self.assertEqual([item['id'] for item in report['missing']], ['3:6'])
+        self.assertEqual(report['changed'], [])
+        added = by_id(again)['3:8']
+        self.assertEqual(added['sectionPath'], ['Auth', 'Login'])
+        self.assertEqual(added['page'], {'id': '1:1', 'name': 'App screens'})
+        self.assertEqual(added['scope'], '1:1')
+        login = by_id(again, 'flows')['2:2']
+        self.assertEqual((login['parentFlowId'], login['x'], login['width']), ('2:1', 100, 1900))
+        self.assertEqual(by_id(again)['5:1']['status'], 'present')
+        self.assertEqual(schema_errors(again, SCHEMA), [])
+        full, report = build(again, PAGE.replace('<frame id="3:6"', '<frame id="3:8" name="Login · Empty" x="1400" y="75" width="393" height="852" />\n      <frame id="3:6"'))
+        self.assertEqual(by_id(full)['3:6']['status'], 'present')
+
+
 class CliTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -235,6 +293,19 @@ class CliTests(unittest.TestCase):
         self.assertEqual(found.returncode, 0, found.stderr)
         self.assertEqual(len(json.loads(found.stdout)['flows'][0]['screens']), 3)
         self.assertEqual(project.validate_screen_index(self.project), [])
+        gaps = self.run_cli('gaps', '--project', str(self.project), '--flow', 'login', '--require', 'Loading,success')
+        self.assertEqual(gaps.returncode, 0, gaps.stderr)
+        self.assertEqual(json.loads(gaps.stdout)['flows'][0]['screens'][0]['missing'], ['success'])
+        task_dir = self.project / 'design/tasks/login-states'
+        task_dir.mkdir(parents=True)
+        (task_dir / 'task.json').write_text(json.dumps({'states': {
+            'required': ['Empty', {'state': 'Error (offline)'}], 'notApplicable': ['Loading']}}), encoding='utf-8')
+        gaps = self.run_cli('gaps', '--project', str(self.project), '--flow', 'login', '--task', 'login-states')
+        self.assertEqual(gaps.returncode, 0, gaps.stderr)
+        result = json.loads(gaps.stdout)
+        self.assertEqual((result['required'], result['requiredFrom']), (['empty', 'error'], 'task login-states'))
+        missing = self.run_cli('gaps', '--project', str(self.project), '--flow', 'login', '--task', '../x')
+        self.assertEqual(missing.returncode, 1)
         checked = self.run_cli('validate', '--project', str(self.project))
         self.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
 

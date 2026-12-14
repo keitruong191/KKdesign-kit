@@ -24,6 +24,19 @@ the last published tags until the 0.8.0 snapshots are published and tagged.
   or several candidates, is listed for you to confirm (`--link OLD=NEW`).
   Deleted screens are marked `missing` instead of disappearing; `--prune`
   removes them. Nothing is written without `--write`.
+- **What a flow still lacks.** `kkdesign_screens gaps --flow login` groups the
+  flow's screens by name without the state part and lists, per screen, which
+  of loading, empty and error it has no frame for. `--task` takes the required
+  and not-applicable states from a task instead, `--require` names them.
+  Empty placeholder frames are listed too. A missing state is a question to
+  confirm, not a verdict.
+- **Where a new screen goes.** `find --flow` returns `nextScreen`: the spot to
+  the right of the flow's last screen, in section coordinates, with the usual
+  gap and frame size, and whether the section must grow.
+- **Re-index one flow.** `index` accepts `get_metadata` of a single section: a
+  known section is placed back under its page and parent sections, and its
+  deleted screens become `missing`. After a handoff, `kkdesign_task handoff`
+  lists created node ids that the index does not have yet (`screenIndex`).
 - `validate` also checks `design/screens.json` when it exists, and projects get
   the new `screen-index.schema.json`. The agent pointer block mentions the
   index, so `refresh` updates that block.
