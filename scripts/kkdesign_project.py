@@ -16,7 +16,8 @@ from urllib.parse import parse_qsl, unquote, urlsplit
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'scripts'))
 from kkdesign_core import (_validate_web_artifacts, acquire_lock, atomic_write_bytes, build_lesson_index,
-                           json_bytes, load, local_path, release_lock, sha256, validate_foundation)
+                           is_task_evidence, json_bytes, load, local_path, release_lock, sha256,
+                           validate_foundation)
 
 CATEGORIES = ('tokens', 'styles', 'components', 'variants', 'modes')
 PLATFORMS = {'web', 'macos', 'ios', 'android', 'windows', 'adaptive'}
@@ -36,6 +37,16 @@ def utcnow():
 
 def _json_bytes(value):
     return json_bytes(value, sort_keys=True)
+
+
+def _same_json(rel, before, after):
+    """True when a JSON file differs only in formatting or key order, not content."""
+    if before is None or not rel.endswith('.json'):
+        return False
+    try:
+        return json.loads(before.decode('utf-8')) == json.loads(after.decode('utf-8'))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return False
 
 
 _hash = sha256
@@ -731,7 +742,10 @@ def _plan(project, config_path, context_path=None, migration=None, refresh=False
         elif rel in POINTER_FILES:
             state = 'update'  # Only the marked block changes; the rest of the file is kept.
         else:
-            state = 'update' if managed.get(rel) == precondition else 'conflict'
+            # Same content in another key order (e.g. written by an older kkdesign_learn) is
+            # rewritten in canonical form, not reported as a conflict with the user's edits.
+            same = _same_json(rel, before, data)
+            state = 'update' if managed.get(rel) == precondition or same else 'conflict'
         states[rel] = {'beforeHash': precondition, 'afterHash': _hash(data), 'content': data.decode('utf-8'), 'state': state}
         changes.append({'path': rel, 'action': state, 'beforeHash': precondition, 'afterHash': _hash(data),
                         'diff': _unified(rel, before or b'', data) if state not in ('preserve', 'unchanged') else ''})
@@ -803,9 +817,12 @@ def _validate_candidate(project, files):
                               for ref in lesson.get('evidence', []))
         except (ValueError, OSError, TypeError, AttributeError):
             pass
-        for path in (candidate / 'design/tasks').rglob('*.json'):
+        tasks_root = candidate / 'design/tasks'
+        for path in tasks_root.rglob('*.json'):
             try:
                 document = load(path)
+                if path.relative_to(tasks_root).parts[1:] != ('task.json',) and not is_task_evidence(document):
+                    continue  # Task attachments are history; they carry no references to check.
                 if document.get('delivery') in ('html_prototype', 'react_prototype'):
                     delivered = document.get('status') in ('design_delivered', 'design_verified_review_pending')
                     artifact_errors.extend(str(path.relative_to(candidate)) + ': ' + issue for issue in
@@ -894,7 +911,7 @@ def _validate_plan_integrity(project, plan, plan_id):
         if rel in POINTER_FILES:
             if action == 'conflict' or content != _with_pointer(current, rel):
                 raise ValueError('Planned agent pointer does not match the current file: ' + rel)
-        elif action == 'update' and managed.get(rel) != before_hash:
+        elif action == 'update' and managed.get(rel) != before_hash and not _same_json(rel, current, content):
             raise ValueError('Plan update is not authorized by managed-file history: ' + rel)
         if action == 'update' and (before_hash is None or before_hash == after_hash):
             raise ValueError('Inconsistent plan update: ' + rel)

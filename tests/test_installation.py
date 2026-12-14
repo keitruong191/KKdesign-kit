@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -313,3 +314,41 @@ class InstallationTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+@unittest.skipIf(os.name == 'nt', 'POSIX symlink handling; Windows keeps rejecting reparse points')
+class SymlinkedPackageRootTests(unittest.TestCase):
+    """Issue #50: hosts may reach the plugin directory through a symlinked profile folder."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        base = Path(self.temp.name).resolve()
+        self.real = base / 'real-plugins'
+        self.real.mkdir()
+        self.link = base / 'profile-plugins'
+        self.link.symlink_to(self.real, target_is_directory=True)
+        (self.real / 'kit').mkdir()
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_symlinked_ancestor_resolves_to_the_real_path(self):
+        self.assertEqual(kit.canonical(self.link / 'kit'), self.real / 'kit')
+
+    def test_real_paths_keep_working_unchanged(self):
+        self.assertEqual(kit.canonical(self.real / 'kit'), self.real / 'kit')
+
+    def test_link_into_a_directory_others_can_change_is_rejected(self):
+        os.chmod(self.real, 0o777)
+        try:
+            with self.assertRaisesRegex(ValueError, 'other users can change.*resolved path'):
+                kit.canonical(self.link / 'kit')
+        finally:
+            os.chmod(self.real, 0o755)
+
+    def test_link_into_a_directory_owned_by_another_user_is_rejected(self):
+        if os.getuid() == 0:
+            self.skipTest('root-owned targets are allowed, so this check needs a non-root user')
+        with patch.object(kit.os, 'getuid', return_value=os.getuid() + 4242):
+            with self.assertRaisesRegex(ValueError, 'owned by another user'):
+                kit.canonical(self.link / 'kit')

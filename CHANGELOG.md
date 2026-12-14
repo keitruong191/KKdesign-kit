@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.7.1 (unreleased) — Fixes for projects upgraded from 0.5.x
+
+Bug fixes only, so the last number goes up. The version in `manifest.json`
+changes when the release is cut. Reported in issue #50.
+
+- **Old task files no longer block `refresh`/`apply`.** `validate` used to
+  treat every `*.json` under `design/tasks/` as task evidence, so raw
+  captures, design-tool readbacks, payloads and unwrapped 0.5.x evidence
+  failed with hundreds of errors and blocked every refresh plan. Now only
+  `task.json` and files that claim to be task evidence (`kind:
+  "task-evidence"` or the task-evidence `$schema`) are checked, in any
+  subfolder. Other JSON stays as task history: one warning per task lists
+  it, and it cannot be cited as evidence. Nothing in `design/tasks/` is
+  rewritten.
+- **No more false conflict on `design/lessons-index.json`.** `kkdesign_learn`
+  now writes the index with the same sorted keys as `kkdesign_project`, so a
+  refresh after `learn author` or `learn supersede` shows it as unchanged. A
+  managed JSON file whose content matches and only differs in key order or
+  formatting is rewritten in canonical form instead of being reported as a
+  conflict.
+- **Helpers work when the plugin folder is reached through a symlink.** Some
+  multi-profile launchers link a profile's `plugins` folder to
+  `~/.claude/plugins`; every helper then failed with `Symlink conflict`. On
+  macOS and Linux the package root is now resolved once to its real path, and
+  that path must be owned by you (or root) and not changeable by other
+  users; if it is not, the error names the resolved path to check. Windows
+  still rejects reparse points.
+
 ## 0.7.0 — Design-system conformance check
 
 New features, so the middle number goes up. The install docs keep pointing at

@@ -123,9 +123,23 @@ class FoundationTests(unittest.TestCase):
         self.change(self.design / 'tasks/demo/audit.json', lambda d: d.update({'$schema': '../../schemas/unknown.schema.json'}))
         self.fails('incorrect schema')
 
-    def test_untyped_task_evidence_fails(self):
+    def test_untyped_task_json_is_an_attachment_not_evidence(self):
+        # Issue #50: raw captures and unwrapped 0.5.x evidence are kept as history. They do not
+        # fail validation, and because they are not evidence nothing can cite them.
         save(self.design / 'tasks/demo/new-evidence.json', {'raw': 'untyped'})
-        self.fails('missing $schema')
+        (self.design / 'tasks/demo/raw').mkdir()
+        save(self.design / 'tasks/demo/raw/readback.json', [1, 2])
+        result = self.result()
+        self.assertEqual(result['status'], 'pass', result['errors'])
+        self.assertTrue(any(w.startswith('tasks/demo: 2 JSON file(s) are not wrapped task evidence')
+                            for w in result['warnings']))
+        self.assertNotIn('tasks/demo/new-evidence.json', result['checkedFiles'])
+
+    def test_json_claiming_task_evidence_is_checked_in_any_subfolder(self):
+        (self.design / 'tasks/demo/raw').mkdir()
+        save(self.design / 'tasks/demo/raw/claimed.json',
+             {'$schema': '../../../schemas/task-evidence.schema.json', 'kind': 'task-evidence'})
+        self.fails('record')
 
     def test_evidence_payload_tampering_fails(self):
         self.change(self.design / 'tasks/demo/audit.json', lambda d: d.update(checks=['invented pass']))

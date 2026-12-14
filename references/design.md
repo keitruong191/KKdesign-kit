@@ -59,8 +59,9 @@ user's selected project kit; the generic synthetic example is
    [Figma source registry](../examples/minimal/design/sources.json) (fake file
    key `EXAMPLEKEY123`), [demo task](../examples/minimal/design/tasks/demo/task.json)
    and [handoff record](../examples/minimal/design/handoff-demo.json). Keep
-   handoff records outside `design/tasks/`, where every JSON file is validated
-   as a task or evidence record.
+   handoff records outside `design/tasks/`. There, `task.json` and every file
+   that claims to be task evidence are validated; other JSON is kept as an
+   unchecked attachment, reported as a warning and never citable as evidence.
 
 ### State checklist
 

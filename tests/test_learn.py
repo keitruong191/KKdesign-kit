@@ -102,6 +102,19 @@ class LearningWorkflowTests(unittest.TestCase):
         self.assertEqual(meta['kind'], 'inferred')
         self.assertEqual(meta['originTask'], 'demo')
 
+    def test_live_index_uses_the_project_refresh_serializer(self):
+        """Issue #50: learn and refresh must write byte-identical lessons-index.json."""
+        import kkdesign_project as project
+        path = self.design / 'lessons-index.json'
+        self.author()
+        index = build_lesson_index(self.design)
+        expected = project._json_bytes({'$schema': 'schemas/lesson-index.schema.json', **index})
+        self.assertEqual(path.read_bytes(), expected)
+        learn.supersede_lesson(self.design, 'DL-001', 'DL-002')
+        index = build_lesson_index(self.design)
+        expected = project._json_bytes({'$schema': 'schemas/lesson-index.schema.json', **index})
+        self.assertEqual(path.read_bytes(), expected)
+
     def test_exact_lesson_repeat_returns_existing_id_without_rewriting(self):
         first = self.author()
         lesson_before = self.lesson.read_bytes()

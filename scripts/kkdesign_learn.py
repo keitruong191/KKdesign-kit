@@ -105,6 +105,15 @@ def _checked_index(design, source_bytes):
     return index
 
 
+def lesson_index_bytes(index):
+    """The live lessons-index.json bytes, identical to what project init/refresh write.
+
+    Sorted keys keep learn and refresh byte-for-byte equal, so a refresh after a lesson
+    change sees the file as unchanged. Historical snapshots keep their original bytes.
+    """
+    return json_bytes(index, sort_keys=True)
+
+
 def _history_snapshot(design, source_bytes):
     """Return immutable pre-change snapshots keyed by their canonical source hash."""
     index = _checked_index(design, source_bytes)
@@ -235,7 +244,7 @@ def author_lesson(design, title, body, verification, evidence, scope, tags,
     index_data = {'$schema': 'schemas/lesson-index.schema.json', **index}
     history_replacements, history_expected = _history_snapshot(design, original)
     replacements = dict(history_replacements)
-    replacements.update({source: new_source, index_path: json_bytes(index_data)})
+    replacements.update({source: new_source, index_path: lesson_index_bytes(index_data)})
     expected = {source: original, index_path: index_path.read_bytes() if index_path.exists() else None,
                 feedback_path: feedback_original}
     expected.update(history_expected)
@@ -284,7 +293,7 @@ def supersede_lesson(design, lesson_id, replacement_id):
     history_replacements, history_expected = _history_snapshot(design, original)
     replacements = dict(history_replacements)
     replacements.update({source: updated.encode('utf-8'),
-                         index_path: json_bytes({'$schema': 'schemas/lesson-index.schema.json', **index})})
+                         index_path: lesson_index_bytes({'$schema': 'schemas/lesson-index.schema.json', **index})})
     expected = {source: original, index_path: index_path.read_bytes() if index_path.exists() else None}
     expected.update(history_expected)
     _commit(design, replacements, expected)
