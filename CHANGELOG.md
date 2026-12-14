@@ -7,8 +7,8 @@ The code is the same as 0.6.0a2; only the version number changes. From here on,
 a release that only fixes bugs raises the last number (0.6.1), and a release
 with new features or a breaking change raises the middle number (0.7.0).
 
-The install docs keep pointing at the `v0.6.0a2-claude` and `v0.6.0a2-codex`
-tags until the 0.6.0 snapshots are published and tagged.
+Install commands use the release tags `v0.6.0-claude` and `v0.6.0-codex`; the
+commits are listed on the GitHub release.
 
 ## 0.6.0a2 — Refresh report and DTCG 2025.10 prerelease
 
