@@ -1,0 +1,6 @@
+{
+  "color/brand/primary": "#2457A6",
+  "color/text/default": "#1A1A1A",
+  "space/200": "8",
+  "type/body/small": "Font(family: \"Inter\", style: Regular, size: 14, weight: 400, lineHeight: 140)"
+}

@@ -1,0 +1,23 @@
+{
+  "schemaVersion": "1.0.0",
+  "kind": "conformance-config",
+  "rules": {
+    "color-off-palette": "note"
+  },
+  "exclude": ["src/legacy/**"],
+  "spacing": {
+    "allow": ["1px"]
+  },
+  "components": {
+    "modules": ["@atlas/ui", "@atlas/ui/*"],
+    "allow": []
+  },
+  "ignore": [
+    {
+      "path": "src/flawed.css",
+      "rules": ["color-off-palette"],
+      "values": ["#000000"],
+      "reason": "Print stylesheet uses pure black by owner decision (synthetic example)."
+    }
+  ]
+}

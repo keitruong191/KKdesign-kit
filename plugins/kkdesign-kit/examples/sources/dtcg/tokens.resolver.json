@@ -1,0 +1,17 @@
+{
+  "version": "2025.10",
+  "name": "Synthetic example theme",
+  "sets": {
+    "base": {"sources": [{"$ref": "tokens.json"}]}
+  },
+  "modifiers": {
+    "theme": {
+      "default": "light",
+      "contexts": {
+        "light": [{"$ref": "themes/light.json"}],
+        "dark": [{"$ref": "themes/dark.json"}]
+      }
+    }
+  },
+  "resolutionOrder": [{"$ref": "#/sets/base"}, {"$ref": "#/modifiers/theme"}]
+}
