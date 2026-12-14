@@ -1,5 +1,35 @@
 # Marketplace source verification
 
+## 0.7.1 — fixes for projects upgraded from 0.5.x, 2026-12-14
+
+Patch release for issue #50 (fixes in PR #51; version bump in PR #52). The
+authoritative record is the
+[`v0.7.1` GitHub release](https://github.com/keitruong191/KKdesign-kit/releases/tag/v0.7.1) and its three tags, created by
+the `Marketplace release tags` workflow; tags never move.
+
+Canonical build commit: `4725bfc45b2632cbbc576846e0ecac14741e9962` (tag
+`v0.7.1`). Both parentless generated snapshots were pushed as new refs; the
+`0.5.0a1`–`0.7.0` refs are unchanged.
+
+| Provider | Release tag | Review ref | Immutable distribution commit | Deterministic ZIP SHA-256 |
+| --- | --- | --- | --- | --- |
+| Codex | `v0.7.1-codex` | `review/codex-0.7.1` | `92219377c1cec00d79f50c2dc7de8a57ee10995e` | `0675dc449ee212739a0ebbd4009a14f409a8a61222dc3f41b2b0ec149b6de17d` |
+| Claude Code | `v0.7.1-claude` | `review/claude-0.7.1` | `d863fe02eaf906e0bcfdd1aa44f4ab0ac6da5ac3` | `e9749e24b034b99fd018e5251488c8e389dbe12393ce6e992efdeb1dc6472388` |
+
+Public provenance: [Codex](https://github.com/keitruong191/KKdesign-kit/blob/92219377c1cec00d79f50c2dc7de8a57ee10995e/PROVENANCE.json),
+[Claude](https://github.com/keitruong191/KKdesign-kit/blob/d863fe02eaf906e0bcfdd1aa44f4ab0ac6da5ac3/PROVENANCE.json).
+
+| Check | Observed result |
+| --- | --- |
+| Payload | 106 catalog/plugin files per provider plus provenance, the same file list as `0.7.0`. |
+| Release tags | The workflow created the three tags on the listed commits; `git ls-remote` confirmed each tag target. Not marked as a prerelease. |
+| Codex CLI 0.177.4 | `--ref v0.7.1-codex`: clone HEAD `9221937…`; plugin installed at `kkdesign-kit/0.7.1`. |
+| Claude Code 2.1.346 | `#v0.7.1-claude` with the HEAD gate: passed (`d863fe0…`); plugin installed at `0.7.1`, enabled. |
+
+Both installs also passed from the review branches before tagging (Linux
+x86_64, clean private profiles). The issue #50 scenarios on a real upgraded
+project and 0.7.0 → 0.7.1 migration stay pending until run and recorded here.
+
 ## 0.7.0 — design-system conformance check, 2026-12-14
 
 The owner requested this release after PR #47 merged. It ships plan items 6.6
