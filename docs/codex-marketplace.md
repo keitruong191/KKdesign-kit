@@ -20,22 +20,22 @@ Linux acquisition is implemented; [native Linux acceptance](verification/linux-r
 
 ## Fresh installation
 
-Version `0.6.0a1` is available for owner/tester review from the persistent
+Version `0.6.0a2` is available for owner/tester review from the persistent
 Git source below. This is an author-operated review/prerelease channel, not a
 production release or official directory listing. Git and GitHub HTTPS access
 are required. For isolated testing use a clean HOME, USERPROFILE and CODEX_HOME;
 these commands otherwise affect the current native profile.
 
-The `--ref` value is the release tag `v0.6.0a1-codex`, which never moves. It
+The `--ref` value is the release tag `v0.6.0a2-codex`, which never moves. It
 points at the Codex distribution commit
-`fd65105ef149215e3dcf3c3806be6e111ba8f4a9`, listed on the
-[`v0.6.0a1` GitHub release](https://github.com/keitruong191/KKdesign-kit/releases/tag/v0.6.0a1). Do not substitute the mutable
+`79435f04d3ff7d676c0d15e6ad91ef931e4e78e8`, listed on the
+[`v0.6.0a2` GitHub release](https://github.com/keitruong191/KKdesign-kit/releases/tag/v0.6.0a2). Do not substitute the mutable
 review branch or another snapshot. Stop if the tag does not exist. Keep registration and install in one fail-fast
 chain: if marketplace registration fails, do not run a separate plugin install;
-the previously registered source may still point at a4.
+the previously registered source may still point at an older version such as 0.6.0a1.
 
 ```sh
-codex plugin marketplace add https://github.com/keitruong191/KKdesign-kit.git --ref v0.6.0a1-codex &&
+codex plugin marketplace add https://github.com/keitruong191/KKdesign-kit.git --ref v0.6.0a2-codex &&
 codex plugin add kkdesign-kit@kkdesign-kit-codex &&
 codex plugin list --json
 ```
@@ -51,14 +51,14 @@ Identify the installed plugin, its marketplace, and the registered source/ref
 before changing anything. Do not remove an entry unless it is the intended
 source and scope; retain other plugin declarations and marketplace sources.
 
-A same-source refresh keeps the registered ref. It cannot move an immutable a4
-pin to the 0.6.0a1 tag. After confirming this profile owns the intended plugin
+A same-source refresh keeps the registered ref. It cannot move an immutable 0.6.0a1
+pin to the 0.6.0a2 tag. After confirming this profile owns the intended plugin
 and marketplace, remove the plugin first, then replace its source:
 
 ```sh
 codex plugin remove kkdesign-kit@kkdesign-kit-codex &&
 codex plugin marketplace remove kkdesign-kit-codex &&
-codex plugin marketplace add https://github.com/keitruong191/KKdesign-kit.git --ref v0.6.0a1-codex &&
+codex plugin marketplace add https://github.com/keitruong191/KKdesign-kit.git --ref v0.6.0a2-codex &&
 codex plugin add kkdesign-kit@kkdesign-kit-codex &&
 codex plugin list --json
 ```
@@ -66,7 +66,7 @@ codex plugin list --json
 If there is no existing plugin/registration, use the fresh-install path above
 instead. If add reports `already added from a different source`, stop: the old
 source remains registered. Never run plugin add independently after that failure.
-The final installed path must end in `kkdesign-kit/0.6.0a1`. Project data and
+The final installed path must end in `kkdesign-kit/0.6.0a2`. Project data and
 private runtimes are separate; do not delete them or provider caches manually.
 
 The immutable review source is for the Codex CLI native lifecycle. Snapshot
@@ -106,7 +106,7 @@ codex plugin marketplace remove kkdesign-kit-codex
 Project design data, lessons, task history and private user runtime/state have
 separate ownership. No uninstall hook deletes them. Native same-source refresh
 uses the registered marketplace's current snapshot and installs its current
-plugin version; source migration to the immutable 0.6.0a1 tag is a separate flow
+plugin version; source migration to the immutable 0.6.0a2 tag is a separate flow
 described above. The host controls plugin files and enable/disable settings.
 After updates, open the new session and choose Setup to verify compatibility.
 Unchanged requirements and runtime contracts reuse a verified cache; changes

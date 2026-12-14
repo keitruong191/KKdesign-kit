@@ -56,7 +56,7 @@ handoffs. Other OS/CPU combinations are unverified and are not advertised.
 | Channel or surface | Current status |
 | --- | --- |
 | Maintainer repo/local marketplace review | Builders target canonical version 0.6.0a2; native measurements remain version- and surface-specific |
-| Public author-operated marketplace | Version 0.6.0a1 uses the release tags `v0.6.0a1-claude` and `v0.6.0a1-codex`; the [GitHub release](https://github.com/keitruong191/KKdesign-kit/releases/tag/v0.6.0a1) lists the commits and [source verification](verification/marketplace-sources.md) the measured results; production approval pending |
+| Public author-operated marketplace | Version 0.6.0a2 uses the release tags `v0.6.0a2-claude` and `v0.6.0a2-codex`; the [GitHub release](https://github.com/keitruong191/KKdesign-kit/releases/tag/v0.6.0a2) lists the commits and [source verification](verification/marketplace-sources.md) the measured results; production approval pending |
 | OpenAI public directory | No approved/published KKdesign listing verified; local-execution eligibility/review is separate from repo CLI checks |
 | Anthropic Directory / claude-plugins-official | Neither listing is verified; separate submission/review routes, neither implied by a private marketplace |
 | Codex IDE, desktop app, cloud and other Claude surfaces | No KKdesign native evidence here; do not infer coverage from CLI or another product's support |

@@ -1,5 +1,42 @@
 # Marketplace source verification
 
+## 0.6.0a2 — author-operated prerelease, 2026-12-14
+
+The owner requested this release after PR #41 merged. The authoritative record
+is the [`v0.6.0a2` GitHub release](https://github.com/keitruong191/KKdesign-kit/releases/tag/v0.6.0a2) and its three tags, created by
+the `Marketplace release tags` workflow; tags never move.
+
+Canonical build commit: `6af91f2873c9c3bf3c1975dd2f486742a0881dbe` (tag
+`v0.6.0a2`). Both parentless generated snapshots were pushed as new refs; the
+`0.5.0a1`–`0.6.0a1` refs are unchanged.
+
+| Provider | Release tag | Review ref | Immutable distribution commit | Deterministic ZIP SHA-256 |
+| --- | --- | --- | --- | --- |
+| Codex | `v0.6.0a2-codex` | `review/codex-0.6.0a2` | `79435f04d3ff7d676c0d15e6ad91ef931e4e78e8` | `44f75c9c7dbeed44bd4fb1ac0a6a98f747423f6715e2b41fe864f650c3ac86ff` |
+| Claude Code | `v0.6.0a2-claude` | `review/claude-0.6.0a2` | `188a396820f71e216ceeb9fd31443ee1edf87b9a` | `4fe9337d3c498a5df10a17e52855fc7708492ffcecc1a722d34596ae3f8d761d` |
+
+Public provenance: [Codex](https://github.com/keitruong191/KKdesign-kit/blob/79435f04d3ff7d676c0d15e6ad91ef931e4e78e8/PROVENANCE.json),
+[Claude](https://github.com/keitruong191/KKdesign-kit/blob/188a396820f71e216ceeb9fd31443ee1edf87b9a/PROVENANCE.json).
+
+### Pre-publication checks (Linux, Python 3.13)
+
+| Check | Observed result |
+| --- | --- |
+| Payload | 100 catalog/plugin files per provider plus provenance. New since `0.6.0a1`: `docs/verification/codex-plugin-layout.md` and the synthetic DTCG example `examples/sources/dtcg/` (`tokens.json`, `tokens.resolver.json`, `themes/light.json`, `themes/dark.json`). |
+| Provenance | The generator first rebuilt both published `0.6.0a1` snapshots from `30a0fb6`: each tree matched byte-for-byte. Both 0.6.0a2 commits use the existing synthetic contributor identity. |
+| Release tags | The workflow created the three tags on the listed commits; `git ls-remote` confirmed each tag target. |
+
+### Native install (Linux x86_64, clean private profiles)
+
+| Provider | Command | Observed result |
+| --- | --- | --- |
+| Codex CLI 0.177.4 | `codex plugin marketplace add … --ref v0.6.0a2-codex && codex plugin add kkdesign-kit@kkdesign-kit-codex` | Clone HEAD `79435f0…`; plugin installed at `kkdesign-kit/0.6.0a2`. |
+| Claude Code 2.1.346 | Fresh-install chain with `#v0.6.0a2-claude` and the HEAD gate | HEAD gate passed (`188a396…`); plugin installed at `0.6.0a2`, enabled in inventory. |
+
+Before tagging, both installs also passed from the review branches. Setup,
+helpers and 0.6.0a1 → 0.6.0a2 migration on a real profile stay pending until
+run and recorded here.
+
 ## 0.6.0a1 — author-operated prerelease, 2026-12-13
 
 The owner requested this release after PR #38 merged. The authoritative record

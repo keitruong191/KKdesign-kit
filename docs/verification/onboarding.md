@@ -8,8 +8,8 @@ permission to release, tag, submit a listing or merge main.
 ## Publication observation
 
 WWA-11 established historical `0.5.0a1` review availability. Current
-`0.6.0a1` uses the release tags in [source provenance](../marketplace-sources.md).
-Consult the [`v0.6.0a1` GitHub release](https://github.com/keitruong191/KKdesign-kit/releases/tag/v0.6.0a1)
+`0.6.0a2` uses the release tags in [source provenance](../marketplace-sources.md).
+Consult the [`v0.6.0a2` GitHub release](https://github.com/keitruong191/KKdesign-kit/releases/tag/v0.6.0a2)
 for the exact snapshot commits, and source provenance for commands and
 measured pin limitations. The default branch is not the built
 marketplace. Review-channel availability does not establish production release
@@ -17,7 +17,7 @@ approval, authenticated menu/Setup or observed non-dev usability.
 
 A repo marketplace, OpenAI public directory, Anthropic Directory and
 claude-plugins-official are separate publication/review states. The
-`0.6.0a1` release tags came from the `Marketplace release tags` workflow; no
+`0.6.0a2` release tags came from the `Marketplace release tags` workflow; no
 legacy release-workflow dispatch or official submission was performed.
 
 ## Available maintainer entrypoints
@@ -51,8 +51,8 @@ Actual installed-package execution probes:
 | `python -B scripts/smoke_posix_setup.py --incomplete-python '<absolute-Linux-interpreter>'` | Same native Linux smoke after independently confirming this actual system Python lacks venv or ensurepip. Do not fake the interpreter or remove system modules. |
 | `python -B scripts/smoke_windows_setup.py --inspect-artifacts` | Downloads and checks both pinned Windows archives and contents without executing Windows bytes; portable integrity only. |
 | `python -B scripts/smoke_windows_setup.py` | On each native Windows CPU: actual Windows PowerShell acquisition/helpers/reuse, spaces/CWD, trust rejection/preservation. Skips or syntax parsing on another OS are not Windows acceptance. |
-| `python -B scripts/smoke_remote_marketplaces.py --output '<new-outside-source>/remote' --codex-ref "$CODEX_DISTRIBUTION_SHA" --claude-ref v0.6.0a1-claude --claude-sha "$CLAUDE_DISTRIBUTION_SHA"` | Set both SHA variables from the `v0.6.0a1` GitHub release first; the probe needs the Codex commit, not its tag. Persistent public Git sources: separate clean profiles, exact clone revisions before install, enabled inventory/fresh discovery without model calls, real Setup/helpers and removal/preservation. |
-| `python -B scripts/smoke_remote_marketplaces.py --output '<new-outside-source>/migration' --codex-ref "$CODEX_DISTRIBUTION_SHA" --claude-ref v0.6.0a1-claude --claude-sha "$CLAUDE_DISTRIBUTION_SHA" --from-codex-ref 26a0c15c97a80f431dbb22760f9640781aca24e3 --from-claude-ref v0.5.0a4-claude --from-claude-sha 0068542c329b4f94f69c6546b95a3e7e6d4fc94a --from-version 0.5.0a4` | Set both target SHA variables from the 0.6.0a1 release as above. Explicit a4 → 0.6.0a1 migration for both providers: old/new clone checks, native removal/source replacement, Claude disabled-upgrade choice, then explicit smoke-only enable for discovery, real runtime reuse without renewed consent and private/project preservation. All four `--from-*` arguments are required together. |
+| `python -B scripts/smoke_remote_marketplaces.py --output '<new-outside-source>/remote' --codex-ref "$CODEX_DISTRIBUTION_SHA" --claude-ref v0.6.0a2-claude --claude-sha "$CLAUDE_DISTRIBUTION_SHA"` | Set both SHA variables from the `v0.6.0a2` GitHub release first; the probe needs the Codex commit, not its tag. Persistent public Git sources: separate clean profiles, exact clone revisions before install, enabled inventory/fresh discovery without model calls, real Setup/helpers and removal/preservation. |
+| `python -B scripts/smoke_remote_marketplaces.py --output '<new-outside-source>/migration' --codex-ref "$CODEX_DISTRIBUTION_SHA" --claude-ref v0.6.0a2-claude --claude-sha "$CLAUDE_DISTRIBUTION_SHA" --from-codex-ref fd65105ef149215e3dcf3c3806be6e111ba8f4a9 --from-claude-ref v0.6.0a1-claude --from-claude-sha 22f9d0e4d2b8e55c29ad2ef17cf0fc554dedce3f --from-version 0.6.0a1` | Set both target SHA variables from the 0.6.0a2 release as above. Explicit 0.6.0a1 → 0.6.0a2 migration for both providers: old/new clone checks, native removal/source replacement, Claude disabled-upgrade choice, then explicit smoke-only enable for discovery, real runtime reuse without renewed consent and private/project preservation. All four `--from-*` arguments are required together. |
 | `python -B scripts/smoke_native_lifecycle.py --output '<new-outside-source>/lifecycle'` | On native macOS/GNU Linux with both provider CLIs: isolated Git smart-HTTP marketplaces, native install/update/enable/disable/remove/reinstall, real shared runtimes and surviving consumers/project data. No model credentials or human interaction. |
 | `python -B scripts/smoke_standalone_migration.py` | POSIX relocated plugin Setup: actual synthetic managed migration, retained ledgers/backups/project data, both provider layouts. Historical copies are test fixtures, not fallback installation. |
 
@@ -62,7 +62,7 @@ adds a separately verified prior version through all four `--from-*` inputs.
 Use a matching historical checkout only when reproducing a fresh historical
 install; do not pass an old target snapshot to the current probe and infer
 a publication failure. Immutable revisions come from the
-[`v0.6.0a1` GitHub release](https://github.com/keitruong191/KKdesign-kit/releases/tag/v0.6.0a1) and its tags, not the
+[`v0.6.0a2` GitHub release](https://github.com/keitruong191/KKdesign-kit/releases/tag/v0.6.0a2) and its tags, not the
 snapshot-era copy of a verification page.
 
 For a direct project-start check after consented Setup in a disposable test home,
@@ -128,7 +128,7 @@ only with non-private facts:
 ```text
 Case: native-agent / usability / acquisition / lifecycle / migration
 Date: YYYY-MM-DD
-Plugin version: 0.6.0a1 (example; record actual)
+Plugin version: 0.6.0a2 (example; record actual)
 Catalog: approved public source + immutable revision, or "isolated review source"
 Provider: name, version, surface; user/project scope
 Platform: OS version, CPU; Linux distro/libc when applicable
