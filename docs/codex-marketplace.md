@@ -79,7 +79,17 @@ codex plugin list --json
 
 This touches only Codex; a Claude Code marketplace of the same name is
 separate. If both names are registered in Codex, remove both plugins and both
-marketplaces before adding, so Codex never loads two copies.
+marketplaces before adding, so Codex never loads two copies:
+
+```sh
+codex plugin remove kkdesign-kit@kkdesign-kit-marketplace &&
+codex plugin remove kkdesign-kit@kkdesign-kit-codex &&
+codex plugin marketplace remove kkdesign-kit-marketplace &&
+codex plugin marketplace remove kkdesign-kit-codex &&
+codex plugin marketplace add https://github.com/keitruong191/KKdesign-kit.git --ref v0.6.0-codex &&
+codex plugin add kkdesign-kit@kkdesign-kit-codex &&
+codex plugin list --json
+```
 
 If there is no existing plugin/registration, use the fresh-install path above
 instead. If add reports `already added from a different source`, stop: the old
