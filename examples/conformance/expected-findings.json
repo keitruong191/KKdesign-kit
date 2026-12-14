@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "1.0.0",
+  "kind": "conformance-expected-findings",
+  "registry": "examples/prototype/ds (scanned into design/sources.json)",
+  "config": "examples/conformance/conformance.json",
+  "findings": [
+    {"path": "src/FlawedScreen.tsx", "line": 8, "ruleId": "raw-color-has-token", "value": "#182230"},
+    {"path": "src/FlawedScreen.tsx", "line": 8, "ruleId": "spacing-off-scale", "value": "14"},
+    {"path": "src/FlawedScreen.tsx", "line": 10, "ruleId": "component-outside-ds", "value": "DatePicker"},
+    {"path": "src/FlawedScreen.tsx", "line": 11, "ruleId": "raw-color-has-token", "value": "rgb(215, 222, 232)"},
+    {"path": "src/FlawedScreen.tsx", "line": 12, "ruleId": "color-off-palette", "value": "#7A1F5C"},
+    {"path": "src/flawed.css", "line": 6, "ruleId": "spacing-off-scale", "value": "20px"},
+    {"path": "src/flawed.css", "line": 8, "ruleId": "raw-color-has-token", "value": "#D7DEE8"},
+    {"path": "src/flawed.css", "line": 9, "ruleId": "spacing-off-scale", "value": "0.875rem"}
+  ],
+  "suppressed": [
+    {"path": "src/FlawedScreen.tsx", "line": 13, "ruleId": "spacing-off-scale", "kind": "inSource"},
+    {"path": "src/flawed.css", "line": 13, "ruleId": "color-off-palette", "kind": "external"}
+  ]
+}

@@ -33,7 +33,7 @@ Use the same OS form for every helper command in the workflow guides. On Windows
 translate `$KK` into this PowerShell form and pass the
 helper arguments as an array. Do not add policy bypass flags or ask users to
 configure a terminal. `HELPER` must be one of `kkdesign_core`, `kkdesign_project`,
-`kkdesign_sources`, `kkdesign_task`, `kkdesign_review`, `kkdesign_learn`,
+`kkdesign_sources`, `kkdesign_task`, `kkdesign_review`, `kkdesign_conform`, `kkdesign_learn`,
 `kkdesign_install`, or `materialize_example`; executable paths are rejected.
 The packaging helper does not authorize standalone plugin installation/lifecycle.
 
