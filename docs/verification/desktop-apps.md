@@ -30,7 +30,7 @@ entries in `~/.codex/config.toml`.
 
 | Surface | What was checked | Result |
 |---|---|---|
-| Code tab (local session) | Anthropic documents that the terminal, the desktop app's local sessions and VS Code read the same settings files, so a user-scope install from the CLI is available in all three. On both Macs a fresh `claude -p` listed `kkdesign-kit:kkdesign-kit` at the 0.8.0 install path | CLI met; the Code tab UI was not driven |
+| Code tab (local session) | On Mac B, after the CLI install, `/kkdesign-kit:kkdesign-kit` in a local Code-tab session rendered the full 0.8.0 command menu (Setup, init, refresh, screens, design, review, prototype, doctor, learn, package) and reported plugin loaded, runtime not checked. Anthropic documents that the terminal, the desktop app's local sessions and VS Code share settings | Met |
 | Cowork | Skills load in Cowork; local commands run when the Cowork session runs on the computer. Plugins are added per claude.ai account in **Customize › Plugins** | Not covered |
 | Chat (claude.ai, desktop, mobile) | Skills load, but chat has no local execution, so Setup and helpers cannot run | Not supported for helper workflows |
 
@@ -39,5 +39,5 @@ and [install plugins](https://code.claude.com/docs/en/plugins/install).
 
 ## Not covered
 
-Claude Desktop UI (Code tab plugin browser, Cowork, Chat), Codex on Windows,
+Claude Desktop Cowork and Chat, the Code tab's **+ › Add plugins** browser, Codex on Windows,
 Codex IDE extensions, Intel Macs, and running Setup to completion in either app.
