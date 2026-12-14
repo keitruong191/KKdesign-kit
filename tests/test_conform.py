@@ -480,7 +480,7 @@ class HookTests(Base):
 
 class HookConfigTests(Base):
     def test_generated_commands(self):
-        root = Path('/opt/kit with space/kkdesign-kit')
+        root = '/opt/kit with space/kkdesign-kit'  # a string: the POSIX form must not go through Windows paths
         claude = conform.hook_config('claude', root, 'posix')['hooks']['PostToolUse'][0]
         self.assertEqual(claude['matcher'], 'Write|Edit|MultiEdit')
         handler = claude['hooks'][0]
@@ -551,7 +551,8 @@ class HookConfigTests(Base):
                                   '--platform', 'posix'], capture_output=True, text=True, timeout=60)
         self.assertEqual(printed.returncode, 0, printed.stderr)
         handler = json.loads(printed.stdout)['hooks']['PostToolUse'][0]['hooks'][0]
-        self.assertIn(str(ROOT / 'scripts/kkdesign_setup_posix.sh'), handler['command'])
+        self.assertEqual(handler['command'], conform.hook_command(ROOT, 'posix'))
+        self.assertIn(str(ROOT), handler['command'])
         target = self.root / 'hooks.json'
         written = subprocess.run([sys.executable, '-I', '-B', str(SCRIPT), 'hook-config', '--harness', 'codex',
                                   '--write', str(target)], capture_output=True, text=True, timeout=60)
