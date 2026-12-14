@@ -41,6 +41,28 @@ bypass it or install separately. The expected SHA comes from the
 that version is missing or the clone differs. [Source provenance](marketplace-sources.md)
 explains the pin limits. Open a new Claude Code session after installation.
 
+### Desktop apps
+
+The desktop apps use the same installation as the command line, so run the
+block for your provider once in a terminal, then open the app.
+
+- **Codex in the ChatGPT desktop app** (macOS, Windows): Codex now runs inside
+  the ChatGPT app. After the Codex block above, open **Plugins**, press the
+  refresh button and check that one KKdesign-kit 0.8.0 is listed. Start a new
+  chat and use **Try now** or type `$kkdesign-kit:kkdesign-kit`. If two
+  KKdesign-kit entries appear, an older registration is still there: follow
+  the [Codex upgrade](#codex-upgrade) chain for both names.
+- **Claude Desktop, Code tab**: local sessions read the same settings as the
+  terminal, so the Claude Code block above makes the kit available there. Open
+  a new local session and type `/kkdesign-kit:kkdesign-kit`. The Code tab's
+  **+ › Add plugins** browser can also install it once the marketplace is added.
+- **Claude Desktop, Cowork and Chat**: these read plugins from your claude.ai
+  account (**Customize › Plugins**), not from the terminal install. Chat cannot
+  run Setup or helpers because it has no local execution. Cowork is not
+  verified yet.
+
+What was measured on each app is in [desktop app checks](verification/desktop-apps.md).
+
 Use the [Codex guide](codex-marketplace.md) or
 [Claude Code guide](claude-marketplace.md) for discovery and scope controls.
 The [handoff](verification/onboarding.md) tracks remaining authenticated/native

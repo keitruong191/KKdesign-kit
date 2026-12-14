@@ -196,8 +196,10 @@ from the root layout. See [layout evidence](verification/codex-plugin-layout.md)
 Native evidence currently covers Codex CLI 0.167.0 on macOS ARM64 for
 install/discovery/lifecycle and direct installed-cache Setup/helpers; see the
 [measured matrix](compatibility.md). Authenticated agent interaction, Intel,
-Linux/Windows and other surfaces remain pending. No IDE, desktop-app or cloud
-coverage is inferred from CLI checks. Sessions without an authorized local
+Linux/Windows and other surfaces remain pending. Codex in the ChatGPT desktop
+app was checked separately on macOS ARM64 (see
+[desktop app checks](verification/desktop-apps.md)); no IDE or cloud coverage
+is inferred from CLI checks. Sessions without an authorized local
 executor cannot run Setup/helpers. Public-directory local-execution eligibility
 has separate publication constraints; repo CLI evidence does not establish it.
 Provider installation never establishes design-tool access or human approval.
