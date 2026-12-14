@@ -6,6 +6,18 @@ observed non-dev usability remain pending (0.8.0 is a stable release; this table
 [acceptance handoff](verification/onboarding.md) for the exact remaining work.
 A passing schema, helper or CI job does not establish native support.
 
+## Latest release check
+
+Native CLI checks on macOS ARM64 covered fresh public installs, discovery,
+Setup/helpers and explicit a1-to-a2 migration for both providers, including
+runtime reuse and project-data preservation. The current 0.8.0 snapshots were
+rebuilt deterministically, and a fresh native install and discovery from the
+0.8.0 tags succeeded in clean Linux profiles (Codex CLI 0.177.4, Claude Code
+2.1.346); 0.8.0 Setup and 0.7.1-to-0.8.0 migration have not been measured yet.
+Authenticated agent/non-dev observation, browser/Figma acceptance, human
+approval and unmeasured native platforms remain separate. See the
+[publication verification record](verification/marketplace-sources.md).
+
 ## Observed native evidence
 
 These rows record only measured checks, not blanket platform support. Earlier

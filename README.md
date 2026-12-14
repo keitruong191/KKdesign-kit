@@ -1,20 +1,57 @@
 # KKdesign-kit
 
-Design and prototype with your project's design system, in Codex or Claude Code.
+Hand product design to your agent, and keep it consistent with your design system.
 
-Give your agent the product context and design-system sources. Use KKdesign-kit
-to design a feature, review an existing flow, or create an interactive demo in
-Figma, HTML or React. Keep decisions, feedback and evidence with the project.
+KKdesign-kit teaches Codex and Claude Code how your product is built: its
+design-system components and tokens, and the flows and screens that already
+exist in your design file. Ask for a change in plain words; the agent finds the
+right place, designs it from your DS and checks the result before handing it back.
 
-- **Start from your DS.** Use the project's components, tokens and references.
-- **Demo a feature in context.** Turn a PM/PO brief into a scoped prototype that
-  feels like part of the existing product, with simulated behavior labeled.
-- **Keep the work reviewable.** Retain source decisions, task history, checks
-  and lessons instead of relying on the chat alone.
+- **Designs from your DS.** Uses the project's components, tokens and
+  references in Figma, HTML or React, and records any gap instead of inventing.
+- **Knows your existing flows.** An optional screen index maps the flows and
+  screens in your Figma file, so "the login flow" means something to the agent.
+- **Checks its own work.** A conformance check flags raw colors, off-scale
+  spacing and non-DS components; decisions, evidence and lessons stay with the project.
 
-[Install](#install) · [First project](#first-project) · [Commands](#commands) · [Common questions](#common-questions) · [Changelog](CHANGELOG.md)
+![The agent finds the login flow, spots the missing Loading and Locked states, adds them from DS components and checks the result](docs/assets/login-states-demo.gif)
+
+<sub>Illustration with synthetic data, not a recording.</sub>
+
+[What's new](#whats-new-in-080) · [What you can ask](#what-you-can-ask) · [Install](#install) · [First project](#first-project) · [Commands](#commands) · [Roadmap](#roadmap) · [Changelog](CHANGELOG.md)
+
+## What's new in 0.8.0
+
+- **The agent knows your screens.** `init` can now index the flows and screens
+  of your Figma file into `design/screens.json`. Each section is a flow, each
+  frame a screen, and the state in its name (`Login · Error`) is recorded.
+- **Finds what a flow lacks.** Ask about a flow and the agent lists which of
+  loading, empty and error states have no screen yet, or uses the states your
+  task requires. It asks before treating a gap as real.
+- **Places new screens where they belong.** New screens go right after the
+  flow's last screen, at the usual size and spacing.
+- **The index keeps up.** Re-indexing relinks moved or renamed screens, asks
+  you about unclear matches and marks deleted screens instead of dropping them.
+
+Earlier: [0.7.0](CHANGELOG.md#070--design-system-conformance-check) added the
+design-system conformance check and its optional hook. Full history in the
+[changelog](CHANGELOG.md).
+
+## What you can ask
+
+Open the skill menu (see [First project](#first-project)), pick a command and
+ask in plain words. For example:
+
+| Ask | What happens |
+| --- | --- |
+| *"Add the missing states to the login flow."* | `design` finds the flow in the screen index, lists the states it lacks, confirms with you, then adds screens from DS components. |
+| *"Review this Figma link against our design system."* | `review` reports UX, accessibility and DS findings without editing. Works without Setup or `init`. |
+| *"Create an HTML prototype of the invite-a-teammate flow. Cover success, invalid email, retry and cancel."* | `prototype` builds an offline demo with synthetic data and labels simulated behavior. |
+| *"Check `src/` for colors and spacing that are not in our tokens."* | `kkdesign_conform` lists raw colors, off-palette colors, off-scale spacing and non-DS imports, as text, JSON or SARIF. |
+| *"Our DS package was updated. Refresh the project."* | `refresh` shows what changed and which tasks and screens it affects before applying. |
 
 ## Install
+
 
 Current version: `0.8.0`, the current release. You need
 Claude Code or Codex, Git and HTTPS access to GitHub. Copy the block for your
@@ -54,7 +91,10 @@ Open the skill menu in your installed provider session:
 | --- | --- |
 | `$kkdesign-kit:kkdesign-kit` | `/kkdesign-kit:kkdesign-kit` |
 
-Then work through these steps with the agent:
+**Quick start, no setup.** A quick `review` of a screenshot, Figma link or URL,
+and a quick HTML prototype, work right away without Setup or `init`.
+
+**Full project.** For work that should follow your DS and remember decisions:
 
 1. **Run `Setup`.** It explains any downloads, cache location and permissions,
    asks for consent, and prepares or checks the helper runtime. You do not need
@@ -64,42 +104,41 @@ Then work through these steps with the agent:
    Provide a `sources.json`, or ask the agent to prepare one using the
    [local, Git or Figma source formats](docs/source-adapters.md). Review the
    staged project plan before allowing apply.
-3. **Choose the work.** Ask for `design`, `review` or an explicit `prototype`.
+3. **Index your screens (optional).** `init` asks once whether to index the
+   flows and screens of your design file. You can also run `screens` any time
+   later. Without an index the agent searches the file on each task.
+4. **Choose the work.** Ask for `design`, `review` or an explicit `prototype`.
    Live design tools need their own connection and permissions, separately from
-   Setup. Refresh the project when its sources change.
-
-For example, after initialization, select `prototype` and ask:
-
-> Create a local HTML prototype of the invite-a-teammate flow using this
-> project's design system. Cover success, invalid email, retry and cancel.
-> Use synthetic data and label simulated behavior. Do not call real APIs.
+   Setup. Run `refresh` when your sources change.
 
 Choose Figma, HTML or React in the brief. If the target is unclear, the agent
 asks; there is no default renderer or `--target` flag. Design and review do not
-add prototype interactions unless you request them.
+add prototype interactions unless you request them. `doctor` reports what is
+ready and what is missing at any time.
 
 ## How it works
 
-1. **Read the project.** Use its product context, platform/profile, design-system
+1. **Read the project.** Product context, platform/profile, design-system
    sources and applicable lessons.
-2. **Agree on the scope.** Record the feature, flows, states, acceptance criteria,
-   source choices and open questions before changing artifacts.
-3. **Design or build the demo.** Reuse suitable DS code, or recreate from the
-   declared tokens/specs and record the gaps. A browser demo keeps the product's
-   platform/profile; it does not turn an iOS project into a web product.
-4. **Check and hand off.** Inspect the actual destination and exercise agreed
-   scenarios. Include run/demo instructions, observations and remaining gaps.
-   A valid saved record alone does not prove rendered quality or playable flows.
+2. **Find the flow.** Locate the flow and its reference screens from the screen
+   index, or from the links you give; read each one live before using it.
+3. **Agree on the scope.** Record the feature, states, acceptance criteria,
+   source choices and open questions before changing anything.
+4. **Design or build the demo.** Reuse suitable DS components, or recreate from
+   the declared tokens/specs and record the gaps. A browser demo keeps the
+   product's platform; it does not turn an iOS project into a web product.
+5. **Check and hand off.** Inspect the real result, run the conformance check
+   on UI code, exercise the agreed scenarios and re-index new screens. A valid
+   saved record alone does not prove rendered quality or playable flows.
 
 HTML prototypes open locally without Node or a CDN. React prototypes need a
-working project runtime and DS implementation; reuse its package manager and
-lockfile, and ask permission before adding dependencies. Browser verification
-needs browser capability. Missing capability blocks the dependent work rather
-than silently switching targets. Creating a prototype does not authorize
-publishing or sharing it.
-
-Follow the [prototype workflow](references/prototype.md) or the
-[HTML/React guide](references/prototype-web.md) for planning and handoff details.
+working project runtime and DS implementation; the agent asks before adding
+dependencies. Missing capability blocks the dependent work rather than
+silently switching targets. Creating a prototype does not authorize publishing
+or sharing it. Details: [prototype workflow](references/prototype.md),
+[HTML/React guide](references/prototype-web.md),
+[screen index](references/figma-tools.md#indexing-screens-and-flows) and
+[conformance check](references/conformance.md).
 
 ## Commands
 
@@ -114,53 +153,59 @@ namespaced skill command.
 | `Setup` | Prepare, check or reuse the private helper runtime with consent. | [Setup](references/setup.md) |
 | `init` | Connect DS sources and stage the project-kit plan. | [Project setup](references/project-kit.md) |
 | `refresh` | Stage source updates while preserving project history. | [Project setup](references/project-kit.md) |
+| `screens` | Index the design file's flows and screens; find a flow, the states it lacks and where a new screen goes. | [Screen index](references/figma-tools.md#indexing-screens-and-flows) |
 | `design` | Execute an agreed design task with authorized tools and inspect the result. | [Design](references/design.md) |
-| `review` | Report UX, visual and DS findings; edit only when requested. | [Review](references/review.md) |
+| `review` | Report UX, visual, accessibility and DS findings; edit only when requested. | [Review](references/review.md) |
 | `prototype` | Create or change an explicitly requested Figma, HTML or React prototype. | [Prototype](references/prototype.md) |
 | `doctor` | Check what is ready and what is missing, without installing anything. | [Doctor](references/doctor.md) |
 | `learn` | Capture feedback and evidence-backed lessons without rewriting history. | [Learning](references/learn.md) |
 | `package` | Maintainer only: build a portable skill ZIP with a manifest and checksums (not an install channel). | [Packaging](references/packaging.md) |
 
+The conformance check runs as the `kkdesign_conform` helper; an
+[optional hook](references/conformance.md#optional-hook-off-by-default) can run
+it after each UI edit. It is off by default and added only when you ask.
+
 </details>
+
+## Roadmap
+
+Planned, in rough order. Nothing here is released yet.
+
+- **Bundled open-source design systems.** Start a project from a popular
+  open-source DS library shipped with the kit when the product has no DS of its own.
+- **More design tools.** Bring the same DS-consistent design and screen index
+  to tools beyond Figma, starting with Pencil.dev.
+
+Ideas and requests are welcome in [issues](https://github.com/keitruong191/KKdesign-kit/issues).
 
 ## Common questions
 
 **Do I need Figma?**  
-Only for work that uses Figma as a source or destination. Local HTML demos do
-not require it. Figma canvas changes and preview checks need separately
-authorized tools and an authenticated session.
+Only for work that uses Figma as a source or destination, and for the screen
+index. Local HTML demos do not require it. Figma canvas changes and preview
+checks need separately authorized tools and an authenticated session.
 
 **Is a prototype a production app?**  
-It demonstrates the agreed feature with synthetic data and scoped interactions.
-Real business APIs, authentication and production storage are not default
-prototype scope. Label simulated validation, loading, errors and timing. Human
-design approval remains separate from automated checks.
+No. It demonstrates the agreed feature with synthetic data and scoped
+interactions, with simulated validation, loading, errors and timing labeled.
+Real business APIs, authentication and production storage are out of scope.
+Human design approval remains separate from automated checks.
 
 **Where does my project data go?**  
 In the selected product project: `PRODUCT.md` and `DESIGN.md` hold context;
-`design/` holds sources, profiles, lessons, tasks and evidence;
-`.kkdesign-kit/project/` holds staged plans and recovery state. HTML/React
-artifacts live in `design/prototypes/<taskId>`, separate from task/evidence
-records. Refresh preserves existing project history. See
-[project lifecycle and recovery](docs/project-kits.md).
+`design/` holds sources, the screen index, profiles, lessons, tasks and
+evidence; `.kkdesign-kit/project/` holds staged plans and recovery state.
+HTML/React artifacts live in `design/prototypes/<taskId>`. Refresh preserves
+existing project history. See [project lifecycle and recovery](docs/project-kits.md).
 
-**What has been verified?**  
-Native CLI checks on macOS ARM64 covered fresh public installs, discovery,
-Setup/helpers and explicit a1-to-a2 migration for both providers, including
-runtime reuse and project-data preservation. The current 0.8.0 snapshots
-were rebuilt deterministically, and a fresh native install and discovery from
-the 0.8.0 tags succeeded in clean Linux profiles (Codex CLI 0.177.4, Claude
-Code 2.1.346); 0.8.0 Setup and 0.7.1-to-0.8.0 migration have not been measured yet. Authenticated agent/non-dev
-observation, browser/Figma acceptance, human approval and unmeasured native
-platforms remain separate. See the [support matrix](docs/compatibility.md) and
-[publication verification record](docs/verification/marketplace-sources.md).
+**Does it install hooks or other tools?**  
+No. Installation enables no hooks and configures no external tools. The review
+guidance and its [upstream attribution/licenses](docs/review-attribution.md)
+are bundled, so nothing else needs installing.
 
-**Do I need Hoangsa, Impeccable or hooks?**  
-No local Hoangsa or Impeccable installation is required. The review guidance and
-[upstream attribution/licenses](docs/review-attribution.md) are bundled.
-Installation does not enable hooks or configure external tools. An optional
-[conformance hook](references/conformance.md#optional-hook-off-by-default) can be
-added by hand.
+**Which platforms are tested?**  
+See the [support matrix](docs/compatibility.md) for what has been measured on
+each OS and provider.
 
 ## More documentation
 
