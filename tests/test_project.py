@@ -349,6 +349,71 @@ class ProjectLifecycleTests(unittest.TestCase):
             project.apply_plan(self.root, next_plan['id'])
         self.assertEqual(path.read_bytes(), before)
 
+    def test_reordered_lessons_index_is_rewritten_not_a_conflict(self):
+        """Issue #50: kkdesign_learn wrote insertion-ordered keys; refresh must not block on them."""
+        first = self.plan(); project.apply_plan(self.root, first['id'])
+        path = self.root / 'design/lessons-index.json'
+        index = json.loads(path.read_text(encoding='utf-8'))
+        reordered = dict(reversed(list(index.items())))
+        path.write_bytes(core.json_bytes(reordered))  # Same content, another key order.
+        self.assertNotEqual(path.read_bytes(), project._json_bytes(index))
+        next_plan = self.plan(refresh=True)
+        change = next(x for x in next_plan['changes'] if x['path'] == 'design/lessons-index.json')
+        self.assertEqual(change['action'], 'update')
+        self.assertFalse(next_plan['conflicts'])
+        self.assertEqual(project.apply_plan(self.root, next_plan['id'])['status'], 'applied')
+        self.assertEqual(path.read_bytes(), project._json_bytes(index))
+
+    def test_changed_lessons_index_content_is_still_a_conflict(self):
+        first = self.plan(); project.apply_plan(self.root, first['id'])
+        path = self.root / 'design/lessons-index.json'
+        index = json.loads(path.read_text(encoding='utf-8'))
+        index['lessons'] = index['lessons'][1:]
+        path.write_bytes(core.json_bytes(index))
+        next_plan = self.plan(refresh=True)
+        self.assertIn('design/lessons-index.json', {x['path'] for x in next_plan['conflicts']})
+
+    def test_legacy_task_attachments_do_not_block_refresh(self):
+        """Issue #50: raw captures and unwrapped 0.5.x evidence are history, not evidence."""
+        first = self.plan(); project.apply_plan(self.root, first['id'])
+        task_dir = self.root / 'design/tasks/legacy'
+        template = json.loads((self.root / 'design/task-template.json').read_text(encoding='utf-8'))
+        lesson_hash = json.loads((self.root / 'design/lessons-index.json').read_text(encoding='utf-8'))['sourceHash']
+        template.update({
+            'kind': 'design-task', 'status': 'in_progress', 'taskId': 'legacy', 'objective': 'Legacy task.',
+            'product': 'Demo', 'platform': 'web', 'productProfileId': 'product-adaptive',
+            'target': {'destination': 'design-file://demo/legacy'},
+            'designPlan': {'recipeId': None, 'platformProfileId': 'web',
+                           'layoutDecisions': [{'decision': 'Reuse existing layout.'}],
+                           'stateDispositions': [{'state': 'default', 'disposition': 'planned'}],
+                           'accessibilityChecks': [], 'referenceExamples': [], 'policyOverrides': []},
+            'lessonReview': {'status': 'reviewed', 'sourceHash': lesson_hash, 'entries': [
+                {'lessonId': 'DL-001', 'decision': 'apply', 'reason': 'Confirm scope first.',
+                 'verification': 'pending', 'evidence': []}]}})
+        record = self.root.parent / 'task.json'
+        record.write_text(json.dumps(template), encoding='utf-8')
+        tasks.begin(self.root, record)
+        self.assertEqual(project.validate_project(self.root)['status'], 'pass')
+        for rel, value in (('raw/figma-readback.json', {'nodes': [1, 2]}), ('payloads/p.json', [1, 2]),
+                           ('evidence-0001.json', {'summary': 'unwrapped 0.5.x evidence'})):
+            (task_dir / rel).parent.mkdir(parents=True, exist_ok=True)
+            (task_dir / rel).write_text(json.dumps(value), encoding='utf-8')
+        (task_dir / 'raw/broken.json').write_text('{not json', encoding='utf-8')
+        result = project.validate_project(self.root)
+        self.assertEqual(result['status'], 'pass', result['errors'])
+        self.assertTrue(any('tasks/legacy: 4 JSON file(s) are not wrapped task evidence' in w
+                            for w in result['warnings']))
+        self.assertEqual(tasks.check_task(self.root, 'legacy')['evidenceRecords'], 0)
+        next_plan = self.plan(refresh=True)
+        self.assertFalse(next_plan['candidateErrors'])
+        self.assertEqual(project.apply_plan(self.root, next_plan['id'])['status'], 'applied')
+        # A file that claims to be evidence is still checked strictly, wherever it lives.
+        (task_dir / 'raw/claimed.json').write_text(json.dumps(
+            {'$schema': '../../../schemas/task-evidence.schema.json', 'kind': 'task-evidence'}), encoding='utf-8')
+        result = project.validate_project(self.root)
+        self.assertEqual(result['status'], 'fail')
+        self.assertTrue(any('claimed.json' in e for e in result['errors']))  # Windows paths use backslashes.
+
     def test_platform_decisions_remain_scoped_and_surface_modes_need_scope(self):
         context = {'product': {'name': 'Demo', 'platforms': ['macos', 'ios']},
                    'requirements': [{'id': 'desktop', 'topic': 'Window behavior', 'value': 'resizable',

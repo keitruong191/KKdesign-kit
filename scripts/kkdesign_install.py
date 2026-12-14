@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import stat
 import sys
 import subprocess
 import tempfile
@@ -39,8 +40,38 @@ _HOST_MARKER_DIRECTORY = '.in_use'
 
 
 def canonical(path):
-    no_links(path.absolute())
-    return path.resolve()
+    """Resolve path once; callers then use only the real path.
+
+    Some hosts reach the plugin directory through a symlinked profile folder,
+    so a symlinked ancestor is accepted on POSIX. The real path it leads to
+    must then be owned by the current user (or root) and must not be
+    changeable by other users. Windows keeps rejecting reparse points.
+    """
+    absolute = path.absolute()
+    if os.name == 'nt':
+        no_links(absolute)
+        return path.resolve()
+    resolved = absolute.resolve()
+    no_links(resolved)
+    if resolved != absolute:
+        _check_link_target(absolute, resolved)
+    return resolved
+
+
+def _check_link_target(original, resolved):
+    hint = ' Re-run with the resolved path ' + str(resolved) + ' after checking it.'
+    if resolved.exists():
+        info = resolved.stat()
+        if info.st_uid not in (os.getuid(), 0):
+            raise ValueError('Symlinked path leads to a directory owned by another user: '
+                             + str(original) + ' -> ' + str(resolved) + '.' + hint)
+    for part in (resolved, *resolved.parents):
+        if not part.exists():
+            continue
+        mode = part.stat().st_mode
+        if mode & stat.S_IWOTH and not mode & stat.S_ISVTX:
+            raise ValueError('Symlinked path leads through a directory other users can change: '
+                             + str(part) + '.' + hint)
 
 
 def read_json(path):

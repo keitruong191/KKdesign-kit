@@ -12,7 +12,7 @@ sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'scripts'))
 from kkdesign_core import (_validate_web_artifacts, atomic_write_bytes, build_lesson_index, json_bytes,
-                           load, schema_errors, sha256)
+                           is_task_evidence, load, schema_errors, sha256)
 
 TASK_SCHEMA = ROOT / 'schemas/task.schema.json'
 EVIDENCE_SCHEMA = ROOT / 'schemas/task-evidence.schema.json'
@@ -53,7 +53,12 @@ def _evidence_names(project, task_dir, task_id):
     for path in sorted(item for item in task_dir.glob('*.json') if item.name != 'task.json'):
         if path.is_symlink() or not path.is_file():
             raise ValueError('Evidence path is missing or unsafe: ' + str(path))
-        document = load(path)
+        try:
+            document = load(path)
+        except ValueError:
+            continue  # Not JSON evidence; kept as a task attachment.
+        if not is_task_evidence(document):
+            continue  # Raw capture or unwrapped 0.5.x record: history, never citable evidence.
         issues = schema_errors(document, EVIDENCE_SCHEMA)
         if issues:
             raise ValueError(str(path.name) + ': ' + '; '.join(issues))

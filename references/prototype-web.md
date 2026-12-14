@@ -204,9 +204,9 @@ Record browser/version, viewport, launch/entry, actions and results, captures,
 DS comparison/provenance, simulations and gaps as `screenshot`, `a11y-scan`,
 `snapshot` or `audit` evidence, keeping simulation distinct from live
 observation. Keep unwrapped
-JSON payloads outside `design/tasks` (validation treats JSON there as task
-records), images in the task's `captures/`, and add payloads through the
-helper. Run task check and foundation validation before handoff.
+JSON payloads outside `design/tasks` (validation reports JSON there that is not
+wrapped evidence as an attachment that cannot be cited), images in the task's
+`captures/`, and add payloads through the helper. Run task check and foundation validation before handoff.
 For a project with a source registry, also run the
 [conformance check](conformance.md) on the prototype's source files and resolve
 or record each finding before handoff.

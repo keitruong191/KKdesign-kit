@@ -560,6 +560,19 @@ def schema_errors(document, schema_file):
             for error in validator.iter_errors(document)]
 
 
+def is_task_evidence(document):
+    """True when a JSON document claims to be a wrapped task-evidence record.
+
+    Only such records are validated and citable as evidence. Other JSON in a task folder
+    (raw captures, design-tool readbacks, payloads, unwrapped 0.5.x evidence) is history.
+    """
+    if not isinstance(document, dict):
+        return False
+    schema = document.get('$schema')
+    return document.get('kind') == 'task-evidence' or (
+        isinstance(schema, str) and schema.replace('\\', '/').rsplit('/', 1)[-1] == 'task-evidence.schema.json')
+
+
 def validate_foundation(design, schemas=None):
     design = Path(design).resolve()
     boundary = design.parent
@@ -666,18 +679,35 @@ def validate_foundation(design, schemas=None):
         historical_lessons[source_hash] = result
         return result
 
-    paths = [design / 'task-template.json'] + sorted((design / 'tasks').rglob('*.json'))
+    tasks_root = design / 'tasks'
+    attachments = {}
+    paths = [design / 'task-template.json'] + sorted(tasks_root.rglob('*.json'))
     for path in paths:
-        family = 'task' if path.name in ('task-template.json', 'task.json') else 'task-evidence'
+        parts = path.relative_to(tasks_root).parts if path.is_relative_to(tasks_root) else ()
+        task_dir = tasks_root / parts[0] if len(parts) > 1 else path.parent
+        if not parts or parts[1:] == ('task.json',):
+            family = 'task'
+        else:
+            try:
+                claimed = load(path)
+            except (ValueError, OSError):
+                claimed = None
+            if not is_task_evidence(claimed):
+                # Raw captures, readbacks, payloads and unwrapped 0.5.x evidence are kept
+                # as task history. They are not evidence, so nothing can cite them.
+                attachments.setdefault(parts[0] if len(parts) > 1 else '.', []).append(
+                    path.relative_to(design).as_posix())
+                continue
+            family = 'task-evidence'
         doc = check_document(path, family)
         if not doc:
             continue
         if family == 'task-evidence':
             record = doc.get('record', {})
             tid = record.get('taskId')
-            if tid != path.parent.name:
+            if len(parts) < 2 or tid != task_dir.name:
                 errors.append(str(path) + ': record.taskId differs from directory')
-            if not (path.parent / 'task.json').is_file():
+            if not (task_dir / 'task.json').is_file():
                 errors.append(str(path) + ': evidence has no task.json')
             payload = {k: v for k, v in doc.items() if k not in ('$schema', 'schemaVersion', 'kind', 'record')}
             payload_hash = digest(json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(',', ':')).encode('utf-8'))
@@ -747,6 +777,11 @@ def validate_foundation(design, schemas=None):
                 errors.append(str(path) + ': retrospective mapping cannot declare new pass results')
             for ref in entry.get('evidence', []):
                 check_ref(path.parent, ref)
+
+    for task_id, names in sorted(attachments.items()):
+        warnings.append('tasks/' + task_id + ': ' + str(len(names)) + ' JSON file(s) are not wrapped task '
+                        'evidence and were kept as unchecked attachments that cannot be cited as evidence (e.g. '
+                        + ', '.join(names[:3]) + ')')
 
     # Validate the entry guide and lesson references, including explicit lesson anchors.
     for path in [boundary / 'DESIGN.md', design / 'LESSON.md']:
