@@ -30,9 +30,9 @@ the last published tags until the 0.8.0 snapshots are published and tagged.
 
 ## 0.7.1 — Fixes for projects upgraded from 0.5.x
 
-Bug fixes only, so the last number goes up. Reported in issue #50. The install
-docs keep pointing at the `v0.7.0-claude` and `v0.7.0-codex` tags until the
-0.7.1 snapshots are published and tagged.
+Bug fixes only, so the last number goes up. Reported in issue #50. Install
+commands use the release tags `v0.7.1-claude` and `v0.7.1-codex`; the commits
+are listed on the GitHub release.
 
 - **Old task files no longer block `refresh`/`apply`.** `validate` used to
   treat every `*.json` under `design/tasks/` as task evidence, so raw
