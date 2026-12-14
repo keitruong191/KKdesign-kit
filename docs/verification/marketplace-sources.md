@@ -1,5 +1,37 @@
 # Marketplace source verification
 
+## 0.6.0 — first stable release, 2026-12-14
+
+The owner chose to release 0.6.0 as the first stable version because the kit is
+already in real use. Code is the same as `0.6.0a2`; PR #43 changed only the
+version. The authoritative record is the
+[`v0.6.0` GitHub release](https://github.com/keitruong191/KKdesign-kit/releases/tag/v0.6.0) and its three tags, created by
+the `Marketplace release tags` workflow; tags never move.
+
+Canonical build commit: `4ba0b131df7dc0ea295b128350c8d012dec8cf79` (tag
+`v0.6.0`). Both parentless generated snapshots were pushed as new refs; the
+`0.5.0a1`–`0.6.0a2` refs are unchanged. `PROVENANCE.json` records the channel as
+"author-operated stable release; no official directory listing".
+
+| Provider | Release tag | Review ref | Immutable distribution commit | Deterministic ZIP SHA-256 |
+| --- | --- | --- | --- | --- |
+| Codex | `v0.6.0-codex` | `review/codex-0.6.0` | `267f4a8dce996224947ca230c0f00d674c6768a1` | `ce7a5201a2704264e33ba490c98c04ea767cd83890313a849da56df34fa46f59` |
+| Claude Code | `v0.6.0-claude` | `review/claude-0.6.0` | `6c7a3c6832d55a14bbd4e24a56fc347ab67553b7` | `17e8d9fdd86d57875a96013abb7153a0a88bfb7c30b9f35c44fbb7f384b36489` |
+
+Public provenance: [Codex](https://github.com/keitruong191/KKdesign-kit/blob/267f4a8dce996224947ca230c0f00d674c6768a1/PROVENANCE.json),
+[Claude](https://github.com/keitruong191/KKdesign-kit/blob/6c7a3c6832d55a14bbd4e24a56fc347ab67553b7/PROVENANCE.json).
+
+| Check | Observed result |
+| --- | --- |
+| Payload | 100 catalog/plugin files per provider plus provenance, the same file list as `0.6.0a2`. |
+| Release tags | The workflow created the three tags on the listed commits; `git ls-remote` confirmed each tag target. The release is not marked as a prerelease. |
+| Codex CLI 0.177.4 | `--ref v0.6.0-codex`: clone HEAD `267f4a8…`; plugin installed at `kkdesign-kit/0.6.0`. |
+| Claude Code 2.1.346 | `#v0.6.0-claude` with the HEAD gate: passed (`6c7a3c6…`); plugin installed at `0.6.0`, enabled. |
+
+Both installs also passed from the review branches before tagging (Linux
+x86_64, clean private profiles). Setup, helpers and 0.6.0a2 → 0.6.0 migration
+on a real profile stay pending until run and recorded here.
+
 ## 0.6.0a2 — author-operated prerelease, 2026-12-14
 
 The owner requested this release after PR #41 merged. The authoritative record
