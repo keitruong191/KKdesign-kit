@@ -8,7 +8,8 @@ section is a flow; a frame placed directly on a page or directly in a section is
 ``index`` compares a new scan with the stored index, keeps screens on pages that were not
 scanned, relinks screens whose node id changed when the match is unique, marks screens that
 are gone as ``missing`` and reports anything it cannot decide. It writes only with
-``--write``. ``find`` searches the index by words or by flow.
+``--write``. ``find`` searches the index by words or by flow and suggests where a new screen
+of a flow can go; ``gaps`` lists the states each screen of a flow still lacks.
 """
 
 import argparse
@@ -71,6 +72,28 @@ def screen_state(name):
         if re.search(r'(?<![a-z])' + re.escape(word) + r'(?![a-z])', folded):
             return {'label': label, 'kind': STATE_WORDS[word]}
     return None
+
+
+# States checked by default: the per-screen states of the design state checklist. Color modes,
+# long text and right-to-left are decided per task and rarely get their own frame.
+DEFAULT_REQUIRED = ('loading', 'empty', 'error')
+
+
+def state_kind(text):
+    """Kind of a state written in words ('Error (offline)' -> 'error'); unknown words stay as typed."""
+    folded = _fold(text)
+    for word in sorted(STATE_WORDS, key=len, reverse=True):
+        if re.search(r'(?<![a-z])' + re.escape(word) + r'(?![a-z])', folded):
+            return STATE_WORDS[word]
+    return folded
+
+
+def base_name(name):
+    """Screen name without its state part: 'Login · Error' -> 'Login'."""
+    if not screen_state(name):
+        return name
+    parts = [part.strip() for part in _SEPARATORS.split(name) if part.strip()]
+    return ' · '.join(parts[:-1])
 
 
 def _number(element, key):
@@ -247,7 +270,7 @@ def _page_id(row):
     return row['page']['id'] if row.get('page') else None
 
 
-def _merge(old_rows, new_rows, scopes, links, report, label, today, prune):
+def _merge(old_rows, new_rows, in_scope, links, report, label, today, prune):
     """Merge one kind of row (flows or screens) of one file; returns the merged list."""
     new_by_id = {row['id']: row for row in new_rows}
     old_by_id = {row['id']: row for row in old_rows}
@@ -289,7 +312,7 @@ def _merge(old_rows, new_rows, scopes, links, report, label, today, prune):
                              + label + ' from the index with an unmatched one from this scan')
         carry(old_by_id[old_id], new_by_id[new_id], 'confirmed by user')
 
-    in_scope = [row for row in old_rows if row['id'] not in matched_old and row.get('scope') in scopes]
+    scoped = [row for row in old_rows if row['id'] not in matched_old and in_scope(row, label)]
     fresh = [row for row in new_rows if row['id'] not in merged]
     rules = [('same name and section', lambda r: (r['name'], tuple(r['sectionPath']), _page_id(r)))]
     if label == 'screen':
@@ -297,15 +320,15 @@ def _merge(old_rows, new_rows, scopes, links, report, label, today, prune):
             tuple(r['sectionPath']), _page_id(r), r['x'], r['y'], r['width'], r['height'])))
     confirm = []
     for reason, key in rules:
-        pairs, ambiguous = _unique_pairs(in_scope, fresh, key)
+        pairs, ambiguous = _unique_pairs(scoped, fresh, key)
         for old, new in pairs:
             carry(old, new, reason)
-        in_scope = [row for row in in_scope if row['id'] not in matched_old]
+        scoped = [row for row in scoped if row['id'] not in matched_old]
         fresh = [row for row in fresh if row['id'] not in merged]
         for olds, news in ambiguous:
             confirm.extend((old, news, reason) for old in olds)
     # Same name in another section is a guess: names repeat across sections, so ask.
-    for old in in_scope:
+    for old in scoped:
         candidates = [row for row in fresh if row['name'] == old['name'] and _page_id(row) == _page_id(old)]
         if candidates:
             confirm.append((old, candidates, 'same name in another section'))
@@ -318,7 +341,7 @@ def _merge(old_rows, new_rows, scopes, links, report, label, today, prune):
             reported.add(old['id'])
             report['needsConfirmation'].append({'kind': label, 'old': _summary(old), 'reason': reason,
                                                 'candidates': [_summary(row) for row in candidates]})
-    for old in in_scope:
+    for old in scoped:
         if prune and old.get('status') == 'missing':
             report['pruned'].append({'kind': label, **_summary(old)})
             continue
@@ -333,7 +356,7 @@ def _merge(old_rows, new_rows, scopes, links, report, label, today, prune):
         merged[new['id']] = row
         report['added'].append({'kind': label, **_summary(new)})
     for old in old_rows:
-        if old['id'] not in matched_old and old['id'] not in merged and old.get('scope') not in scopes:
+        if old['id'] not in matched_old and old['id'] not in merged and not in_scope(old, label):
             if prune and old.get('status') == 'missing':
                 report['pruned'].append({'kind': label, **_summary(old)})
                 continue
@@ -361,13 +384,46 @@ def build_index(index, location, scans, links=(), prune=False, today=None):
         raise ValueError('The metadata files overlap: a node appears in more than one scan')
     report = {key: [] for key in ('added', 'relinked', 'changed', 'missing', 'needsConfirmation', 'pruned')}
     own = lambda row: row.get('tool') == 'figma' and row.get('fileKey') == file_key
-    merged_flows = _merge([r for r in index['flows'] if own(r)], flows, set(scopes), links, report,
+    old_flows = {row['id']: row for row in index['flows'] if own(row)}
+    # A scan of one known section (say, a flow just extended) is placed back where that section
+    # sits: its page, its parent sections and its coordinates on the page.
+    covered = set()
+    flow_ids = {row['id'] for row in flows}
+    for scope in scopes.values():
+        anchor = old_flows.get(scope['id']) if scope['kind'] == 'section' else None
+        if anchor is None:
+            continue
+        root = next(row for row in flows if row['id'] == scope['id'])
+        dx, dy = anchor['x'] - root['x'], anchor['y'] - root['y']
+        prefix = anchor['sectionPath'][:-1]
+        for row in flows + screens:
+            if row['scope'] != scope['id']:
+                continue
+            row['sectionPath'] = prefix + row['sectionPath']
+            row['page'] = row['page'] or anchor.get('page')
+            row['scope'] = anchor['scope']
+            if row['id'] in flow_ids:
+                row['x'], row['y'] = row['x'] + dx, row['y'] + dy
+        root['parentFlowId'] = anchor.get('parentFlowId')
+        covered.add(scope['id'])
+        grew = True
+        while grew:
+            grew = False
+            for row in old_flows.values():
+                if row.get('parentFlowId') in covered and row['id'] not in covered:
+                    covered.add(row['id']); grew = True
+    pages = {scope_id for scope_id, scope in scopes.items() if scope['kind'] == 'page'}
+    def in_scope(row, label):
+        if row.get('scope') in scopes or _page_id(row) in pages:
+            return True
+        return (row['id'] if label == 'flow' else row.get('flowId')) in covered
+    merged_flows = _merge([r for r in index['flows'] if own(r)], flows, in_scope, links, report,
                           'flow', today, prune)
     flow_map = {}
     for row in merged_flows:
         for previous in row.get('previousIds', []):
             flow_map[previous] = row['id']
-    merged_screens = _merge([r for r in index['screens'] if own(r)], screens, set(scopes), links, report,
+    merged_screens = _merge([r for r in index['screens'] if own(r)], screens, in_scope, links, report,
                             'screen', today, prune)
     known_flows = {row['id'] for row in merged_flows}
     for row in merged_screens:
@@ -401,38 +457,71 @@ def build_index(index, location, scans, links=(), prune=False, today=None):
     return result, {'fileKey': file_key, 'scopes': list(scopes.values()), 'counts': counts, **report}
 
 
+def _flow_members(index, flow_id):
+    members, grew = {flow_id}, True
+    while grew:
+        grew = False
+        for row in index['flows']:
+            if row.get('parentFlowId') in members and row['id'] not in members:
+                members.add(row['id']); grew = True
+    return members
+
+
+def _matching_flows(index, words, page, include_missing):
+    words = _fold(words).split()
+    return [row for row in index['flows']
+            if (include_missing or row.get('status') != 'missing')
+            and (page is None or (row.get('page') and _fold(page) in _fold(row['page']['name'])))
+            and all(word in _fold(' '.join(row['sectionPath'])) for word in words)]
+
+
+def placement(index, flow):
+    """Where the next screen of a flow can go: right of its last screen, in section coordinates."""
+    own = [row for row in index['screens'] if row.get('flowId') == flow['id'] and row.get('status') != 'missing'
+           and row.get('fileKey') == flow.get('fileKey')]
+    if not own:
+        return {'relativeTo': flow['id'], 'x': 80, 'y': 80, 'width': None, 'height': None, 'gap': 80,
+                'fitsInSection': True, 'note': 'The flow has no screens yet; size the frame from the platform profile.'}
+    top = min(row['y'] for row in own)
+    row_screens = sorted((row for row in own if abs(row['y'] - top) < 1), key=lambda row: row['x'])
+    gaps = sorted(b['x'] - (a['x'] + a['width']) for a, b in zip(row_screens, row_screens[1:])
+                  if b['x'] - (a['x'] + a['width']) > 0)
+    gap = gaps[len(gaps) // 2] if gaps else 80
+    sizes = {}
+    for row in own:
+        sizes[(row['width'], row['height'])] = sizes.get((row['width'], row['height']), 0) + 1
+    width, height = max(sizes, key=lambda size: (sizes[size], size))
+    x = max(row['x'] + row['width'] for row in own) + gap
+    return {'relativeTo': flow['id'], 'x': x, 'y': top, 'width': width, 'height': height, 'gap': gap,
+            'fitsInSection': x + width <= flow['width']}
+
+
+def _compact(row):
+    out = {key: row[key] for key in ('id', 'name', 'sectionPath', 'width', 'height', 'link', 'status')
+           if key in row}
+    if row.get('page'):
+        out['page'] = row['page']['name']
+    if row.get('state'):
+        out['state'] = row['state']
+    if row.get('empty'):
+        out['empty'] = True
+    return out
+
+
 def find(index, query=None, flow=None, page=None, include_missing=False, limit=20):
     """Search screens by words, or return the flows whose name matches and their screens."""
     visible = lambda row: include_missing or row.get('status') != 'missing'
     on_page = lambda row: page is None or (row.get('page') and _fold(page) in _fold(row['page']['name']))
-    def compact(row):
-        out = {key: row[key] for key in ('id', 'name', 'sectionPath', 'width', 'height', 'link', 'status')
-               if key in row}
-        if row.get('page'):
-            out['page'] = row['page']['name']
-        if row.get('state'):
-            out['state'] = row['state']
-        if row.get('empty'):
-            out['empty'] = True
-        return out
     if flow is not None:
-        words = _fold(flow).split()
-        flows = [row for row in index['flows'] if visible(row) and on_page(row)
-                 and all(word in _fold(' '.join(row['sectionPath'])) for word in words)]
+        flows = _matching_flows(index, flow, page, include_missing)
         results = []
         for row in flows[:limit]:
-            members = {row['id']}
-            changed = True
-            while changed:
-                changed = False
-                for child in index['flows']:
-                    if child.get('parentFlowId') in members and child['id'] not in members:
-                        members.add(child['id']); changed = True
-            screens = [compact(s) for s in index['screens'] if s.get('flowId') in members and visible(s)]
+            members = _flow_members(index, row['id'])
+            screens = [_compact(s) for s in index['screens'] if s.get('flowId') in members and visible(s)]
             states = sorted({s['state']['kind'] for s in screens if s.get('state')})
             results.append({**{k: row[k] for k in ('id', 'name', 'sectionPath', 'x', 'y', 'width', 'height', 'link', 'status')},
                             'page': row['page']['name'] if row.get('page') else None,
-                            'screens': screens, 'stateKinds': states})
+                            'screens': screens, 'stateKinds': states, 'nextScreen': placement(index, row)})
         return {'flows': results, 'more': max(0, len(flows) - limit)}
     words = _fold(query or '').split()
     def score(row):
@@ -448,7 +537,58 @@ def find(index, query=None, flow=None, page=None, include_missing=False, limit=2
             if value is not None:
                 hits.append((value, row))
     hits.sort(key=lambda item: -item[0])
-    return {'screens': [compact(row) for _, row in hits[:limit]], 'more': max(0, len(hits) - limit)}
+    return {'screens': [_compact(row) for _, row in hits[:limit]], 'more': max(0, len(hits) - limit)}
+
+
+def _kinds(values):
+    kinds = []
+    for value in values or []:
+        text = value if isinstance(value, str) else next(
+            (value[key] for key in ('state', 'name', 'id', 'label') if isinstance(value, dict) and isinstance(value.get(key), str)), None)
+        if text and state_kind(text) not in kinds:
+            kinds.append(state_kind(text))
+    return kinds
+
+
+def task_states(project, task_id):
+    """Required and not-applicable state kinds recorded in a task."""
+    path = Path(project) / 'design/tasks' / task_id / 'task.json'
+    if not re.fullmatch(r'[A-Za-z0-9._-]+', task_id) or path.is_symlink() or not path.is_file():
+        raise ValueError('Task is unavailable: ' + task_id)
+    task = json.loads(path.read_text(encoding='utf-8'))
+    states = task.get('states') if isinstance(task, dict) else None
+    if not isinstance(states, dict):
+        raise ValueError('Task ' + task_id + ' has no states block')
+    return _kinds(states.get('required')), _kinds(states.get('notApplicable'))
+
+
+def gaps(index, flow, page=None, required=None, not_applicable=(), source='default'):
+    """For each screen of the matching flows, the required state kinds it has no frame for."""
+    required = list(required) if required else list(DEFAULT_REQUIRED)
+    required = [kind for kind in required if kind not in not_applicable]
+    results = []
+    for row in _matching_flows(index, flow, page, False):
+        members = _flow_members(index, row['id'])
+        groups = {}
+        for screen in index['screens']:
+            if screen.get('flowId') in members and screen.get('status') != 'missing':
+                groups.setdefault(base_name(screen['name']), []).append(screen)
+        screens = []
+        for base, members_rows in groups.items():
+            kinds = {s['state']['kind'] if s.get('state') else 'default' for s in members_rows}
+            screens.append({
+                'screen': base,
+                'states': [{'id': s['id'], 'name': s['name'], 'kind': s['state']['kind'] if s.get('state') else 'default',
+                            **({'empty': True} if s.get('empty') else {})} for s in members_rows],
+                'missing': [kind for kind in required if kind not in kinds]})
+        results.append({'id': row['id'], 'name': row['name'], 'sectionPath': row['sectionPath'], 'link': row['link'],
+                        'screens': screens,
+                        'placeholders': [s['name'] for group in groups.values() for s in group if s.get('empty')],
+                        'nextScreen': placement(index, row)})
+    return {'required': required, 'requiredFrom': source, 'notApplicable': list(not_applicable), 'flows': results,
+            'notes': ['A missing state is a question, not a verdict: confirm with the task or the user which states '
+                      'this flow needs before designing them.',
+                      'States are read from screen names; a state drawn inside a frame without its own name is not seen.']}
 
 
 def _read_input(path):
@@ -493,6 +633,13 @@ def main(argv=None):
     find_cmd.add_argument('--page', help='only this page (part of its name)')
     find_cmd.add_argument('--include-missing', action='store_true')
     find_cmd.add_argument('--limit', type=int, default=20)
+    gaps_cmd = sub.add_parser('gaps', help='List the states each screen of a flow still lacks')
+    gaps_cmd.add_argument('--project', required=True)
+    gaps_cmd.add_argument('--flow', required=True, help='words in the flow (section) name')
+    gaps_cmd.add_argument('--page', help='only this page (part of its name)')
+    source = gaps_cmd.add_mutually_exclusive_group()
+    source.add_argument('--task', help='take required and not-applicable states from this task')
+    source.add_argument('--require', help='comma-separated states, e.g. loading,empty,error,success')
     validate = sub.add_parser('validate', help='Check design/screens.json')
     validate.add_argument('--project', required=True)
     args = parser.parse_args(argv)
@@ -509,6 +656,17 @@ def main(argv=None):
         if args.command == 'find':
             print(json.dumps(find(current, args.query, args.flow, args.page, args.include_missing,
                                   max(1, args.limit)), ensure_ascii=False, indent=2))
+            return 0
+        if args.command == 'gaps':
+            if args.task:
+                required, skipped = task_states(project, args.task)
+                source = 'task ' + args.task if required else 'default (task ' + args.task + ' lists no required states)'
+                result = gaps(current, args.flow, args.page, required, skipped, source)
+            elif args.require:
+                result = gaps(current, args.flow, args.page, _kinds(args.require.split(',')), (), 'option')
+            else:
+                result = gaps(current, args.flow, args.page)
+            print(json.dumps(result, ensure_ascii=False, indent=2))
             return 0
         scans = [parse_figma_metadata(_read_input(path), args.location) for path in args.metadata]
         result, report = build_index(current, args.location, scans, _link_pairs(args.link), args.prune)

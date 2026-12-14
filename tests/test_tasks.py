@@ -156,6 +156,22 @@ class DesignTaskTests(unittest.TestCase):
         self.assertEqual(result['taskStatus'], 'design_delivered')
         self.assertEqual(tasks.check_task(self.project, 'settings-review')['evidenceRecords'], 1)
 
+    def test_handoff_lists_created_nodes_missing_from_the_screen_index(self):
+        self.begin()
+        (self.project / 'design/screens.json').write_text(json.dumps({
+            'kind': 'screen-index', 'schemaVersion': '1.0.0', 'sources': [], 'flows': [],
+            'screens': [{'id': '3:1', 'previousIds': ['1:9']}]}), encoding='utf-8')
+        handoff_path = self._in_progress_handoff()
+        handoff = json.loads(handoff_path.read_text(encoding='utf-8'))
+        handoff['createdNodeIds'] = ['3:1', '1:9', '8:8']
+        handoff_path.write_text(json.dumps(handoff), encoding='utf-8')
+        result = tasks.update_handoff(self.project, 'settings-review', handoff_path, 'in_progress')
+        self.assertEqual(result['screenIndex']['notIndexed'], ['8:8'])
+        handoff['createdNodeIds'] = ['3:1']
+        handoff_path.write_text(json.dumps(handoff), encoding='utf-8')
+        result = tasks.update_handoff(self.project, 'settings-review', handoff_path, 'in_progress')
+        self.assertNotIn('screenIndex', result)
+
     def _in_progress_handoff(self):
         handoff_path = Path(self.temp.name) / 'handoff.json'
         handoff_path.write_text(json.dumps({'frameLinks': [], 'createdNodeIds': [], 'modifiedNodeIds': [],

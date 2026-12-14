@@ -119,8 +119,33 @@ $KK kkdesign_screens find --project "$PROJECT" --flow "login"
 $KK kkdesign_screens find --project "$PROJECT" --query "login error" --page "iOS"
 ```
 
-`find --flow` lists the flow's screens with their states and the state kinds the
-flow has. The index is only as fresh as its last scan: read a node live with
+`find --flow` lists the flow's screens with their states, the state kinds the
+flow has, and `nextScreen`: where a new screen can go, right of the flow's last
+screen in the section's coordinates, with the usual gap and size.
+`fitsInSection: false` means the section must grow to hold it.
+
+List the states each screen of a flow still lacks:
+
+```sh
+$KK kkdesign_screens gaps --project "$PROJECT" --flow "login" --task "$TASK_ID"
+```
+
+Screens are grouped by name without the state part (`Login · Error` and
+`Login · Loading` are both `Login`). Without `--task`, the required states are
+loading, empty and error from the [state checklist](design.md#state-checklist);
+`--task` uses the task's `states.required` minus `states.notApplicable`, and
+`--require loading,success` names them directly. Frames with no content are
+listed as `placeholders`. A missing state is a question for the task or the
+user, not a verdict, and a state drawn inside a frame without its own name is
+not seen.
+
+After designing new screens, keep the index current without scanning the whole
+page: save `get_metadata` of the flow's section and pass it to `index`. A known
+section is put back under its page and parent sections, and screens of that
+section that are gone become `missing`. `kkdesign_task handoff` lists created
+node IDs the index does not have yet under `screenIndex`.
+
+The index is only as fresh as its last scan: read a node live with
 `get_metadata` before relying on it, and re-index when it is gone.
 
 ## Without the MCP server
