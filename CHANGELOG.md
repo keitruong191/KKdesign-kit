@@ -6,7 +6,8 @@
   Codex in the ChatGPT desktop app and Claude Desktop (Code tab, Cowork, Chat).
   Codex in the ChatGPT app was checked on macOS: the CLI install appears in
   **Plugins**, and the menu and doctor run in a chat. See
-  `docs/verification/desktop-apps.md`.
+  `docs/verification/desktop-apps.md`. The Claude Desktop Code tab was checked
+  too: the 0.8.0 menu rendered in a local session.
 
 ## 0.8.0 — Index screens and flows
 
