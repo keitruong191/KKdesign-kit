@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kkdesign-kit.local/schemas/code-index.schema.json",
+  "title": "KKdesign-kit code index",
+  "description": "Optional index of the design tokens an app codebase declares, built by kkdesign_code from static reads of token files (CSS custom properties, SCSS/Less variables, iOS asset-catalog colors, Android color and dimen resources). It is kept apart from the DS source registry and compared with it by kkdesign_code drift. Coverage is always partial.",
+  "type": "object",
+  "required": ["kind", "schemaVersion", "roots", "tokens"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {"type": "string"},
+    "kind": {"const": "code-index"},
+    "schemaVersion": {"const": "1.0.0"},
+    "roots": {"type": "array", "items": {"$ref": "#/$defs/root"}},
+    "tokens": {"type": "array", "items": {"$ref": "#/$defs/codeToken"}}
+  },
+  "$defs": {
+    "platform": {"enum": ["web", "ios", "android"]},
+    "root": {
+      "type": "object",
+      "required": ["path", "platform", "include", "exclude", "indexedAt", "contentHash", "files", "coverage", "limitations"],
+      "additionalProperties": false,
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "platform": {"$ref": "#/$defs/platform"},
+        "include": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "exclude": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "indexedAt": {"type": "string", "format": "date"},
+        "contentHash": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+        "files": {"type": "integer", "minimum": 0},
+        "coverage": {
+          "type": "object",
+          "required": ["tokens"],
+          "additionalProperties": false,
+          "properties": {"tokens": {"const": "partial"}}
+        },
+        "limitations": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "value": {"type": "string", "pattern": "^(#[0-9a-f]{6}([0-9a-f]{2})?|-?[0-9.]+(px|rem|dp|pt|sp))$"},
+    "codeToken": {
+      "type": "object",
+      "required": ["id", "root", "name", "type", "value", "file", "line"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "root": {"type": "string", "minLength": 1},
+        "name": {"type": "string", "minLength": 1},
+        "type": {"enum": ["color", "dimension"]},
+        "value": {"$ref": "#/$defs/value"},
+        "modes": {"type": "object", "additionalProperties": {"$ref": "#/$defs/value"}},
+        "aliasOf": {"type": "string", "minLength": 1},
+        "onlyMode": {"type": "string", "minLength": 1},
+        "file": {"type": "string", "minLength": 1},
+        "line": {"type": ["integer", "null"], "minimum": 1}
+      }
+    }
+  }
+}

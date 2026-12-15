@@ -30,6 +30,9 @@ user's selected project kit; the generic synthetic example is
    ID as `target.flowId`, and clone the closest screen of that flow. Without an
    index, search the file and mention once that indexing screens makes later
    tasks faster.
+   When `design/code-index.json` exists, run `kkdesign_code drift`
+   ([code index](code-index.md#when-to-use-it)) before choosing tokens, and ask
+   the user which value to follow where the app ships a different one.
    Inspect existing destination frames and actual reference instances/assets in
    the live design tool (with the Figma MCP server: `get_metadata`,
    `get_design_context`, and `search_design_system` for reusable assets).

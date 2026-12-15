@@ -9,6 +9,31 @@
   `docs/verification/desktop-apps.md`. The Claude Desktop Code tab was checked
   too: the 0.8.0 menu rendered in a local session.
 
+## 0.9.0 — See where the app drifts from the DS (unreleased)
+
+A new feature, so the middle number goes up. First phase of
+[issue #61](https://github.com/keitruong191/kkdesign-kit/issues/61).
+
+- **Code index (optional).** The new `kkdesign_code` helper reads the tokens
+  your app's code declares and keeps them in `design/code-index.json`: CSS
+  custom properties and SCSS/Less variables on the web, asset-catalog colors on
+  iOS, and `colors.xml`/`dimens.xml` on Android, with dark values as mode
+  `dark`. Nothing is run or built; files are read as text. The index is kept
+  apart from `design/sources.json`, so the DS stays the reference.
+- **Drift report.** `kkdesign_code drift` compares the code with the DS and
+  lists tokens with the same name but another value, the same value under
+  another name, values the DS does not have, and DS tokens the code never
+  uses. `TextPrimary`, `text_primary` and `--color-text-primary` count as the
+  same name as `color.text.primary`.
+- **Where it shows up.** `init` asks once whether to index the code (default
+  no); `refresh` offers to rerun it and shows the drift next to the plan
+  report; `design` checks the drift before choosing tokens. `kkdesign_project
+  validate` checks the index when it exists, and the agent pointer block
+  mentions it.
+- **Not yet.** Swift/SwiftUI and Kotlin/Compose code, JS/TS theme objects,
+  component lists and conformance checks on `.swift`/`.kt` files come in the
+  next phases. Each root says what it could not read.
+
 ## 0.8.0 — Index screens and flows
 
 A new feature, so the middle number goes up. Install commands use the release

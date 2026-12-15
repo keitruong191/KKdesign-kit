@@ -26,7 +26,7 @@ not disposable generated output. A conflicting existing kit is not overwritten
 just because a command is called `init`.
 
 Generated kit contents include the entry DESIGN.md, `design/sources.json`, the
-six contract schemas, canonical lessons/index, a pending task template and
+seven contract schemas, canonical lessons/index, a pending task template and
 scoped profile drafts. Plans and recovery state live in `.kkdesign-kit/project/`
 outside skill discovery. Keep this project state private alongside its source
 snapshots. Do not publish it in the portable skill package.

@@ -25,13 +25,16 @@ STATUS = {'confirmed', 'observed', 'inferred', 'open', 'superseded'}
 # Agent instruction files that may carry a consented pointer to PRODUCT.md/DESIGN.md.
 POINTER_FILES = ('AGENTS.md', 'CLAUDE.md')
 PROJECT_SCHEMAS = ('task.schema.json', 'task-evidence.schema.json', 'lesson-index.schema.json',
-                   'product-profile.schema.json', 'source-registry.schema.json', 'screen-index.schema.json')
+                   'product-profile.schema.json', 'source-registry.schema.json', 'screen-index.schema.json',
+                   'code-index.schema.json')
 POINTER_START = '<!-- kkdesign-kit:pointer:start -->'
 POINTER_END = '<!-- kkdesign-kit:pointer:end -->'
 POINTER_BLOCK = (POINTER_START + '\n## Design context\n\n'
                  'Before UI or design work, read [PRODUCT.md](PRODUCT.md) and [DESIGN.md](DESIGN.md).\n'
                  'If design/screens.json exists, find existing flows and reference screens with '
                  '`kkdesign_screens find` before searching the design file.\n'
+                 'If design/code-index.json exists, run `kkdesign_code drift` before choosing tokens, '
+                 'so new designs match what the app ships.\n'
                  'KKdesign-kit `refresh` updates this block; edit outside the markers.\n' + POINTER_END + '\n')
 
 
@@ -1299,7 +1302,32 @@ def validate_project(project):
         result['screenIndexErrors'] = screen_errors
         result['errors'].extend('screen index: ' + e for e in screen_errors)
         result['status'] = 'fail' if result['errors'] else 'pass'
+    code_path = design / 'code-index.json'
+    if code_path.exists() or code_path.is_symlink():
+        code_errors = validate_code_index(project)
+        result['codeIndexErrors'] = code_errors
+        result['errors'].extend('code index: ' + e for e in code_errors)
+        result['status'] = 'fail' if result['errors'] else 'pass'
     return result
+
+
+def validate_code_index(project):
+    """Errors in the optional design/code-index.json (schema plus id and root checks)."""
+    project = Path(project).absolute()
+    path = project / 'design' / 'code-index.json'
+    try:
+        _no_symlink(path, project)
+        if not path.is_file():
+            return ['design/code-index.json is missing']
+        from kkdesign_core import schema_errors
+        from kkdesign_code import validate_index
+        index = load(path)
+        schema_path = ROOT / 'schemas/code-index.schema.json'
+        errors = schema_errors(index, schema_path) if schema_path.is_file() else ['Bundled code-index.schema.json is missing']
+        errors.extend(validate_index(index))
+        return errors
+    except Exception as exc:
+        return [str(exc)]
 
 
 def validate_screen_index(project):
