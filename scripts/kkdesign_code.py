@@ -1249,7 +1249,9 @@ def drift(index, registry, rem_base=16.0, decisions=None, exclude=(), prefixes=(
     for root in index.get('roots', []):
         limitations.extend(root['path'] + ': ' + note for note in root.get('limitations', []))
     if not ds:
-        limitations.append('The registry has no color or dimension token with a readable value')
+        limitations.append('The registry has no color or dimension token with a readable value; when its tokens '
+                           'are Figma variable snapshots, convert them with kkdesign_sources figma-to-dtcg and '
+                           'scan the result as a local source')
     if any(token.get('modes') for token in index.get('tokens', [])) and not (ds_labels - {'default'}):
         limitations.append('Code has dark values but the registry has no modes; each code value is compared '
                            'with every value of the matched DS token')

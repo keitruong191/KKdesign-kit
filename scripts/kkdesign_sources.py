@@ -232,8 +232,12 @@ def _note(label, values):
     return label + ' (' + str(len(values)) + '): ' + shown
 
 
-def _dtcg_tokens(value):
-    """Flatten a DTCG 2025.10 document to (identity, name, token data) rows plus notes."""
+def _dtcg_tokens(value, fallback_types=None):
+    """Flatten a DTCG 2025.10 document to (identity, name, token data) rows plus notes.
+
+    ``fallback_types`` (identity -> $type) is used last, for a resolver context that
+    replaces a base token's value without repeating the type the base token had.
+    """
     if not isinstance(value, dict):
         raise ValueError('DTCG token document must be a JSON object')
     if _is_token(value):
@@ -290,7 +294,7 @@ def _dtcg_tokens(value):
         if row['explicit'] and target_type and row['explicit'] != target_type:
             raise ValueError('DTCG alias type mismatch: ' + identity + ' (' + row['explicit'] + ') -> '
                              + target + ' (' + target_type + ')')
-        return row['explicit'] or target_type or row['inherited']
+        return row['explicit'] or target_type or row['inherited'] or (fallback_types or {}).get(identity)
 
     for identity in rows:
         data = rows[identity]['data']
@@ -460,7 +464,8 @@ def _resolver_assets(raw, read, source_id):
         if 'default' not in modifier:
             without_default.append(name)
         for context in modifier['contexts']:
-            rows, context_notes = _dtcg_tokens(resolve({name: context}))
+            rows, context_notes = _dtcg_tokens(resolve({name: context}),
+                                               {identity: data.get('$type') for identity, data in base.items()})
             notes.extend(note for note in context_notes if note not in notes)
             changed = {identity: data for identity, _, data in rows if base.get(identity) != data}
             assets['modes'].append(_asset('modes', name + '/' + context, context, source_id, {
@@ -593,6 +598,273 @@ def export_dtcg(registry):
                     'resolutionOrder': [{'$ref': '#/sets/base'}] + [
                         {'$ref': '#/modifiers/' + name.replace('~', '~0').replace('/', '~1')} for name in modifiers]}
     return tokens, resolver, skipped
+
+
+# ---------------------------------------------------------------- Figma variables -> DTCG
+
+FIGMA_EXTENSION = 'com.kkdesign.figma'
+_SUFFIX = re.compile(r'\s*\([^()]*\)$')
+
+
+def _figma_snapshot(asset):
+    """The Figma variable or mode fields of a registry asset: kit-native data or records[].snapshot."""
+    data = asset.get('data') if isinstance(asset.get('data'), dict) else {}
+    for record in data.get('records') or []:
+        if isinstance(record, dict) and isinstance(record.get('snapshot'), dict):
+            return record['snapshot']
+    return data
+
+
+def _figma_collections(registry):
+    """Collections by id: name, ordered [(mode id, mode name)] and the default mode id."""
+    collections = {}
+    for asset in registry.get('assets', {}).get('modes', []):
+        if not isinstance(asset, dict):
+            continue
+        snap = _figma_snapshot(asset)
+        collection = snap.get('collection') if isinstance(snap.get('collection'), dict) else None
+        if collection and isinstance(collection.get('id'), str):
+            entry = collections.setdefault(collection['id'], {
+                'name': collection.get('name'), 'default': collection.get('defaultModeId'),
+                'modes': [(mode.get('modeId'), mode.get('name')) for mode in collection.get('modes', [])
+                          if isinstance(mode, dict) and isinstance(mode.get('modeId'), str)]})
+            continue
+        if isinstance(snap.get('collectionId'), str) and isinstance(snap.get('modeId'), str):
+            entry = collections.setdefault(snap['collectionId'], {'name': None, 'default': None, 'modes': []})
+            if snap['modeId'] not in [mode for mode, _ in entry['modes']]:
+                entry['modes'].append((snap['modeId'], asset.get('name') or snap['modeId']))
+    for entry in collections.values():
+        if entry['default'] not in [mode for mode, _ in entry['modes']] and entry['modes']:
+            entry['default'] = entry['modes'][0][0]
+    return collections
+
+
+def _slug(text):
+    text = re.sub(r'(?i)\s+mode$', '', str(text or '').strip())
+    return re.sub(r'[^a-z0-9]+', '-', text.lower()).strip('-') or 'mode'
+
+
+def _figma_color(value, alpha=None):
+    """DTCG 2025.10 sRGB color from Figma {r, g, b, a} (0-1 channels)."""
+    if not isinstance(value, dict) or not all(isinstance(value.get(key), (int, float)) for key in 'rgb'):
+        return None
+    channels = [min(1.0, max(0.0, float(value[key]))) for key in 'rgb']
+    color = {'colorSpace': 'srgb', 'components': [round(channel, 6) for channel in channels],
+             'hex': '#' + ''.join('%02X' % int(round(channel * 255)) for channel in channels)}
+    opacity = float(value.get('a', 1)) if alpha is None else alpha
+    if opacity < 0.9995:
+        color['alpha'] = round(opacity, 4)
+    return color
+
+
+def _figma_type(variable):
+    """DTCG $type for a Figma variable, or None when it has no DTCG form."""
+    kind, scopes = variable.get('resolvedType'), set(variable.get('scopes') or [])
+    if kind == 'COLOR':
+        return 'color'
+    if kind == 'FLOAT':
+        if 'FONT_WEIGHT' in scopes:
+            return 'fontWeight'
+        if scopes and scopes <= {'OPACITY'}:
+            return 'number'
+        return 'dimension'
+    if kind == 'STRING' and scopes & {'FONT_FAMILY'}:
+        return 'fontFamily'
+    return None
+
+
+def _figma_paths(variables):
+    """DTCG paths by variable id: names split on "/", a trailing "(...)" dropped unless that collides,
+    and a token that is also a group moved to $root."""
+    raw = {}
+    for variable in variables:
+        parts = [re.sub(r'[{}.]', '-', part.strip()).lstrip('$') or '-' for part in variable['name'].split('/')]
+        raw[variable['id']] = parts
+    stripped = {identity: [_SUFFIX.sub('', part) or part for part in parts] for identity, parts in raw.items()}
+    counts = {}
+    for parts in stripped.values():
+        counts[tuple(parts)] = counts.get(tuple(parts), 0) + 1
+    originals = {tuple(parts) for parts in raw.values()}
+    paths = {}
+    for identity, parts in raw.items():
+        short = stripped[identity]
+        clash = counts[tuple(short)] > 1 or (short != parts and tuple(short) in originals)
+        paths[identity] = parts if clash else short
+    prefixes = {tuple(parts[:end]) for parts in paths.values() for end in range(1, len(parts))}
+    return {identity: parts + ['$root'] if tuple(parts) in prefixes else parts
+            for identity, parts in paths.items()}
+
+
+def figma_to_dtcg(registry):
+    """Figma variables of a registry as DTCG 2025.10: (tokens, resolver, contexts, skipped).
+
+    Reads kit-native Figma variable data and ``data.records[].snapshot`` variable snapshots.
+    The default mode of each collection is the base value; every other mode of a
+    multi-mode collection is a resolver modifier context (``theme`` for light/dark,
+    else the collection name) holding the tokens that differ there. Aliases become
+    ``{path}``; an alias to a remote copy of a local variable points at the local one;
+    an alias with an opacity (no DTCG form) becomes its resolved color. The variable id,
+    name and collection are kept in ``$extensions.com.kkdesign.figma``. Deterministic.
+    """
+    assets = registry.get('assets') if isinstance(registry, dict) else None
+    if not isinstance(assets, dict) or not isinstance(assets.get('tokens'), list):
+        raise ValueError('Registry needs assets.tokens')
+    skipped, variables = [], []
+    for asset in assets['tokens']:
+        snap = _figma_snapshot(asset) if isinstance(asset, dict) else {}
+        if not isinstance(snap.get('valuesByMode'), dict) or not snap.get('resolvedType'):
+            if isinstance(asset, dict) and asset.get('id'):
+                skipped.append({'id': asset['id'], 'reason': 'not a Figma variable'})
+            continue
+        variables.append(dict(snap, id=str(snap.get('id') or asset['id']),
+                              name=str(snap.get('name') or asset.get('name') or asset['id'])))
+    local_names = {variable['name']: variable['id'] for variable in variables if not variable.get('remote')}
+    redirect, kept = {}, []
+    for variable in variables:
+        if variable.get('remote') and variable['name'] in local_names:
+            redirect[variable['id']] = local_names[variable['name']]
+            skipped.append({'id': variable['id'], 'name': variable['name'],
+                            'reason': 'remote duplicate of a local variable'})
+        elif _figma_type(variable) is None:
+            skipped.append({'id': variable['id'], 'name': variable['name'],
+                            'reason': variable.get('resolvedType', '?') + ' variable with no DTCG type'})
+        else:
+            kept.append(variable)
+    by_id = {variable['id']: variable for variable in kept}
+    paths = _figma_paths(kept)
+    collections = _figma_collections(registry)
+
+    def default_mode(variable):
+        modes = list(variable['valuesByMode'])
+        collection = collections.get(variable.get('variableCollectionId'))
+        if collection and collection['default'] in variable['valuesByMode']:
+            return collection['default']
+        return modes[0] if modes else None
+
+    def plain(variable, kind, mode, seen=()):
+        """A concrete DTCG value for one mode, following aliases (for alias + opacity)."""
+        resolved = (variable.get('resolvedValuesByMode') or {}).get(mode)
+        if resolved is not None:
+            return literal(kind, resolved)
+        value = variable['valuesByMode'].get(mode)
+        if isinstance(value, dict) and value.get('type') == 'VARIABLE_ALIAS':
+            target = by_id.get(redirect.get(value.get('id'), value.get('id')))
+            if target is None or target['id'] in seen:
+                return None
+            return plain(target, kind, default_mode(target) if mode not in target['valuesByMode'] else mode,
+                         seen + (target['id'],))
+        return literal(kind, value)
+
+    def literal(kind, value):
+        if kind == 'color':
+            return _figma_color(value)
+        if kind in ('dimension', 'number', 'fontWeight'):
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                return None
+            number = int(value) if float(value).is_integer() else value
+            return {'value': number, 'unit': 'px'} if kind == 'dimension' else number
+        return value if isinstance(value, str) else None
+
+    def token_value(variable, kind, mode):
+        value = variable['valuesByMode'].get(mode)
+        if isinstance(value, dict) and value.get('type') == 'VARIABLE_ALIAS':
+            target = redirect.get(value.get('id'), value.get('id'))
+            if target in paths:
+                return '{' + '.'.join(paths[target]) + '}'
+            return plain(variable, kind, mode)
+        if isinstance(value, dict) and isinstance(value.get('color'), dict) and 'opacity' in value:
+            resolved = (variable.get('resolvedValuesByMode') or {}).get(mode)
+            if resolved is not None:
+                return literal(kind, resolved)
+            base = plain(dict(variable, valuesByMode={mode: value['color']}, resolvedValuesByMode={}), kind, mode)
+            if base is not None and isinstance(value['opacity'], (int, float)):
+                base = dict(base, alpha=round(value['opacity'] / 100, 4))
+                if base['alpha'] >= 0.9995:
+                    base.pop('alpha')
+            return base
+        return literal(kind, value)
+
+    rows, contexts, modifier_names = [], {}, {}
+    for variable in kept:
+        kind = _figma_type(variable)
+        mode = default_mode(variable)
+        value = token_value(variable, kind, mode)
+        if value is None:
+            skipped.append({'id': variable['id'], 'name': variable['name'], 'reason': 'value not readable'})
+            continue
+        data = {'$type': kind, '$value': value}
+        if isinstance(variable.get('description'), str) and variable['description'].strip():
+            data['$description'] = variable['description'].strip()
+        data['$extensions'] = {FIGMA_EXTENSION: {key: variable[field] for key, field in (
+            ('variableId', 'id'), ('name', 'name'), ('collectionId', 'variableCollectionId')) if variable.get(field)}}
+        identity = '.'.join(paths[variable['id']])
+        rows.append((identity, data))
+        collection_id = variable.get('variableCollectionId')
+        collection = collections.get(collection_id) or {'name': None, 'modes': [], 'default': mode}
+        mode_names = dict(collection['modes'])
+        others = [other for other in variable['valuesByMode'] if other != mode]
+        if not others:
+            continue
+        if collection_id not in modifier_names:
+            labels = [_slug(mode_names.get(other, other)) for other in variable['valuesByMode']]
+            name = 'theme' if {'light', 'dark'} & set(labels) else _slug(collection['name'] or collection_id)
+            while name in modifier_names.values():
+                name += '-2'
+            modifier_names[collection_id] = name
+        modifier = modifier_names[collection_id]
+        contexts.setdefault((modifier, _slug(mode_names.get(mode, mode))), [])
+        for other in others:
+            other_value = token_value(variable, kind, other)
+            entry = contexts.setdefault((modifier, _slug(mode_names.get(other, other))), [])
+            if other_value is not None and other_value != value:
+                entry.append((identity, {'$type': kind, '$value': other_value}))
+    tokens = _nest_tokens(rows, skipped)
+    tokens['$description'] = 'Converted from Figma variables by kkdesign_sources figma-to-dtcg.'
+    context_files = {}
+    modifiers = {}
+    defaults = {modifier_names[collection_id]: _slug(dict(collections.get(collection_id, {}).get('modes', [])).get(
+        collections.get(collection_id, {}).get('default'), collections.get(collection_id, {}).get('default')))
+        for collection_id in modifier_names}
+    for (modifier, context), entries in sorted(contexts.items()):
+        file_name = 'contexts/' + modifier + '-' + context + '.json'
+        context_files[file_name] = _nest_tokens(entries, skipped)
+        entry = modifiers.setdefault(modifier, {'contexts': {}})
+        entry['contexts'][context] = [{'$ref': file_name}]
+        if defaults.get(modifier) == context:
+            entry['default'] = context
+    resolver = None
+    if modifiers:
+        resolver = {'version': RESOLVER_VERSION, 'sets': {'base': {'sources': [{'$ref': 'tokens.json'}]}},
+                    'modifiers': modifiers,
+                    'resolutionOrder': [{'$ref': '#/sets/base'}] + [
+                        {'$ref': '#/modifiers/' + name.replace('~', '~0').replace('/', '~1')}
+                        for name in sorted(modifiers)]}
+    return tokens, resolver, context_files, skipped
+
+
+def _leaf_tokens(node):
+    for key, child in node.items():
+        if isinstance(child, dict):
+            if _is_token(child):
+                yield key
+            else:
+                yield from _leaf_tokens(child)
+
+
+def _write_new(out, documents):
+    """Write JSON documents under out (relative names); refuse before writing if any exists."""
+    for name, _ in documents:
+        target = out / name
+        if target.exists() or target.is_symlink():
+            raise ValueError('Refusing to overwrite ' + name + ' in the output directory')
+    written = []
+    for name, document in documents:
+        target = out / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with target.open('x', encoding='utf-8') as handle:
+            handle.write(json.dumps(document, ensure_ascii=False, indent=2) + '\n')
+        written.append(name)
+    return written
 
 
 def _coverage(assets, declared=None):
@@ -1340,8 +1612,24 @@ def main(argv=None):
                                                   '(plus tokens.resolver.json for modifier modes)')
     export.add_argument('--registry', required=True, help='source registry JSON, such as design/sources.json')
     export.add_argument('--out', required=True, help='directory for the files; existing files are never overwritten')
+    figma = sub.add_parser('figma-to-dtcg', help='Convert the Figma variables of a registry to DTCG 2025.10 '
+                                                  'tokens.json, tokens.resolver.json and contexts/')
+    figma.add_argument('--registry', required=True, help='registry JSON holding Figma variables (kit data or '
+                                                         'data.records[].snapshot)')
+    figma.add_argument('--out', required=True, help='directory for the files; existing files are never overwritten')
     args = parser.parse_args(argv)
     try:
+        if args.command == 'figma-to-dtcg':
+            tokens, resolver, contexts, skipped = figma_to_dtcg(_load_json(args.registry, 'registry'))
+            documents = [('tokens.json', tokens)] + ([(RESOLVER_FILE, resolver)] if resolver else []) + \
+                sorted(contexts.items())
+            written = _write_new(Path(args.out), documents)
+            print(json.dumps({'status': 'written', 'files': written,
+                              'tokens': sum(1 for _ in _leaf_tokens(tokens)), 'skipped': skipped,
+                              'next': 'Declare ' + args.out + ' as a local source (tokens.resolver.json) in '
+                                      'design/sources.json, then scan.'},
+                             ensure_ascii=False, indent=2))
+            return 0
         if args.command == 'export-dtcg':
             tokens, resolver, skipped = export_dtcg(_load_json(args.registry, 'source registry'))
             out = Path(args.out)

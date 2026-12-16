@@ -121,6 +121,11 @@ Two keys of `design/conformance.json` tune the report, both optional:
   to leave out, for constants that are not UI values. `summary.excluded` counts
   them.
 
+When `summary.dsTokens` is 0 because the registry holds Figma variable
+snapshots the drift cannot read, convert them with `kkdesign_sources
+figma-to-dtcg` ([source adapters](../docs/source-adapters.md)) and scan the
+result as a local source.
+
 `nameDiffers`, `dsUnused` and `componentDsUnused` are hints, not verdicts,
 because the index is partial. Components are compared by name only, not by
 look or props. Do not rename tokens, change the DS or edit code from this report

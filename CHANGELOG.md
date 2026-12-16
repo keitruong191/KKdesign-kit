@@ -25,6 +25,17 @@ from a first real run of `drift` on two Swift apps.
   (`func spacing(_ t: SpacingToken) -> CGFloat { switch t { case .md: 12 } }`)
   now land in the index. `.neutral900` is looked up the way Swift does: in the
   same type, then in the declared type (`Color.neutral900`).
+- **Figma variables to DTCG.** `kkdesign_sources figma-to-dtcg --registry FILE
+  --out DIR` turns Figma variables (the kit's own capture data or
+  `data.records[].snapshot` snapshots) into a DTCG source with a resolver:
+  light/dark becomes the `theme` modifier, other mode sets their own
+  modifier, aliases become `{path}`, an alias to a remote copy points at the
+  local variable, and an alias with an opacity becomes its resolved color.
+  Scan the result as a local source and `drift` sees the DS tokens and their
+  dark values. `drift` points at the command when it finds no readable DS
+  token.
+- **Resolver context files can leave out `$type`.** A context token that only
+  changes `$value` keeps the type of the same token in the base set.
 
 ## 0.9.2 — Read Swift, Compose and JS themes, and list components
 
