@@ -15,14 +15,18 @@ Phase 1 reads design tokens from well-structured files only:
   ``values-night`` as mode ``dark``.
 
 ``index`` scans the given roots (or the stored ones) and writes only with ``--write``.
-``drift`` compares the index with the registry and prints a report; it never writes.
-``validate`` checks the index file.
+``drift`` compares the index with the registry, mode by mode, and prints a report; with
+``--html`` it also rebuilds ``design/code-drift.html``, the comparison table.
+``decide`` records which side the user says wins for one drifting token in
+``design/drift-decisions.json`` (with ``--write``). Nothing here edits code or the DS.
+``validate`` checks the index and the decisions.
 """
 
 import argparse
 from datetime import date
 import fnmatch
 import hashlib
+import html
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -39,7 +43,13 @@ from kkdesign_conform import (ConformError, _hex_color, _length_px, _token_color
                               _token_values, load_config, load_registry, normalize_color)
 
 INDEX_PATH = 'design/code-index.json'
+DECISIONS_PATH = 'design/drift-decisions.json'
+HTML_PATH = 'design/code-drift.html'
 SCHEMA_VERSION = '1.0.0'
+DECISIONS_SCHEMA_VERSION = '1.0.0'
+CHOICES = ('code', 'ds', 'intentional')
+STATES = ('open', 'decided', 'stale', 'resolved', 'gone')
+DECISION_FIELDS = ('code', 'ds', 'mode', 'choice', 'codeValues', 'dsValues', 'reason', 'decidedAt')
 PLATFORMS = ('web', 'ios', 'android')
 MAX_FILE_BYTES = 2 * 1024 * 1024
 MAX_FILES = 50000
@@ -618,35 +628,78 @@ def _ds_kind(token):
     return None
 
 
+def mode_label(name):
+    """Common mode label for code and DS modes: 'default', 'dark', or the lower-cased name."""
+    text = ' '.join(str(name or '').lower().split())
+    if _DARK.search(text):
+        return 'dark'
+    if not text or re.search(r'(?<![a-z])(light|default|base)(?![a-z])', text):
+        return 'default'
+    return text
+
+
+def _registry_modes(registry):
+    """Figma mode names by mode id, and per-mode token overrides (resolver modifier contexts)."""
+    names, overrides = {}, {}
+    for mode in registry.get('assets', {}).get('modes', []):
+        if not isinstance(mode, dict):
+            continue
+        data = mode.get('data') if isinstance(mode.get('data'), dict) else {}
+        if isinstance(data.get('modeId'), str):
+            names[data['modeId']] = mode.get('name') or data['modeId']
+        if isinstance(data.get('tokens'), dict):
+            label = mode_label(data.get('context') or mode.get('name') or mode.get('id'))
+            for identifier, token_data in data['tokens'].items():
+                overrides.setdefault(identifier, []).append((label, token_data))
+    return names, overrides
+
+
+def _raw_by_mode(row, by_id, mode_names, overrides):
+    """Raw values of a DS token by mode label, following aliases."""
+    data = row.get('data') if isinstance(row.get('data'), dict) else {}
+    raw = {}
+
+    def add(label, value):
+        raw.setdefault(label, []).extend(_token_values({'data': {'$value': value}}, by_id, (row.get('id'),)))
+
+    for key in ('$value', 'resolvedValue'):
+        if key in data:
+            add('default', data[key])
+    by_mode = data.get('valuesByMode')
+    if isinstance(by_mode, dict):
+        for mode_id, value in by_mode.items():
+            add('default' if len(by_mode) == 1 else mode_label(mode_names.get(mode_id, mode_id)), value)
+    for label, token_data in overrides.get(row.get('id'), []):
+        raw.setdefault(label, []).extend(_token_values({'id': row.get('id'), 'data': token_data}, by_id))
+    return raw
+
+
 def ds_tokens(registry, rem_base):
-    """DS color and dimension tokens with every concrete value they take in any mode."""
+    """DS color and dimension tokens with their values by mode and every value they take in any mode."""
     tokens = [row for row in registry.get('assets', {}).get('tokens', []) if isinstance(row, dict)]
     by_id = {row.get('id'): row for row in tokens}
-    extra = {}
-    for mode in registry.get('assets', {}).get('modes', []):
-        data = mode.get('data') if isinstance(mode, dict) else None
-        if isinstance(data, dict) and isinstance(data.get('tokens'), dict):
-            for identifier, token_data in data['tokens'].items():
-                extra.setdefault(identifier, []).append({'id': identifier, 'data': token_data})
+    mode_names, overrides = _registry_modes(registry)
     result = []
     for row in tokens:
         declared = _ds_kind(row)
-        raw = _token_values(row, by_id)
-        for variant in extra.get(row.get('id'), []):
-            raw.extend(_token_values(variant, by_id))
-        colors = [color for color in (_token_color(value) for value in raw) if color]
-        lengths = []
+        raw = _raw_by_mode(row, by_id, mode_names, overrides)
+        colors = {label: sorted(set(c for c in (_token_color(v) for v in values) if c)) for label, values in raw.items()}
+        lengths = {}
         if declared != 'color':
             unitless = declared == 'dimension'
-            lengths = [px for px in (_length_px(value, rem_base, unitless) for value in raw) if px is not None]
-        if colors and declared in (None, 'color'):
-            kind, values = 'color', sorted(set(colors))
-        elif lengths and declared in (None, 'dimension') and not re.search(r'opacity|weight|z-?index|line-?height',
-                                                                              str(row.get('id')), re.I):
-            kind, values = 'dimension', sorted(set(lengths))
+            lengths = {label: sorted(set(px for px in (_length_px(v, rem_base, unitless) for v in values) if px is not None))
+                       for label, values in raw.items()}
+        if any(colors.values()) and declared in (None, 'color'):
+            kind, by_mode = 'color', colors
+        elif any(lengths.values()) and declared in (None, 'dimension') and not re.search(
+                r'opacity|weight|z-?index|line-?height', str(row.get('id')), re.I):
+            kind, by_mode = 'dimension', lengths
         else:
             continue
+        by_mode = {label: values for label, values in by_mode.items() if values}
+        values = sorted(set(value for values in by_mode.values() for value in values))
         result.append({'id': row['id'], 'name': row.get('name', row['id']), 'kind': kind, 'values': values,
+                       'byMode': by_mode,
                        'keys': {name_key(str(row['id'])), name_key(str(row.get('name', '')))} - {''}})
     return result
 
@@ -658,13 +711,90 @@ def _code_values(token, rem_base):
     return [value for value in (dimension_px(item, rem_base) for item in raw) if value is not None]
 
 
+def _code_by_mode(token, rem_base):
+    """Normalized code values by mode label, default first."""
+    pairs = [(token.get('onlyMode', 'default'), token['value'])] + sorted((token.get('modes') or {}).items())
+    result = []
+    for mode, raw in pairs:
+        value = normalize_color(raw) if token['type'] == 'color' else dimension_px(raw, rem_base)
+        if value is not None:
+            result.append((mode_label(mode), value))
+    return result
+
+
 def _shown(kind, values):
     return [value if kind == 'color' else _format_number(value) + 'px' for value in values]
 
 
-def drift(index, registry, rem_base=16.0):
-    """Compare indexed code tokens with registry tokens. Read-only."""
+def _lab(color):
+    """CIE L*a*b* (D65) of a #rrggbb[aa] color; alpha is ignored."""
+    def linear(channel):
+        channel /= 255.0
+        return channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4
+    red, green, blue = (linear(part) for part in _channels(color)[:3])
+    x = (0.4124 * red + 0.3576 * green + 0.1805 * blue) / 0.95047
+    y = 0.2126 * red + 0.7152 * green + 0.0722 * blue
+    z = (0.0193 * red + 0.1192 * green + 0.9505 * blue) / 1.08883
+
+    def f(t):
+        return t ** (1.0 / 3) if t > 216.0 / 24389 else (24389.0 / 27 * t + 16) / 116
+    fx, fy, fz = f(x), f(y), f(z)
+    return 116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)
+
+
+def delta_e(first, second):
+    """CIE76 color difference."""
+    return sum((a - b) ** 2 for a, b in zip(_lab(first), _lab(second))) ** 0.5
+
+
+def describe_delta(kind, code_value, ds_values):
+    """Difference between a code value and the closest DS value, in words."""
+    if not ds_values:
+        return None
+    if kind == 'color':
+        closest = min(ds_values, key=lambda value: delta_e(code_value, value))
+        distance = delta_e(code_value, closest)
+        level = 'barely visible' if distance < 2 else ('visible' if distance <= 10 else 'clearly different')
+        text = 'ΔE %.1f (%s)' % (distance, level)
+        alpha_code, alpha_ds = _channels(code_value)[3], _channels(closest)[3]
+        if abs(alpha_code - alpha_ds) > COLOR_TOLERANCE:
+            text += ', alpha %d%% vs %d%%' % (round(alpha_code / 2.55), round(alpha_ds / 2.55))
+        return text
+    closest = min(ds_values, key=lambda value: abs(code_value - value))
+    return '%+gpx' % round(code_value - closest, 4)
+
+
+def _compare_modes(kind, code_modes, named, ds_labels):
+    """Pair each code mode with the matched DS tokens' values in the same mode."""
+    rows = []
+    for mode, value in code_modes:
+        pool, note = [], None
+        for row in named:
+            if mode in row['byMode']:
+                pool.extend(row['byMode'][mode])
+            elif mode in ds_labels:  # mode exists in the DS; this token keeps its default there
+                pool.extend(row['byMode'].get('default') or row['values'])
+            else:
+                pool.extend(row['values'])
+                note = 'The DS has no %s mode; compared with every DS value' % mode
+        pool = sorted(set(pool))
+        match = any(_same(kind, value, other) for other in pool)
+        entry = {'mode': mode, 'code': _shown(kind, [value])[0], 'ds': _shown(kind, pool), 'match': match,
+                 'delta': None if match else describe_delta(kind, value, pool)}
+        if note:
+            entry['note'] = note
+        rows.append(entry)
+    return rows
+
+
+def drift(index, registry, rem_base=16.0, decisions=None):
+    """Compare indexed code tokens with registry tokens. Read-only.
+
+    With ``decisions`` (the drift-decisions document), each finding carries the user's
+    recorded choice and its state: open, decided, stale, resolved or gone.
+    """
     ds = ds_tokens(registry, rem_base)
+    ds_labels = {label for row in ds for label in row['byMode']}
     by_key = {}
     for row in ds:
         for key in row['keys']:
@@ -683,44 +813,49 @@ def drift(index, registry, rem_base=16.0):
         compared += 1
         code_kinds.add(kind)
         key = name_key(token['name'])
-        base = {'code': token['id'], 'name': token['name'], 'file': token.get('file'), 'line': token.get('line'),
-                'codeValues': _shown(kind, values)}
+        base = {'code': token['id'], 'name': token['name'], 'type': kind, 'file': token.get('file'),
+                'line': token.get('line'), 'codeValues': _shown(kind, values)}
         named = by_key.get((kind, key), [])
         if named:
             used.update(row['id'] for row in named)
-            pool = [value for row in named for value in row['values']]
-            if all(any(_same(kind, value, other) for other in pool) for value in values):
+            by_mode = _compare_modes(kind, _code_by_mode(token, rem_base), named, ds_labels)
+            if all(row['match'] for row in by_mode):
                 matched += 1
                 continue
+            pool = [value for row in named for value in row['values']]
             findings['valueMismatch'].append(dict(base, ds=[row['id'] for row in named],
-                                                  dsValues=_shown(kind, sorted(set(pool)))))
+                                                  dsValues=_shown(kind, sorted(set(pool))), byMode=by_mode))
             continue
         same_value = [row for row in ds if row['kind'] == kind and
                       any(_same(kind, values[0], other) for other in row['values'])]
         if same_value:
             used.update(row['id'] for row in same_value)
-            findings['nameDiffers'].append(dict(base, ds=[row['id'] for row in same_value][:5]))
+            findings['nameDiffers'].append(dict(base, ds=[row['id'] for row in same_value][:5],
+                                                dsValues=_shown(kind, sorted(set(
+                                                    v for row in same_value[:5] for v in row['values'])))))
         else:
             findings['codeOnly'].append(base)
     for row in ds:
         if row['kind'] in code_kinds and row['id'] not in used:
-            findings['dsUnused'].append({'ds': row['id'], 'name': row['name'], 'dsValues': _shown(row['kind'], row['values'])})
+            findings['dsUnused'].append({'ds': row['id'], 'name': row['name'], 'type': row['kind'],
+                                         'dsValues': _shown(row['kind'], row['values'])})
     limitations = []
     for root in index.get('roots', []):
         limitations.extend(root['path'] + ': ' + note for note in root.get('limitations', []))
     if not ds:
         limitations.append('The registry has no color or dimension token with a readable value')
-    if any(token.get('modes') for token in index.get('tokens', [])) and \
-            not registry.get('assets', {}).get('modes'):
+    if any(token.get('modes') for token in index.get('tokens', [])) and not (ds_labels - {'default'}):
         limitations.append('Code has dark values but the registry has no modes; each code value is compared '
                            'with every value of the matched DS token')
     counts = {key: len(value) for key, value in findings.items()}
-    return {
+    result = {
         'summary': {'codeTokens': compared, 'aliases': aliases, 'dsTokens': len(ds), 'matched': matched, **counts},
-        'findings': {key: value[:REPORT_LIMIT] for key, value in findings.items()},
+        'findings': findings,
         'limitations': limitations,
         'notes': ['Names are matched after lower-casing, splitting camelCase and . - _ / separators and dropping '
                   'prefixes such as color or theme; values are matched with a 1/255 color and 0.01px tolerance.',
+                  'Each code mode is compared with the same DS mode (byMode); a DS without that mode is compared '
+                  'with every value of the token.',
                   'nameDiffers and dsUnused are hints, not verdicts: the code index is partial. Confirm with the '
                   'user before renaming a token or treating one as unused.',
                   'Code tokens that only point to another code token (var(--x), @color/x) are counted under '
@@ -728,6 +863,177 @@ def drift(index, registry, rem_base=16.0):
                   'dp, pt and sp are compared as px (1:1); rem uses spacing.remBase of design/conformance.json '
                   'or 16.'],
     }
+    apply_decisions(result, index, ds, decisions or empty_decisions())
+    result['findings'] = {key: value[:REPORT_LIMIT] for key, value in findings.items()}
+    return result
+
+
+# ---------------------------------------------------------------- decisions
+
+def empty_decisions():
+    return {'$schema': 'schemas/drift-decisions.schema.json', 'kind': 'drift-decisions',
+            'schemaVersion': DECISIONS_SCHEMA_VERSION, 'decisions': []}
+
+
+def validate_decisions(document):
+    """Checks beyond the JSON schema: one decision per code token, DS token and mode."""
+    if not isinstance(document, dict) or document.get('kind') != 'drift-decisions':
+        return ['drift decisions must be an object with kind drift-decisions']
+    if not isinstance(document.get('decisions'), list):
+        return ['decisions must be an array']
+    errors, seen = [], set()
+    for row in document['decisions']:
+        if not isinstance(row, dict) or not isinstance(row.get('code'), str):
+            errors.append('decisions entries need a string code')
+            continue
+        key = (row['code'], row.get('ds'), row.get('mode'))
+        if key in seen:
+            errors.append('duplicate decision for %s / %s / %s' % key)
+        seen.add(key)
+        if row.get('choice') not in CHOICES:
+            errors.append('decision for %s has choice %r; use one of %s' % (row['code'], row.get('choice'),
+                                                                           ', '.join(CHOICES)))
+        if row.get('choice') == 'intentional' and not str(row.get('reason') or '').strip():
+            errors.append('decision for %s is intentional and needs a reason' % row['code'])
+    return errors
+
+
+def load_decisions(project):
+    path = Path(project) / DECISIONS_PATH
+    if path.is_symlink():
+        raise CodeIndexError(DECISIONS_PATH + ' must not be a symlink')
+    if not path.exists():
+        return empty_decisions()
+    try:
+        document = json.loads(path.read_text(encoding='utf-8'))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise CodeIndexError('Invalid ' + DECISIONS_PATH + ': ' + str(exc)) from exc
+    errors = validate_decisions(document)
+    if errors:
+        raise CodeIndexError(DECISIONS_PATH + ' is invalid: ' + '; '.join(errors))
+    return document
+
+
+def _items(findings):
+    """Decidable items: one per mismatched mode of a valueMismatch, one per nameDiffers or codeOnly row."""
+    for row in findings['valueMismatch']:
+        for entry in row['byMode']:
+            if not entry['match']:
+                yield row, entry, entry['mode'], [entry['code']], entry['ds']
+    for kind in ('nameDiffers', 'codeOnly'):
+        for row in findings[kind]:
+            yield row, None, 'all', row['codeValues'], row.get('dsValues', [])
+
+
+def _find_decision(decisions, row, mode):
+    candidates = row.get('ds') or [None]
+    for wanted in (mode, 'all'):
+        for ds_id in candidates:
+            for decision in decisions:
+                if decision['code'] == row['code'] and decision.get('ds') == ds_id and decision['mode'] == wanted:
+                    return decision
+    return None
+
+
+def apply_decisions(result, index, ds, document):
+    """Attach the user's choices and their state to the findings; list the past ones apart."""
+    decisions = document.get('decisions', [])
+    used = set()
+    counts = {state: 0 for state in STATES}
+    for row, entry, mode, code_values, ds_values in _items(result['findings']):
+        decision = _find_decision(decisions, row, mode)
+        if decision is None:
+            state = 'open'
+        else:
+            used.add(id(decision))
+            if decision['mode'] == 'all' and entry is not None:
+                same = decision['codeValues'] == row['codeValues'] and decision['dsValues'] == row['dsValues']
+            else:
+                same = decision['codeValues'] == code_values and decision['dsValues'] == ds_values
+            state = 'decided' if same else 'stale'
+        counts[state] += 1
+        target = entry if entry is not None else row
+        target['state'] = state
+        if decision is not None:
+            target['decision'] = {key: decision[key] for key in DECISION_FIELDS if key in decision}
+    for row in result['findings']['valueMismatch']:
+        states = [entry['state'] for entry in row['byMode'] if 'state' in entry]
+        row['state'] = next(state for state in ('stale', 'open', 'decided') if state in states)
+    code_ids = {token['id'] for token in index.get('tokens', [])}
+    ds_ids = {row['id'] for row in ds}
+    past = []
+    for decision in decisions:
+        if id(decision) in used:
+            continue
+        gone = decision['code'] not in code_ids or (decision.get('ds') and decision['ds'] not in ds_ids)
+        state = 'gone' if gone else 'resolved'
+        counts[state] += 1
+        past.append(dict(decision, state=state))
+    result['decisions'] = past
+    result['summary']['states'] = counts
+
+
+def _decidable(result, code_id, ds_id, mode):
+    """The finding row and the values a new decision snapshots; raises when nothing drifts there."""
+    rows = [row for kind in ('valueMismatch', 'nameDiffers', 'codeOnly') for row in result['findings'][kind]
+            if row['code'] == code_id]
+    if not rows:
+        raise CodeIndexError('No drift is reported for code token %s; only a drifting token can be decided '
+                             '(run drift to see the ids)' % code_id)
+    row = rows[0]
+    candidates = row.get('ds') or []
+    if ds_id is None:
+        if len(candidates) > 1:
+            raise CodeIndexError('Code token %s matches several DS tokens (%s); give --ds'
+                                 % (code_id, ', '.join(candidates)))
+        ds_id = candidates[0] if candidates else None
+    elif ds_id not in candidates:
+        raise CodeIndexError('DS token %s is not compared with %s in the drift report; use one of: %s'
+                             % (ds_id, code_id, ', '.join(candidates) or 'none (code only)'))
+    if mode == 'all':
+        return row, ds_id, row['codeValues'], row.get('dsValues', [])
+    entries = [entry for entry in row.get('byMode', []) if entry['mode'] == mode and not entry['match']]
+    if not entries:
+        raise CodeIndexError('Code token %s has no drift in mode %s' % (code_id, mode))
+    return row, ds_id, [entries[0]['code']], entries[0]['ds']
+
+
+def decide(document, result, code_id, ds_id=None, mode='all', choice=None, reason=None, clear=False):
+    """Return a new decisions document with one choice recorded or cleared, and a change summary."""
+    mode = mode_label(mode) if mode != 'all' else 'all'
+    decisions = [dict(row) for row in document.get('decisions', [])]
+    if clear:
+        kept = [row for row in decisions if not (row['code'] == code_id and row['mode'] == mode and
+                                                 (ds_id is None or row.get('ds') == ds_id))]
+        if len(kept) == len(decisions):
+            raise CodeIndexError('No recorded decision for %s%s in mode %s'
+                                 % (code_id, ' / ' + ds_id if ds_id else '', mode))
+        removed = [row for row in decisions if row not in kept]
+        return dict(document, decisions=kept), {'removed': removed}
+    if choice not in CHOICES:
+        raise CodeIndexError('--choice must be one of ' + ', '.join(CHOICES))
+    reason = ' '.join(str(reason or '').split())
+    if choice == 'intentional' and not reason:
+        raise CodeIndexError('An intentional difference needs --reason')
+    row, ds_id, code_values, ds_values = _decidable(result, code_id, ds_id, mode)
+    record = {'code': code_id, 'ds': ds_id, 'mode': mode, 'choice': choice, 'codeValues': code_values,
+              'dsValues': ds_values, 'decidedAt': _today()}
+    if reason:
+        record['reason'] = reason
+    replaced = [r for r in decisions if r['code'] == code_id and r.get('ds') == ds_id and
+                (r['mode'] == mode or mode == 'all')]
+    decisions = [r for r in decisions if r not in replaced] + [record]
+    decisions.sort(key=lambda r: (r['code'], r.get('ds') or '', r['mode']))
+    out = dict(empty_decisions(), **{k: v for k, v in document.items() if k not in ('decisions',)})
+    out['decisions'] = decisions
+    return out, {'recorded': record, 'replaced': replaced}
+
+
+# ---------------------------------------------------------------- reports
+
+STATE_TITLES = {'stale': 'Re-confirm', 'open': 'Not decided', 'decided': 'Decided', 'resolved': 'Resolved',
+                'gone': 'Token gone', 'match': 'Match'}
+CHOICE_TITLES = {'code': 'Code wins', 'ds': 'DS wins', 'intentional': 'Intentional difference'}
 
 
 def drift_text(result):
@@ -737,6 +1043,10 @@ def drift_text(result):
              'name, %d code only, %d DS tokens not seen in code.' % (
                  summary['codeTokens'], summary['dsTokens'], summary['matched'], summary['valueMismatch'],
                  summary['nameDiffers'], summary['codeOnly'], summary['dsUnused'])]
+    states = summary.get('states', {})
+    if any(states.values()):
+        lines.append('Choices: ' + ', '.join('%d %s' % (states[key], STATE_TITLES[key].lower())
+                                             for key in STATES if states.get(key)) + '.')
     titles = (('valueMismatch', 'Value mismatch'), ('nameDiffers', 'Same value, different name'),
               ('codeOnly', 'Code only'), ('dsUnused', 'DS tokens not seen in code'))
     for key, title in titles:
@@ -751,13 +1061,204 @@ def drift_text(result):
             where = (row['file'] + (':' + str(row['line']) if row.get('line') else '')) if row.get('file') else ''
             text = '- `%s` %s (%s)' % (row['name'], ', '.join(row['codeValues']), where)
             if key == 'valueMismatch':
-                text += ' vs DS `%s` %s' % (', '.join(row['ds']), ', '.join(row['dsValues']))
-            elif key == 'nameDiffers':
-                text += ' = DS `%s`' % ', '.join(row['ds'])
+                text += ' vs DS `%s`' % ', '.join(row['ds'])
+                parts = []
+                for entry in row['byMode']:
+                    if entry['match']:
+                        continue
+                    part = '%s: %s vs %s, %s, %s' % (entry['mode'], entry['code'], ', '.join(entry['ds']),
+                                                     entry['delta'], STATE_TITLES[entry['state']].lower())
+                    if entry.get('decision'):
+                        part += ' (' + CHOICE_TITLES[entry['decision']['choice']].lower() + ')'
+                    parts.append(part)
+                text += ' [' + '; '.join(parts) + ']'
+            else:
+                if key == 'nameDiffers':
+                    text += ' = DS `%s`' % ', '.join(row['ds'])
+                text += ', ' + STATE_TITLES[row['state']].lower()
+                if row.get('decision'):
+                    text += ' (' + CHOICE_TITLES[row['decision']['choice']].lower() + ')'
             lines.append(text)
+    if result.get('decisions'):
+        lines += ['', '## Past choices', '']
+        for row in result['decisions']:
+            lines.append('- `%s`%s %s: %s' % (row['code'], ' / `%s`' % row['ds'] if row.get('ds') else '',
+                                              CHOICE_TITLES[row['choice']].lower(), STATE_TITLES[row['state']].lower()))
     if result['limitations']:
         lines += ['', '## Limitations', ''] + ['- ' + note for note in result['limitations']]
     return '\n'.join(lines) + '\n'
+
+
+_HTML_STYLE = """
+:root{color-scheme:light;--ink:#1d2433;--muted:#5b6475;--line:#dfe3ea;--bg:#f6f7f9;--card:#fff}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+main{max-width:1280px;margin:0 auto;padding:32px 24px 64px}h1{font-size:24px;margin:0 0 4px}h2{font-size:17px;margin:36px 0 6px}
+p.lead,p.meta,p.hint{color:var(--muted);margin:4px 0}.counts{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0;padding:0;list-style:none}
+.counts li{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px}.counts b{font-size:18px;display:block}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:8px;margin-top:10px}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}th{font-size:12px;color:var(--muted);font-weight:600;background:#fafbfc}
+tr:last-child td{border-bottom:0}code{font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;word-break:break-all}
+.where{color:var(--muted);font-size:12px}.val code{white-space:nowrap;word-break:normal}.val{display:flex;align-items:center;gap:6px;margin:2px 0}
+.sw{width:22px;height:22px;border-radius:5px;border:1px solid rgba(0,0,0,.18);flex:none;background-image:linear-gradient(45deg,#ccc 25%,transparent 25%,transparent 75%,#ccc 75%),linear-gradient(45deg,#ccc 25%,transparent 25%,transparent 75%,#ccc 75%);background-size:8px 8px;background-position:0 0,4px 4px;position:relative;overflow:hidden}
+.sw i{position:absolute;inset:0}.badge{display:inline-block;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:600;white-space:nowrap}
+.s-stale{background:#fde7d9;color:#8a3200}.s-open{background:#eef0f4;color:#384152}.s-decided{background:#dcf3e5;color:#0d5a2c}
+.s-resolved{background:#dbeafe;color:#163f8a}.s-gone{background:#ececec;color:#555}
+.choice{font-weight:600}.why{color:var(--muted);font-size:12px;margin-top:2px}.empty{color:var(--muted);font-style:italic}
+footer{margin-top:40px;color:var(--muted);font-size:12px}
+"""
+_STATE_ORDER = {'stale': 0, 'open': 1, 'decided': 2}
+
+
+def _esc(value):
+    return html.escape('' if value is None else str(value), quote=True)
+
+
+def _value_html(kind, value):
+    if kind == 'color':
+        color = normalize_color(value)
+        swatch = '<span class="sw"><i style="background:%s"></i></span>' % color if color else ''
+        return '<div class="val">%s<code>%s</code></div>' % (swatch, _esc(value))
+    return '<div class="val"><code>%s</code></div>' % _esc(value)
+
+
+def _badge(state):
+    return '<span class="badge s-%s">%s</span>' % (state, _esc(STATE_TITLES[state]))
+
+
+def _choice_html(decision, state=None):
+    if not decision:
+        return '<span class="empty">Not chosen yet</span>'
+    text = '<div class="choice">%s</div><div class="why">%s%s</div>' % (
+        _esc(CHOICE_TITLES[decision['choice']]),
+        _esc('All modes' if decision['mode'] == 'all' else 'Mode ' + decision['mode']) + ', ' + _esc(decision['decidedAt']),
+        ('. ' + _esc(decision['reason'])) if decision.get('reason') else '')
+    if state == 'stale':
+        text += '<div class="why">When chosen: code %s, DS %s</div>' % (
+            _esc(', '.join(decision['codeValues'])), _esc(', '.join(decision['dsValues']) or 'none'))
+    return text
+
+
+def _design_html(kind, ds_ids, code_values, decision, state):
+    """What new designs use, and why that may differ from the shipped app."""
+    if not ds_ids:
+        uses = 'No DS token has this value. Designs use the closest DS token, not this value.'
+    else:
+        uses = 'Designs use DS <code>%s</code>.' % _esc(', '.join(ds_ids))
+    if state == 'stale':
+        todo = 'A value changed since the choice was made. Confirm the choice again.'
+    elif not decision:
+        todo = 'Choose which side wins.'
+    elif decision['choice'] == 'code':
+        todo = 'The app ships %s on purpose (code wins). To do: update the DS.' % _esc(', '.join(code_values))
+    elif decision['choice'] == 'ds':
+        todo = 'To do: change the code to the DS value.'
+    else:
+        todo = 'Kept different on purpose. Nothing to do.'
+    return '<div>%s</div><div class="why">%s</div>' % (uses, todo)
+
+
+def _where(row):
+    if not row.get('file'):
+        return ''
+    return '<div class="where">%s%s</div>' % (_esc(row['file']), _esc(':' + str(row['line'])) if row.get('line') else '')
+
+
+def drift_html(result, context):
+    """Self-contained HTML table of the drift report with the user's choices. No script, no network."""
+    summary = result['summary']
+    states = summary.get('states', {})
+    out = ['<!DOCTYPE html>', '<html lang="en"><head><meta charset="utf-8">',
+           '<meta name="viewport" content="width=device-width,initial-scale=1">',
+           '<title>Code and DS drift</title><style>%s</style></head><body><main>' % _HTML_STYLE,
+           '<h1>Code and DS drift</h1>',
+           '<p class="lead">Where the app code differs from the design system, which side you chose, and what '
+           'designs use. KKdesign-kit never edits the code or the DS: the to-do items are yours.</p>',
+           '<p class="meta">Built %s from <code>%s</code> and <code>%s</code>. Code roots: %s.</p>' % (
+               _esc(context.get('date')), _esc(INDEX_PATH), _esc(context.get('registry')),
+               _esc(', '.join('%s (%s)' % (root['path'], root['platform']) for root in context.get('roots', [])) or 'none')),
+           '<ul class="counts">']
+    for label, number in (('Match', summary['matched']), ('Re-confirm', states.get('stale', 0)),
+                          ('Not decided', states.get('open', 0)), ('Decided', states.get('decided', 0)),
+                          ('Resolved', states.get('resolved', 0))):
+        out.append('<li><b>%d</b>%s</li>' % (number, _esc(label)))
+    out.append('</ul>')
+
+    rows = []
+    for row in result['findings']['valueMismatch']:
+        for entry in row['byMode']:
+            if not entry['match']:
+                rows.append((row, entry))
+    rows.sort(key=lambda pair: (_STATE_ORDER[pair[1]['state']], pair[0]['name'], pair[1]['mode']))
+    out.append('<h2>Same name, different value</h2>')
+    out.append('<p class="hint">One row per token and mode. Designs always use the DS token; a choice records '
+               'which side should change.</p>')
+    if rows:
+        out.append('<table><thead><tr><th>State</th><th>Token</th><th>Mode</th><th>Code</th><th>DS</th>'
+                   '<th>Difference</th><th>Choice</th><th>Design and to-do</th></tr></thead><tbody>')
+        for row, entry in rows:
+            out.append('<tr><td>%s</td><td><code>%s</code>%s</td><td>%s</td><td>%s</td><td>%s<div class="where">%s</div></td>'
+                       '<td>%s</td><td>%s</td><td>%s</td></tr>' % (
+                           _badge(entry['state']), _esc(row['name']), _where(row), _esc(entry['mode']),
+                           _value_html(row['type'], entry['code']),
+                           ''.join(_value_html(row['type'], value) for value in entry['ds']),
+                           _esc(', '.join(row['ds'])), _esc(entry['delta'] or ''),
+                           _choice_html(entry.get('decision'), entry['state']),
+                           _design_html(row['type'], row['ds'], [entry['code']], entry.get('decision'), entry['state'])))
+        out.append('</tbody></table>')
+    else:
+        out.append('<p class="empty">No value mismatch.</p>')
+
+    for key, title, hint in (
+            ('nameDiffers', 'Same value, different name',
+             'Probably the same token under another name. A hint: check before renaming anything.'),
+            ('codeOnly', 'Only in code', 'Values no DS token has.')):
+        items = sorted(result['findings'][key], key=lambda row: (_STATE_ORDER[row['state']], row['name']))
+        out.append('<h2>%s</h2><p class="hint">%s</p>' % (_esc(title), _esc(hint)))
+        if not items:
+            out.append('<p class="empty">None.</p>')
+            continue
+        out.append('<table><thead><tr><th>State</th><th>Token</th><th>Code</th><th>DS</th><th>Choice</th>'
+                   '<th>Design and to-do</th></tr></thead><tbody>')
+        for row in items:
+            ds_cell = ''.join(_value_html(row['type'], value) for value in row.get('dsValues', []))
+            if row.get('ds'):
+                ds_cell += '<div class="where">%s</div>' % _esc(', '.join(row['ds']))
+            out.append('<tr><td>%s</td><td><code>%s</code>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>' % (
+                _badge(row['state']), _esc(row['name']), _where(row),
+                ''.join(_value_html(row['type'], value) for value in row['codeValues']),
+                ds_cell or '<span class="empty">None</span>', _choice_html(row.get('decision'), row['state']),
+                _design_html(row['type'], row.get('ds') or [], row['codeValues'], row.get('decision'), row['state'])))
+        out.append('</tbody></table>')
+
+    unused = result['findings']['dsUnused']
+    out.append('<h2>DS tokens not seen in code</h2><p class="hint">A hint only: the code index is partial.</p>')
+    if unused:
+        out.append('<table><thead><tr><th>DS token</th><th>Value</th></tr></thead><tbody>')
+        for row in unused:
+            out.append('<tr><td><code>%s</code></td><td>%s</td></tr>' % (
+                _esc(row['ds']), ''.join(_value_html(row.get('type', 'color'), value) for value in row['dsValues'])))
+        out.append('</tbody></table>')
+    else:
+        out.append('<p class="empty">None.</p>')
+
+    out.append('<h2>Past choices</h2><p class="hint">Choices whose drift is gone, kept for the record.</p>')
+    if result.get('decisions'):
+        out.append('<table><thead><tr><th>State</th><th>Code token</th><th>DS token</th><th>Choice</th>'
+                   '<th>Values when chosen</th></tr></thead><tbody>')
+        for row in result['decisions']:
+            out.append('<tr><td>%s</td><td><code>%s</code></td><td><code>%s</code></td><td>%s</td><td>%s</td></tr>' % (
+                _badge(row['state']), _esc(row['code']), _esc(row.get('ds') or ''), _choice_html(row),
+                _esc('code ' + ', '.join(row['codeValues']) + '; DS ' + (', '.join(row['dsValues']) or 'none'))))
+        out.append('</tbody></table>')
+    else:
+        out.append('<p class="empty">None.</p>')
+
+    if result['limitations']:
+        out.append('<h2>Limitations</h2><ul>%s</ul>' % ''.join('<li>%s</li>' % _esc(note)
+                                                              for note in result['limitations']))
+    out.append('<footer>Generated by kkdesign_code drift --html. Do not edit: choices live in <code>%s</code>; '
+               'ask the agent to change one, then rebuild.</footer></main></body></html>' % _esc(DECISIONS_PATH))
+    return '\n'.join(out) + '\n'
 
 
 # ---------------------------------------------------------------- CLI
@@ -793,6 +1294,20 @@ def main(argv=None):
     drift_cmd.add_argument('--config', help='conformance config for spacing.remBase '
                                             '(default: PROJECT/design/conformance.json if present)')
     drift_cmd.add_argument('--format', choices=('json', 'text'), default='json')
+    drift_cmd.add_argument('--html', action='store_true',
+                           help='also rebuild design/code-drift.html, the comparison table with your choices')
+    decide_cmd = sub.add_parser('decide', help='Record which side wins for one drifting token '
+                                               '(design/drift-decisions.json); never edits code or DS')
+    decide_cmd.add_argument('--project', required=True)
+    decide_cmd.add_argument('--code', required=True, help='code token id from the drift report, e.g. web:--color-brand')
+    decide_cmd.add_argument('--ds', help='DS token id (needed when the code token matches several)')
+    decide_cmd.add_argument('--mode', default='all', help='mode the choice is for (default: all)')
+    decide_cmd.add_argument('--choice', choices=CHOICES, help='code wins, DS wins, or an intentional difference')
+    decide_cmd.add_argument('--reason', help='why; required for intentional')
+    decide_cmd.add_argument('--clear', action='store_true', help='remove the recorded choice')
+    decide_cmd.add_argument('--registry', help='source registry (default: PROJECT/design/sources.json)')
+    decide_cmd.add_argument('--config', help='conformance config for spacing.remBase')
+    decide_cmd.add_argument('--write', action='store_true', help='write design/drift-decisions.json (default: preview)')
     validate = sub.add_parser('validate', help='Check design/code-index.json')
     validate.add_argument('--project', required=True)
     args = parser.parse_args(argv)
@@ -801,20 +1316,45 @@ def main(argv=None):
         if not (project / 'design').is_dir() or (project / 'design').is_symlink():
             raise CodeIndexError('Project has no design directory; run init first')
         if args.command == 'validate':
-            from kkdesign_project import validate_code_index
+            from kkdesign_project import validate_code_index, validate_drift_decisions
             errors = validate_code_index(project)
+            decisions_path = project / DECISIONS_PATH
+            if decisions_path.exists() or decisions_path.is_symlink():
+                errors += ['drift decisions: ' + error for error in validate_drift_decisions(project)]
             print(json.dumps({'status': 'fail' if errors else 'pass', 'errors': errors}, ensure_ascii=False, indent=2))
             return int(bool(errors))
-        if args.command == 'drift':
+        if args.command in ('drift', 'decide'):
             index = load_index(project, required=True)
-            registry = load_registry(args.registry or project / 'design/sources.json')
+            registry_path = args.registry or project / 'design/sources.json'
+            registry = load_registry(registry_path)
             config_path = args.config or (project / 'design/conformance.json')
             config = load_config(config_path if Path(config_path).is_file() or args.config else None)
-            result = drift(index, registry, config['remBase'])
+            decisions = load_decisions(project)
+            result = drift(index, registry, config['remBase'], decisions)
+            if args.command == 'decide':
+                if args.clear == bool(args.choice):
+                    raise CodeIndexError('Give --choice, or --clear to remove a choice')
+                updated, change = decide(decisions, result, args.code, args.ds, args.mode, args.choice,
+                                         args.reason, args.clear)
+                if args.write:
+                    atomic_write_bytes(project / DECISIONS_PATH, json_bytes(updated))
+                print(json.dumps({'status': 'written' if args.write else 'preview', 'decisions': DECISIONS_PATH,
+                                  **change, 'next': 'Run drift --html to rebuild ' + HTML_PATH},
+                                 ensure_ascii=False, indent=2))
+                return 0
+            extra = {}
+            if args.html:
+                shown = _relative(registry_path, project) or str(registry_path)
+                page = drift_html(result, {'date': _today(), 'registry': shown, 'roots': index.get('roots', [])})
+                atomic_write_bytes(project / HTML_PATH, page.encode('utf-8'))
+                extra['html'] = HTML_PATH
             if args.format == 'text':
                 sys.stdout.write(drift_text(result))
+                if extra:
+                    sys.stdout.write('\nWrote ' + HTML_PATH + '\n')
             else:
-                print(json.dumps({'status': 'pass', 'index': INDEX_PATH, **result}, ensure_ascii=False, indent=2))
+                print(json.dumps({'status': 'pass', 'index': INDEX_PATH, **extra, **result}, ensure_ascii=False,
+                                 indent=2))
             return 0
         current = load_index(project)
         result, report = build_index(project, current, _roots_from_args(args, current))

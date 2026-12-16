@@ -1,7 +1,7 @@
 {
   "name": "KKdesign-kit",
   "identifier": "kkdesign-kit",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "status": "workflow-preview",
   "targets": [
     "codex",
@@ -133,6 +133,7 @@
     "scripts/kkdesign_code.py",
     "references/code-index.md",
     "schemas/code-index.schema.json",
+    "schemas/drift-decisions.schema.json",
     "examples/code/android/app/src/main/res/values-night/colors.xml",
     "examples/code/android/app/src/main/res/values/colors.xml",
     "examples/code/android/app/src/main/res/values/dimens.xml",

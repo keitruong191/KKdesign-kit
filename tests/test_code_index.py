@@ -17,6 +17,7 @@ from kkdesign_core import schema_errors  # noqa: E402
 
 FIXTURE = ROOT / 'examples/code'
 SCHEMA = ROOT / 'schemas/code-index.schema.json'
+DECISIONS_SCHEMA = ROOT / 'schemas/drift-decisions.schema.json'
 ROOTS = [('web', 'web', [], []), ('ios', 'ios', [], []), ('android', 'android', [], [])]
 
 
@@ -110,6 +111,155 @@ class FixtureIndexTests(unittest.TestCase):
         self.assertIn('BrandPrimary', {row['name'] for row in result['findings']['valueMismatch']})
 
 
+
+def _token(identifier, name, value, modes=None, kind='color'):
+    row = {'id': 'web:' + identifier, 'root': 'web', 'name': name, 'type': kind, 'value': value,
+           'file': 'web/theme.css', 'line': 1}
+    if modes:
+        row['modes'] = modes
+    return row
+
+
+def _index(*tokens):
+    return {'kind': 'code-index', 'schemaVersion': '1.0.0', 'tokens': list(tokens),
+            'roots': [{'path': 'web', 'platform': 'web', 'limitations': []}]}
+
+
+def _registry(tokens, modes=()):
+    return {'assets': {'tokens': tokens, 'modes': list(modes)}}
+
+
+class ModeAndDeltaTests(unittest.TestCase):
+    def test_light_value_matching_only_the_ds_dark_value_is_reported(self):
+        registry = fixture_registry()
+        index = _index(_token('--color-surface', '--color-surface', '#111111', {'dark': '#111111'}))
+        row = code.drift(index, registry)['findings']['valueMismatch'][0]
+        modes = {entry['mode']: entry for entry in row['byMode']}
+        self.assertFalse(modes['default']['match'])
+        self.assertEqual(modes['default']['ds'], ['#ffffff'])
+        self.assertTrue(modes['dark']['match'])
+        self.assertIn('clearly different', modes['default']['delta'])
+
+    def test_resolver_mode_without_the_token_keeps_the_default(self):
+        index = _index(_token('--color-text-primary', '--color-text-primary', '#1a1a1a', {'dark': '#1a1a1a'}))
+        result = code.drift(index, fixture_registry())
+        self.assertEqual(result['findings']['valueMismatch'], [])
+        self.assertEqual(result['summary']['matched'], 1)
+
+    def test_figma_modes_by_name(self):
+        variable = {'id': 'v1', 'name': 'color/brand', 'data': {'resolvedType': 'COLOR', 'valuesByMode': {
+            'm1': {'r': 1, 'g': 1, 'b': 1, 'a': 1}, 'm2': {'r': 0, 'g': 0, 'b': 0, 'a': 1}}}}
+        modes = [{'id': 'c/m1', 'name': 'Light', 'data': {'modeId': 'm1'}},
+                 {'id': 'c/m2', 'name': 'Dark', 'data': {'modeId': 'm2'}}]
+        ds = code.ds_tokens(_registry([variable], modes), 16)
+        self.assertEqual(ds[0]['byMode'], {'default': ['#ffffff'], 'dark': ['#000000']})
+        index = _index(_token('--brand', '--brand', '#000000', {'dark': '#ffffff'}))
+        row = code.drift(index, _registry([variable], modes))['findings']['valueMismatch'][0]
+        self.assertEqual([entry['match'] for entry in row['byMode']], [False, False])
+
+    def test_registry_without_the_mode_compares_with_every_value(self):
+        token = {'id': 'color.brand', 'data': {'$type': 'color', '$value': '#2457a6'}}
+        row = code.drift(_index(_token('--brand', '--brand', '#2457a6', {'dark': '#5b8def'})),
+                         _registry([token]))['findings']['valueMismatch'][0]
+        dark = row['byMode'][1]
+        self.assertIn('no dark mode', dark['note'])
+
+    def test_delta(self):
+        self.assertAlmostEqual(code.delta_e('#ffffff', '#ffffff'), 0)
+        self.assertIn('barely visible', code.describe_delta('color', '#1a1a1a', ['#1b1a1a']))
+        self.assertIn('alpha 50% vs 100%', code.describe_delta('color', '#2457a680', ['#2457a6']))
+        self.assertEqual(code.describe_delta('dimension', 12.0, [8.0, 16.0]), '+4px')
+        self.assertEqual(code.mode_label('Dark high contrast'), 'dark')
+        self.assertEqual(code.mode_label('Light'), 'default')
+        self.assertEqual(code.mode_label('Brand B'), 'brand b')
+
+
+class DecisionTests(unittest.TestCase):
+    def setUp(self):
+        self.index, _ = code.build_index(FIXTURE, code.empty_index(), ROOTS)
+        self.registry = fixture_registry()
+
+    def drift(self, document, index=None):
+        return code.drift(index or self.index, self.registry, decisions=document)
+
+    def test_states_follow_the_values(self):
+        document = code.empty_decisions()
+        result = self.drift(document)
+        self.assertEqual(result['summary']['states']['open'], 6)
+        document, change = code.decide(document, result, 'web:--color-text-primary', choice='code',
+                                       reason='Shipped', mode='default')
+        self.assertEqual(change['recorded']['dsValues'], ['#1a1a1a'])
+        document, _ = code.decide(document, result, 'android:@dimen/radius_md', choice='ds')
+        document, _ = code.decide(document, result, 'web:--accent-blue', ds_id='color.brand.primary', choice='ds')
+        self.assertEqual(schema_errors(document, DECISIONS_SCHEMA), [])
+        self.assertEqual(code.validate_decisions(document), [])
+        result = self.drift(document)
+        text = {row['name']: row for row in result['findings']['valueMismatch']}
+        self.assertEqual(text['--color-text-primary']['byMode'][0]['state'], 'decided')
+        self.assertEqual(text['--color-text-primary']['byMode'][0]['decision']['choice'], 'code')
+        self.assertEqual(result['summary']['states']['decided'], 3)
+
+        changed = json.loads(json.dumps(self.index))
+        for token in changed['tokens']:
+            if token['id'] == 'web:--color-text-primary':
+                token['value'] = '#333333'
+            if token['id'] == 'android:@dimen/radius_md':
+                token['value'] = '8dp'
+        changed['tokens'] = [token for token in changed['tokens'] if token['id'] != 'web:--accent-blue']
+        result = self.drift(document, changed)
+        row = next(row for row in result['findings']['valueMismatch'] if row['name'] == '--color-text-primary')
+        self.assertEqual((row['state'], row['byMode'][0]['state']), ('stale', 'stale'))
+        past = {row['code']: row['state'] for row in result['decisions']}
+        self.assertEqual(past, {'android:@dimen/radius_md': 'resolved', 'web:--accent-blue': 'gone'})
+
+    def test_decide_refuses_what_it_cannot_record(self):
+        result = self.drift(code.empty_decisions())
+        with self.assertRaisesRegex(code.CodeIndexError, 'No drift'):
+            code.decide(code.empty_decisions(), result, 'web:--color-surface', choice='ds')
+        with self.assertRaisesRegex(code.CodeIndexError, 'needs --reason'):
+            code.decide(code.empty_decisions(), result, 'web:--promo-pink', choice='intentional')
+        with self.assertRaisesRegex(code.CodeIndexError, 'no drift in mode dark'):
+            code.decide(code.empty_decisions(), result, 'web:--color-text-primary', mode='dark', choice='ds')
+        with self.assertRaisesRegex(code.CodeIndexError, 'not compared'):
+            code.decide(code.empty_decisions(), result, 'web:--color-text-primary', ds_id='color.info', choice='ds')
+        with self.assertRaisesRegex(code.CodeIndexError, 'No recorded decision'):
+            code.decide(code.empty_decisions(), result, 'web:--promo-pink', clear=True)
+
+    def test_all_modes_replaces_mode_choices_and_clear_removes(self):
+        result = self.drift(code.empty_decisions())
+        document, _ = code.decide(code.empty_decisions(), result, 'web:--color-text-primary', mode='default',
+                                  choice='code')
+        document, change = code.decide(document, result, 'web:--color-text-primary', choice='ds')
+        self.assertEqual(len(change['replaced']), 1)
+        self.assertEqual([row['mode'] for row in document['decisions']], ['all'])
+        document, change = code.decide(document, result, 'web:--color-text-primary', clear=True)
+        self.assertEqual(document['decisions'], [])
+
+    def test_validate_decisions(self):
+        row = {'code': 'web:a', 'ds': None, 'mode': 'all', 'choice': 'intentional', 'codeValues': ['#000000'],
+               'dsValues': [], 'decidedAt': '2026-12-16'}
+        errors = code.validate_decisions({'kind': 'drift-decisions', 'decisions': [row, dict(row)]})
+        self.assertTrue(any('needs a reason' in error for error in errors))
+        self.assertTrue(any('duplicate' in error for error in errors))
+
+    def test_html_shows_choices_and_escapes(self):
+        index = json.loads(json.dumps(self.index))
+        index['tokens'].append(_token('<script>alert(1)</script>', '<script>alert(1)</script>', '#123456'))
+        result = self.drift(code.empty_decisions(), index)
+        document, _ = code.decide(code.empty_decisions(), result, 'web:--color-text-primary', choice='code',
+                                  reason='Brand <b>ok</b>')
+        page = code.drift_html(self.drift(document, index), {'date': '2026-12-16', 'registry': 'design/sources.json',
+                                                             'roots': index['roots']})
+        self.assertNotIn('<script>', page)
+        self.assertIn('&lt;script&gt;', page)
+        self.assertIn('Brand &lt;b&gt;ok&lt;/b&gt;', page)
+        self.assertIn('Code wins', page)
+        self.assertIn('Designs use DS <code>color.text.primary</code>', page)
+        self.assertIn('To do: update the DS', page)
+        self.assertIn('background:#222222', page)
+        self.assertNotIn('http', page.split('<footer>')[0].replace('https://', ''))
+
+
 class SafetyTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -198,6 +348,31 @@ class CliTests(unittest.TestCase):
         valid = self.run_cli('validate', '--project', str(self.project))
         self.assertEqual(valid.returncode, 0, valid.stdout)
         self.assertEqual(project.validate_code_index(self.project), [])
+
+    def test_decide_preview_write_and_html(self):
+        self.run_cli('index', '--project', str(self.project), '--root', 'web', '--platform', 'web', '--write')
+        args = ('decide', '--project', str(self.project), '--code', 'web:--color-text-primary', '--choice', 'code',
+                '--reason', 'Shipped')
+        preview = self.run_cli(*args)
+        self.assertEqual(preview.returncode, 0, preview.stderr)
+        self.assertEqual(json.loads(preview.stdout)['status'], 'preview')
+        self.assertFalse((self.project / code.DECISIONS_PATH).exists())
+        self.assertEqual(self.run_cli(*args, '--write').returncode, 0)
+        both = self.run_cli('decide', '--project', str(self.project), '--code', 'web:--promo-pink')
+        self.assertIn('--choice, or --clear', both.stderr)
+        drift = self.run_cli('drift', '--project', str(self.project), '--html')
+        self.assertEqual(drift.returncode, 0, drift.stderr)
+        report = json.loads(drift.stdout)
+        self.assertEqual(report['html'], code.HTML_PATH)
+        self.assertEqual(report['summary']['states']['decided'], 1)
+        self.assertIn('Code wins', (self.project / code.HTML_PATH).read_text(encoding='utf-8'))
+        self.assertEqual(self.run_cli('validate', '--project', str(self.project)).returncode, 0)
+        self.assertEqual(project.validate_drift_decisions(self.project), [])
+        (self.project / code.DECISIONS_PATH).write_text('{"kind": "drift-decisions", "decisions": [{}]}',
+                                                       encoding='utf-8')
+        self.assertTrue(project.validate_drift_decisions(self.project))
+        self.assertEqual(self.run_cli('validate', '--project', str(self.project)).returncode, 1)
+        self.assertEqual(self.run_cli('drift', '--project', str(self.project)).returncode, 1)
 
     def test_errors(self):
         missing = self.run_cli('drift', '--project', str(self.project))

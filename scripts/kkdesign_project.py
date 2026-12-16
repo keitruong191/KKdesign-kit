@@ -26,7 +26,7 @@ STATUS = {'confirmed', 'observed', 'inferred', 'open', 'superseded'}
 POINTER_FILES = ('AGENTS.md', 'CLAUDE.md')
 PROJECT_SCHEMAS = ('task.schema.json', 'task-evidence.schema.json', 'lesson-index.schema.json',
                    'product-profile.schema.json', 'source-registry.schema.json', 'screen-index.schema.json',
-                   'code-index.schema.json')
+                   'code-index.schema.json', 'drift-decisions.schema.json')
 POINTER_START = '<!-- kkdesign-kit:pointer:start -->'
 POINTER_END = '<!-- kkdesign-kit:pointer:end -->'
 POINTER_BLOCK = (POINTER_START + '\n## Design context\n\n'
@@ -34,7 +34,7 @@ POINTER_BLOCK = (POINTER_START + '\n## Design context\n\n'
                  'If design/screens.json exists, find existing flows and reference screens with '
                  '`kkdesign_screens find` before searching the design file.\n'
                  'If design/code-index.json exists, run `kkdesign_code drift` before choosing tokens, '
-                 'so new designs match what the app ships.\n'
+                 'so new designs match what the app ships; design/code-drift.html shows the choices made.\n'
                  'KKdesign-kit `refresh` updates this block; edit outside the markers.\n' + POINTER_END + '\n')
 
 
@@ -1308,7 +1308,32 @@ def validate_project(project):
         result['codeIndexErrors'] = code_errors
         result['errors'].extend('code index: ' + e for e in code_errors)
         result['status'] = 'fail' if result['errors'] else 'pass'
+    decisions_path = design / 'drift-decisions.json'
+    if decisions_path.exists() or decisions_path.is_symlink():
+        decision_errors = validate_drift_decisions(project)
+        result['driftDecisionErrors'] = decision_errors
+        result['errors'].extend('drift decisions: ' + e for e in decision_errors)
+        result['status'] = 'fail' if result['errors'] else 'pass'
     return result
+
+
+def validate_drift_decisions(project):
+    """Errors in the optional design/drift-decisions.json (schema plus duplicate and reason checks)."""
+    project = Path(project).absolute()
+    path = project / 'design' / 'drift-decisions.json'
+    try:
+        _no_symlink(path, project)
+        if not path.is_file():
+            return ['design/drift-decisions.json is missing']
+        from kkdesign_core import schema_errors
+        from kkdesign_code import validate_decisions
+        document = load(path)
+        schema_path = ROOT / 'schemas/drift-decisions.schema.json'
+        errors = schema_errors(document, schema_path) if schema_path.is_file() else ['Bundled drift-decisions.schema.json is missing']
+        errors.extend(validate_decisions(document))
+        return errors
+    except Exception as exc:
+        return [str(exc)]
 
 
 def validate_code_index(project):

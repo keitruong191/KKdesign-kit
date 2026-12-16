@@ -67,7 +67,7 @@ establish runtime readiness.
 ## Historical release workflow
 
 The repository's manually dispatched `Approved portable release` workflow runs
-only from `main` after PR review/merge. It builds the `0.9.0` ZIP and transport
+only from `main` after PR review/merge. It builds the `0.9.1` ZIP and transport
 `.sha256` outside the source, uploads temporary workflow artifacts, and exercises
 actual loopback HTTP downloads on Ubuntu and macOS for both harnesses/scopes,
 fresh-shell helpers, update, rollback and uninstall. The final job uses the
