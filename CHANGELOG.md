@@ -1,10 +1,9 @@
 # Changelog
 
-## 0.9.3 — Less noise in the drift report (unreleased)
+## 0.9.3 — A drift report that fits real apps (unreleased)
 
-First part of
-[issue #66](https://github.com/keitruong191/kkdesign-kit/issues/66), from a
-first real run of `drift` on two Swift apps.
+[Issue #66](https://github.com/keitruong191/kkdesign-kit/issues/66): fixes
+from a first real run of `drift` on two Swift apps.
 
 - **App-logic numbers are no longer read as spacing.** A Swift number whose
   name also speaks of paging, limits, counts, batches, pixels, caches or
@@ -19,6 +18,13 @@ first real run of `drift` on two Swift apps.
   treats "Drop Down" and "Dropdown" as one name, and matches the last part of
   a DS name such as `Forms/Dropdown`. When few components match and most
   share a leading capital prefix, the report names it as a candidate.
+- **Swift semantic tokens are read.** One-expression computed properties
+  (`static var primary: Color { .neutral900 }`), light/dark helpers
+  (`.adaptive(light:dark:)`, `Color(light:dark:)`, which give a default and a
+  dark value) and token tables written as a `switch`
+  (`func spacing(_ t: SpacingToken) -> CGFloat { switch t { case .md: 12 } }`)
+  now land in the index. `.neutral900` is looked up the way Swift does: in the
+  same type, then in the declared type (`Color.neutral900`).
 
 ## 0.9.2 — Read Swift, Compose and JS themes, and list components
 
