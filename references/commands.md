@@ -19,6 +19,7 @@ External tools only after the specific tool is connected and tested.
 | init | Available | Scan declared sources and stage a project-kit plan. | [project-kit.md](project-kit.md) |
 | refresh | Available | Compare source revisions, review changes, apply a recoverable update. | [project-kit.md](project-kit.md) |
 | screens | Available; scanning needs saved Figma MCP `get_metadata` output | Index the design file's flows and screens; find a flow, its reference screens, the states it lacks and where a new screen goes. | [figma-tools.md](figma-tools.md#indexing-screens-and-flows) |
+| code | Available; reads web CSS/SCSS/Less, iOS asset colors and Android resources | Index the tokens the app's code declares and report where they drift from the DS. | [code-index.md](code-index.md) |
 | design | Available; canvas changes need a live design tool | Execute a scoped task; read back structure and inspect renders. | [design.md](design.md) |
 | review | Available; quick review of a screenshot, Figma link or URL needs no Setup or `init` | UX, visual, accessibility and DS findings; no edits. | [review.md](review.md) |
 | prototype | Available on explicit request; Figma needs its authenticated tool, HTML a local file/browser (quick HTML needs no `init`), React a suitable runtime and DS | Create or edit one selected prototype target: Figma, HTML or React. | [prototype.md](prototype.md), then [prototype-web.md](prototype-web.md) for HTML/React only |

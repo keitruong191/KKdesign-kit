@@ -57,6 +57,17 @@ user can ask for it at any later time too. On `refresh`, when
 `design/screens.json` exists, offer to re-index the scanned pages; the screen
 index is not part of the refresh plan.
 
+### Code index (optional, ask once)
+
+On `init`, in the same turn as the pointer and screen-index questions, ask once
+whether to also index the app's code, and which folders and platforms (web, iOS,
+Android). Say what it is for: the kit then sees where the shipped app drifts from
+the DS, for example an old color or a token the DS lacks. The default is no.
+With a yes, after `apply` follow [Code index and DS drift](code-index.md). On
+`refresh`, when `design/code-index.json` exists, offer to rerun `kkdesign_code
+index` and show the `kkdesign_code drift` report next to the plan report; the
+code index is not part of the refresh plan.
+
 Apply only when the user authorized the specific plan. A request to initialize
 or refresh authorizes scanning/planning, not overwriting conflicting files.
 
