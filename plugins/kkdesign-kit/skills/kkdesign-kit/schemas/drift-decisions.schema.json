@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kkdesign-kit.local/schemas/drift-decisions.schema.json",
+  "title": "KKdesign-kit drift decisions",
+  "description": "The user's choices for tokens where the app code and the DS differ, written by kkdesign_code decide. Each choice keeps the values both sides had when it was made, so drift can tell when it needs confirming again. KKdesign-kit never edits code or DS from these choices; new designs always use the DS token.",
+  "type": "object",
+  "required": ["kind", "schemaVersion", "decisions"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {"type": "string"},
+    "kind": {"const": "drift-decisions"},
+    "schemaVersion": {"const": "1.0.0"},
+    "decisions": {"type": "array", "items": {"$ref": "#/$defs/decision"}}
+  },
+  "$defs": {
+    "values": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "decision": {
+      "type": "object",
+      "required": ["code", "ds", "mode", "choice", "codeValues", "dsValues", "decidedAt"],
+      "additionalProperties": false,
+      "properties": {
+        "code": {"type": "string", "minLength": 1, "description": "Code token id from design/code-index.json."},
+        "ds": {"type": ["string", "null"], "minLength": 1, "description": "DS token id, or null for a code-only value."},
+        "mode": {"type": "string", "minLength": 1, "description": "Mode the choice is for (default, dark, ...) or all."},
+        "choice": {"enum": ["code", "ds", "intentional"]},
+        "codeValues": {"$ref": "#/$defs/values"},
+        "dsValues": {"$ref": "#/$defs/values"},
+        "reason": {"type": "string", "minLength": 1},
+        "decidedAt": {"type": "string", "format": "date"}
+      }
+    }
+  }
+}
