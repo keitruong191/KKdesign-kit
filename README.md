@@ -18,23 +18,28 @@ right place, designs it from your DS and checks the result before handing it bac
 
 <sub>Illustration with synthetic data, not a recording.</sub>
 
-[What's new](#whats-new-in-080) · [What you can ask](#what-you-can-ask) · [Install](#install) · [First project](#first-project) · [Commands](#commands) · [Roadmap](#roadmap) · [Changelog](CHANGELOG.md)
+[What's new](#whats-new-in-092) · [What you can ask](#what-you-can-ask) · [Install](#install) · [First project](#first-project) · [Commands](#commands) · [Roadmap](#roadmap) · [Changelog](CHANGELOG.md)
 
-## What's new in 0.8.0
+## What's new in 0.9.2
 
-- **The agent knows your screens.** `init` can now index the flows and screens
-  of your Figma file into `design/screens.json`. Each section is a flow, each
-  frame a screen, and the state in its name (`Login · Error`) is recorded.
-- **Finds what a flow lacks.** Ask about a flow and the agent lists which of
-  loading, empty and error states have no screen yet, or uses the states your
-  task requires. It asks before treating a gap as real.
-- **Places new screens where they belong.** New screens go right after the
-  flow's last screen, at the usual size and spacing.
-- **The index keeps up.** Re-indexing relinks moved or renamed screens, asks
-  you about unclear matches and marks deleted screens instead of dropping them.
+- **See where the app drifts from the DS.** The optional `kkdesign_code`
+  helper reads the tokens in your app code (CSS/SCSS variables, Tailwind and
+  JS/TS themes, Swift and Xcode color assets, Compose and Android XML) and
+  reports values that differ from the design system, light and dark separately.
+- **Compare side by side and choose.** `kkdesign_code drift --html` writes a
+  page that shows code and DS values next to each other with swatches. Pick
+  "code wins", "DS wins" or "keep both on purpose" in the table or by telling
+  the agent; the choice is kept in `design/drift-decisions.json` and the agent
+  stops asking.
+- **Components too.** The index lists the components your app defines and shows
+  those only in code and DS components the app does not use.
+- **Conformance for Swift and Kotlin.** `kkdesign_conform` and its optional hook
+  now check `.swift` and `.kt` files for raw colors and off-scale spacing.
 
-Earlier: [0.7.0](CHANGELOG.md#070--design-system-conformance-check) added the
-design-system conformance check and its optional hook. Full history in the
+The kit never edits your code or your DS; the to-do is yours.
+
+Earlier: [0.8.0](CHANGELOG.md#080--index-screens-and-flows) taught the agent
+your screens and flows. Full history in the
 [changelog](CHANGELOG.md).
 
 ## What you can ask
@@ -53,22 +58,22 @@ ask in plain words. For example:
 ## Install
 
 
-Current version: `0.8.0`, the current release. You need
+Current version: `0.9.2`, the current release. You need
 Claude Code or Codex, Git and HTTPS access to GitHub. Copy the block for your
 provider into a terminal and run it as one piece; no clone or build is needed.
 
 **Claude Code**
 
 ```sh
-claude plugin marketplace add 'https://github.com/keitruong191/KKdesign-kit.git#v0.8.0-claude' --scope user &&
-test "$(git -C "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/kkdesign-kit-marketplace" rev-parse HEAD)" = 23e76af2c810b40a920ccd230e6190747c34ebfb &&
+claude plugin marketplace add 'https://github.com/keitruong191/KKdesign-kit.git#v0.9.2-claude' --scope user &&
+test "$(git -C "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/kkdesign-kit-marketplace" rev-parse HEAD)" = 2dd905f0426d0dd3cfdc5dafdcf8a13738ab9ae0 &&
 claude plugin install kkdesign-kit@kkdesign-kit-marketplace --scope user
 ```
 
 **Codex**
 
 ```sh
-codex plugin marketplace add https://github.com/keitruong191/KKdesign-kit.git --ref v0.8.0-codex &&
+codex plugin marketplace add https://github.com/keitruong191/KKdesign-kit.git --ref v0.9.2-codex &&
 codex plugin add kkdesign-kit@kkdesign-kit-codex
 ```
 
@@ -81,9 +86,9 @@ source means an older version is installed; follow the numbered
 Pins, checksums, scopes and troubleshooting are in
 [installation guidance](docs/installation.md).
 
-These commands use the release tags `v0.8.0-claude` and `v0.8.0-codex`,
+These commands use the release tags `v0.9.2-claude` and `v0.9.2-codex`,
 which never move. The Claude line also checks the cloned commit against the one
-listed on the [GitHub release](https://github.com/keitruong191/KKdesign-kit/releases/tag/v0.8.0).
+listed on the [GitHub release](https://github.com/keitruong191/KKdesign-kit/releases/tag/v0.9.2).
 
 ## First project
 
@@ -246,7 +251,7 @@ python3 -I -B ../kkdesign-kit-extracted/kkdesign-kit/scripts/kkdesign_install.py
 These commands build and inspect a source artifact; they do not install a plugin,
 authenticate the publisher or authorize publication. Use the
 [marketplace handoff](docs/verification/onboarding.md) for native builders and
-installed-package smoke. Published 0.8.0 snapshots remain frozen at their recorded
+installed-package smoke. Published 0.9.2 snapshots remain frozen at their recorded
 canonical build commit; do not rebuild/re-publish them from later source edits.
 
 Packaging collects reusable skill resources, not the surrounding product project,

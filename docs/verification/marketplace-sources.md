@@ -1,5 +1,36 @@
 # Marketplace source verification
 
+## 0.9.2 — app code index and drift, 2026-12-16
+
+Feature release that ships 0.9.0 (PR #62), 0.9.1 (PR #63) and 0.9.2 (PR #64);
+0.9.0 and 0.9.1 were never tagged. The version was bumped in those PRs. The
+authoritative record is the
+[`v0.9.2` GitHub release](https://github.com/keitruong191/KKdesign-kit/releases/tag/v0.9.2) and its three tags, created by
+the `Marketplace release tags` workflow; tags never move.
+
+Canonical build commit: `768fd7e86c628c909aa3c763260657b0a7d7b2a1` (tag
+`v0.9.2`). Both parentless generated snapshots were pushed as new refs.
+
+| Provider | Release tag | Review ref | Immutable distribution commit | Deterministic ZIP SHA-256 |
+| --- | --- | --- | --- | --- |
+| Codex | `v0.9.2-codex` | `review/codex-0.9.2` | `c8381e2132ce33aa77989f5ceb1de89bde23bbdf` | `15b525eb778ab846a298c645d921a647a00f768eb3b224d3e865da6cb18767d6` |
+| Claude Code | `v0.9.2-claude` | `review/claude-0.9.2` | `2dd905f0426d0dd3cfdc5dafdcf8a13738ab9ae0` | `e78574b6f4401eff506cb965d515f8696cf452d72524b38ef0bea5a770857817` |
+
+Public provenance: [Codex](https://github.com/keitruong191/KKdesign-kit/blob/c8381e2132ce33aa77989f5ceb1de89bde23bbdf/PROVENANCE.json),
+[Claude](https://github.com/keitruong191/KKdesign-kit/blob/2dd905f0426d0dd3cfdc5dafdcf8a13738ab9ae0/PROVENANCE.json).
+
+| Check | Observed result |
+| --- | --- |
+| Determinism | The same builder reproduced the published `v0.8.0-claude` tree byte-for-byte from `a3902d0` before building 0.9.2. |
+| Payload | 137 catalog/plugin files per provider plus provenance (108 in `0.8.0`), including `scripts/kkdesign_code.py`. |
+| Codex CLI 0.177.4 | Install from the snapshot: plugin installed at `kkdesign-kit/0.9.2`. |
+| Claude Code 2.1.348 | Install from the snapshot: plugin `0.9.2`, user scope, enabled; contains `scripts/kkdesign_code.py`. |
+| Release tags | Pending: install from `v0.9.2-claude` / `v0.9.2-codex` is checked after the workflow creates them. |
+
+Checks ran on Linux x86_64 in clean private profiles. Code indexing on a real
+app and 0.8.0 → 0.9.2 migration on a real profile stay pending until run and
+recorded here.
+
 ## 0.8.0 — screen and flow index, 2026-12-14
 
 Feature release for the optional screen index (PRs #55 and #56). The version

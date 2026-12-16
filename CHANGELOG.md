@@ -1,15 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.9.2 — Read Swift, Compose and JS themes, and list components
 
-- **Desktop apps in the install guide.** `docs/installation.md` now covers
-  Codex in the ChatGPT desktop app and Claude Desktop (Code tab, Cowork, Chat).
-  Codex in the ChatGPT app was checked on macOS: the CLI install appears in
-  **Plugins**, and the menu and doctor run in a chat. See
-  `docs/verification/desktop-apps.md`. The Claude Desktop Code tab was checked
-  too: the 0.8.0 menu rendered in a local session.
-
-## 0.9.2 — Read Swift, Compose and JS themes, and list components (unreleased)
+The release that ships 0.9.0, 0.9.1 and 0.9.2 together: 0.9.0 and 0.9.1 were
+never tagged on their own. Install commands use the release tags
+`v0.9.2-claude` and `v0.9.2-codex`; the commits are listed on the GitHub
+release.
 
 Third step of
 [issue #61](https://github.com/keitruong191/kkdesign-kit/issues/61): the code
@@ -41,8 +37,16 @@ index now reads the places where many apps really keep their tokens.
 - **Choose what to read.** `--readers` turns readers on or off per root, for
   example `--readers xcassets,components`. Existing 0.9.0/0.9.1 indexes still
   work and are upgraded on the next `index --write`.
+- **Desktop apps in the install guide.** `docs/installation.md` now covers
+  Codex in the ChatGPT desktop app and Claude Desktop (Code tab, Cowork, Chat).
+  Codex in the ChatGPT app was checked on macOS: the CLI install appears in
+  **Plugins**, and the menu and doctor run in a chat. See
+  `docs/verification/desktop-apps.md`. The Claude Desktop Code tab was checked
+  too: the 0.8.0 menu rendered in a local session.
 
-## 0.9.1 — Compare code and DS side by side, and keep your choices (unreleased)
+## 0.9.1 — Compare code and DS side by side, and keep your choices
+
+Not tagged separately; shipped in 0.9.2.
 
 Builds on the 0.9.0 drift report
 ([issue #61](https://github.com/keitruong191/kkdesign-kit/issues/61)).
@@ -72,7 +76,9 @@ Builds on the 0.9.0 drift report
   the same DS mode, so a light value that only matches the DS dark value is
   reported. This can show drift that 0.9.0 missed.
 
-## 0.9.0 — See where the app drifts from the DS (unreleased)
+## 0.9.0 — See where the app drifts from the DS
+
+Not tagged separately; shipped in 0.9.2.
 
 A new feature, so the middle number goes up. First phase of
 [issue #61](https://github.com/keitruong191/kkdesign-kit/issues/61).
