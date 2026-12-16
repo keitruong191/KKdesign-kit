@@ -18,7 +18,12 @@ Builds on the 0.9.0 drift report
   `design/code-drift.html`: a page you open in any browser that shows, for each
   token that drifts, the code value and the DS value side by side with color
   swatches, how far apart they are, which side you chose and what is left to
-  do. It needs no network and no script, so you can commit it and share it.
+  do. It needs no network, so you can commit it and share it.
+- **Choose right in the table.** Each row has a menu (code wins, DS wins, keep
+  both on purpose) and a reason box. Press **Save choices** in Chrome or Edge
+  to write `design/drift-decisions.json` directly; in other browsers download
+  or copy the file and run `kkdesign_code decide --import`. Nothing is written
+  until you press a button.
 - **Your choice is remembered.** Tell the agent "code wins", "DS wins" or "keep
   both on purpose" for a token, and `kkdesign_code decide` keeps it in
   `design/drift-decisions.json` with the date, your reason and both values at

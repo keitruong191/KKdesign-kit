@@ -235,6 +235,20 @@ class DecisionTests(unittest.TestCase):
         document, change = code.decide(document, result, 'web:--color-text-primary', clear=True)
         self.assertEqual(document['decisions'], [])
 
+    def test_import_merges_by_token_and_mode(self):
+        result = self.drift(code.empty_decisions())
+        current, _ = code.decide(code.empty_decisions(), result, 'web:--color-text-primary', mode='default',
+                                 choice='code')
+        current, _ = code.decide(current, result, 'android:@dimen/radius_md', choice='ds')
+        incoming, _ = code.decide(code.empty_decisions(), result, 'web:--color-text-primary', mode='default',
+                                  choice='ds')
+        incoming, _ = code.decide(incoming, result, 'web:--promo-pink', choice='intentional', reason='Campaign')
+        merged, change = code.import_decisions(current, incoming)
+        choices = {row['code']: row['choice'] for row in merged['decisions']}
+        self.assertEqual(choices, {'web:--color-text-primary': 'ds', 'android:@dimen/radius_md': 'ds',
+                                   'web:--promo-pink': 'intentional'})
+        self.assertEqual((len(change['added']), len(change['changed'])), (1, 1))
+
     def test_validate_decisions(self):
         row = {'code': 'web:a', 'ds': None, 'mode': 'all', 'choice': 'intentional', 'codeValues': ['#000000'],
                'dsValues': [], 'decidedAt': '2026-12-16'}
@@ -250,8 +264,16 @@ class DecisionTests(unittest.TestCase):
                                   reason='Brand <b>ok</b>')
         page = code.drift_html(self.drift(document, index), {'date': '2026-12-16', 'registry': 'design/sources.json',
                                                              'roots': index['roots']})
-        self.assertNotIn('<script>', page)
+        self.assertNotIn('<script>alert', page)
+        self.assertEqual(page.count('<script'), 2)  # the data block and the page's own script
         self.assertIn('&lt;script&gt;', page)
+        self.assertIn('\\u003cscript\\u003e', page)
+        data = page.split('<script type="application/json" id="kk-data">')[1].split('</script>')[0]
+        data = json.loads(data)
+        keys = {item['key'] for item in data['items']}
+        self.assertIn('web:--color-text-primary|color.text.primary|default', keys)
+        self.assertIn('web:--promo-pink||all', keys)
+        self.assertIn('data-key="web:--promo-pink||all"', page)
         self.assertIn('Brand &lt;b&gt;ok&lt;/b&gt;', page)
         self.assertIn('Code wins', page)
         self.assertIn('Designs use DS <code>color.text.primary</code>', page)
@@ -368,6 +390,20 @@ class CliTests(unittest.TestCase):
         self.assertIn('Code wins', (self.project / code.HTML_PATH).read_text(encoding='utf-8'))
         self.assertEqual(self.run_cli('validate', '--project', str(self.project)).returncode, 0)
         self.assertEqual(project.validate_drift_decisions(self.project), [])
+        exported = self.project / 'exported.json'
+        exported.write_text(json.dumps({'kind': 'drift-decisions', 'schemaVersion': '1.0.0', 'decisions': [
+            {'code': 'web:--promo-pink', 'ds': None, 'mode': 'all', 'choice': 'intentional', 'reason': 'Campaign',
+             'codeValues': ['#ff00aa'], 'dsValues': [], 'decidedAt': '2026-12-16'}]}), encoding='utf-8')
+        mixed = self.run_cli('decide', '--project', str(self.project), '--import', str(exported), '--code', 'x')
+        self.assertIn('--import goes alone', mixed.stderr)
+        imported = self.run_cli('decide', '--project', str(self.project), '--import', str(exported), '--write')
+        self.assertEqual(imported.returncode, 0, imported.stderr)
+        self.assertEqual(len(json.loads(imported.stdout)['added']), 1)
+        saved = json.loads((self.project / code.DECISIONS_PATH).read_text(encoding='utf-8'))
+        self.assertEqual(len(saved['decisions']), 2)
+        exported.write_text('{"kind": "drift-decisions", "decisions": "no"}', encoding='utf-8')
+        bad = self.run_cli('decide', '--project', str(self.project), '--import', str(exported))
+        self.assertIn('not a valid drift decisions file', bad.stderr)
         (self.project / code.DECISIONS_PATH).write_text('{"kind": "drift-decisions", "decisions": [{}]}',
                                                        encoding='utf-8')
         self.assertTrue(project.validate_drift_decisions(self.project))

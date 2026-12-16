@@ -110,7 +110,8 @@ matches several DS tokens (`nameDiffers`); `--mode` limits the choice to one
 mode of a `valueMismatch` (default `all`). Only a token that drifts now can be
 decided; `dsUnused` cannot. The output is a preview; run the same command with
 `--write` to save `design/drift-decisions.json`, and `--clear` to remove a
-choice. Each choice keeps both values at the time it was made.
+choice. Each choice keeps both values at the time it was made. `--import FILE`
+merges every choice of a file saved or copied from the comparison table.
 
 `drift` then gives each row a `state`:
 
@@ -128,14 +129,27 @@ choice. Each choice keeps both values at the time it was made.
 $KK kkdesign_code drift --project "$PROJECT" --html --format text
 ```
 
-`--html` rebuilds `design/code-drift.html`: one self-contained page, no script
-and no network, with a row per token and mode, color swatches, the difference,
-the choice with its date and reason, its state, what designs use and what is
-left to do. Rebuild it after every `decide --write` and every `index --write`,
-so it always matches `design/drift-decisions.json`. The page is generated: point
-the user to it, and change choices with `decide`, never by editing the page.
-Both files are meant to be committed, so people who do not run the kit can open
-the table.
+`--html` rebuilds `design/code-drift.html`: one self-contained page, no
+network, with a row per token and mode, color swatches, the difference, the
+choice with its date and reason, its state, what designs use and what is left
+to do. Rebuild it after every `decide --write` and every `index --write`, so it
+always matches `design/drift-decisions.json`. Both files are meant to be
+committed, so people who do not run the kit can open the table.
+
+The user can also choose on the page itself. Each row has a choice menu and a
+reason field; picks are kept in the browser until saved, and nothing is written
+until the user presses a button:
+
+- **Save choices** (Chrome, Edge and other Chromium browsers): the user picks
+  `design/drift-decisions.json` once and allows writing. The page reads the
+  file again, merges the new choices by code token, DS token and mode, and
+  writes it, so choices the agent saved meanwhile are kept.
+- **Download file** or **Copy** (any browser): the merged file is downloaded
+  or copied. Merge it with
+  `$KK kkdesign_code decide --project "$PROJECT" --import FILE --write`.
+
+After a save, rebuild the page with `drift --html`. Do not edit the page by
+hand; it is regenerated.
 
 ## When to use it
 

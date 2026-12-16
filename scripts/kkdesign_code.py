@@ -1029,6 +1029,42 @@ def decide(document, result, code_id, ds_id=None, mode='all', choice=None, reaso
     return out, {'recorded': record, 'replaced': replaced}
 
 
+def read_decisions_file(path):
+    """Read and check a drift-decisions document from any path (for --import)."""
+    try:
+        document = json.loads(Path(path).read_text(encoding='utf-8'))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise CodeIndexError('Cannot read ' + str(path) + ': ' + str(exc)) from exc
+    from kkdesign_core import schema_errors
+    errors = schema_errors(document, ROOT / 'schemas/drift-decisions.schema.json') + validate_decisions(document)
+    if errors:
+        raise CodeIndexError(str(path) + ' is not a valid drift decisions file: ' + '; '.join(errors[:5]))
+    return document
+
+
+def import_decisions(document, incoming):
+    """Merge every choice of ``incoming`` into ``document``; the same code, DS and mode is replaced.
+
+    A token missing from ``incoming`` is kept, so choices recorded since the page was built survive.
+    """
+    decisions = [dict(row) for row in document.get('decisions', [])]
+    keys = {(row['code'], row.get('ds'), row['mode']) for row in incoming['decisions']}
+    kept = [row for row in decisions if (row['code'], row.get('ds'), row['mode']) not in keys]
+    old = {(row['code'], row.get('ds'), row['mode']): row for row in decisions}
+    added, changed = [], []
+    for row in incoming['decisions']:
+        key = (row['code'], row.get('ds'), row['mode'])
+        if key not in old:
+            added.append(row)
+        elif old[key] != row:
+            changed.append(row)
+    merged = sorted(kept + [dict(row) for row in incoming['decisions']],
+                    key=lambda r: (r['code'], r.get('ds') or '', r['mode']))
+    out = dict(empty_decisions(), **{k: v for k, v in document.items() if k != 'decisions'})
+    out['decisions'] = merged
+    return out, {'added': added, 'changed': changed, 'unchanged': len(incoming['decisions']) - len(added) - len(changed)}
+
+
 # ---------------------------------------------------------------- reports
 
 STATE_TITLES = {'stale': 'Re-confirm', 'open': 'Not decided', 'decided': 'Decided', 'resolved': 'Resolved',
@@ -1105,6 +1141,12 @@ tr:last-child td{border-bottom:0}code{font:12px/1.4 ui-monospace,SFMono-Regular,
 .s-resolved{background:#dbeafe;color:#163f8a}.s-gone{background:#ececec;color:#555}
 .choice{font-weight:600}.why{color:var(--muted);font-size:12px;margin-top:2px}.empty{color:var(--muted);font-style:italic}
 footer{margin-top:40px;color:var(--muted);font-size:12px}
+.bar{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:16px 0 0;padding:10px 12px;background:var(--card);border:1px solid var(--line);border-radius:8px}
+.bar button{font:inherit;padding:6px 12px;border-radius:6px;border:1px solid #9aa3b2;background:#fff;cursor:pointer}
+.bar #kk-save{background:#1d4ed8;border-color:#1d4ed8;color:#fff}.bar button:disabled{opacity:.45;cursor:default}
+.bar .why{flex-basis:100%}.pick{margin-top:6px;display:flex;flex-direction:column;gap:4px}
+.pick select,.pick input{font:inherit;font-size:12px;padding:3px 5px;border:1px solid var(--line);border-radius:5px;max-width:220px}
+.kk-note{font-size:12px;color:#8a3200}.kk-note.bad{color:#b42318;font-weight:600}tr.unsaved td{background:#fffbea}
 """
 _STATE_ORDER = {'stale': 0, 'open': 1, 'decided': 2}
 
@@ -1154,7 +1196,7 @@ def _design_html(kind, ds_ids, code_values, decision, state):
         todo = 'To do: change the code to the DS value.'
     else:
         todo = 'Kept different on purpose. Nothing to do.'
-    return '<div>%s</div><div class="why">%s</div>' % (uses, todo)
+    return '<div>%s</div><div class="why kk-todo">%s</div>' % (uses, todo)
 
 
 def _where(row):
@@ -1163,9 +1205,291 @@ def _where(row):
     return '<div class="where">%s%s</div>' % (_esc(row['file']), _esc(':' + str(row['line'])) if row.get('line') else '')
 
 
+def _picker(items, row, mode, code_values, ds_values, state, decision):
+    """Choice controls for one decidable row; registers the row's data for the page script."""
+    options = list(row.get('ds') or [])
+    ds_id = decision.get('ds') if decision and decision.get('ds') in options else (options[0] if options else None)
+    key = '%s|%s|%s' % (row['code'], ds_id or '', mode)
+    items.append({'key': key, 'code': row['code'], 'ds': ds_id, 'dsOptions': options, 'mode': mode,
+                  'codeValues': code_values, 'dsValues': ds_values, 'state': state,
+                  'choice': decision['choice'] if decision else '', 'reason': (decision or {}).get('reason', '')})
+    choice = decision['choice'] if decision else ''
+    html_options = ''.join('<option value="%s"%s>%s</option>' % (value, ' selected' if value == choice else '', _esc(label))
+                           for value, label in (('', 'Not chosen'),) + tuple(CHOICE_TITLES.items()))
+    ds_select = ''
+    if len(options) > 1:
+        ds_select = '<select class="kk-ds" aria-label="DS token">%s</select>' % ''.join(
+            '<option value="%s"%s>%s</option>' % (_esc(value), ' selected' if value == ds_id else '', _esc(value))
+            for value in options)
+    return ('<div class="pick" data-key="%s"><select class="kk-choice" aria-label="Choice for %s">%s</select>%s'
+            '<input class="kk-reason" type="text" maxlength="300" placeholder="Reason (needed for intentional)" '
+            'aria-label="Reason" value="%s"><div class="kk-note"></div>%s</div>') % (
+        _esc(key), _esc(row['name']), html_options, ds_select, _esc((decision or {}).get('reason', '')),
+        _choice_meta(decision, state))
+
+
+def _choice_meta(decision, state):
+    """Date, reason and old values of a recorded choice, shown above the picker."""
+    if not decision:
+        return '<div class="why kk-meta"></div>'
+    text = _esc('All modes' if decision['mode'] == 'all' else 'Mode ' + decision['mode']) + ', ' + \
+        _esc(decision['decidedAt'])
+    if decision.get('reason'):
+        text += '. ' + _esc(decision['reason'])
+    if state == 'stale':
+        text += '. When chosen: code %s, DS %s' % (_esc(', '.join(decision['codeValues'])),
+                                                   _esc(', '.join(decision['dsValues']) or 'none'))
+    return '<div class="why kk-meta">%s</div>' % text
+
+
+def _json_for_script(value):
+    """JSON safe inside a <script type="application/json"> element."""
+    return json.dumps(value, ensure_ascii=False).replace('<', '\\u003c').replace('>', '\\u003e').replace('&', '\\u0026')
+
+
+_HTML_SCRIPT = r"""
+(function () {
+  'use strict';
+  var data = JSON.parse(document.getElementById('kk-data').textContent);
+  var items = {};
+  data.items.forEach(function (item) { items[item.key] = item; });
+  var storeKey = 'kkdesign-drift:' + location.pathname;
+  var pending = {};
+  try { pending = JSON.parse(localStorage.getItem(storeKey) || '{}') || {}; } catch (e) { pending = {}; }
+  var bar = document.getElementById('kk-bar');
+  var statusEl = document.getElementById('kk-status');
+  var saveButton = document.getElementById('kk-save');
+  var downloadButton = document.getElementById('kk-download');
+  var copyButton = document.getElementById('kk-copy');
+  var canWrite = typeof window.showOpenFilePicker === 'function';
+  bar.hidden = false;
+  if (!canWrite) {
+    saveButton.hidden = true;
+    document.getElementById('kk-nowrite').hidden = false;
+  }
+
+  function today() {
+    var d = new Date();
+    function two(n) { return (n < 10 ? '0' : '') + n; }
+    return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate());
+  }
+  function persist() {
+    try { localStorage.setItem(storeKey, JSON.stringify(pending)); } catch (e) { /* private mode */ }
+  }
+  function errors() {
+    return Object.keys(pending).filter(function (key) {
+      return pending[key].choice === 'intentional' && !pending[key].reason.trim();
+    });
+  }
+  function refresh() {
+    var count = Object.keys(pending).length;
+    var bad = errors();
+    document.querySelectorAll('.pick').forEach(function (box) {
+      var key = box.getAttribute('data-key');
+      var note = box.querySelector('.kk-note');
+      var row = box.closest('tr');
+      row.classList.toggle('unsaved', !!pending[key]);
+      note.textContent = bad.indexOf(key) >= 0 ? 'Intentional needs a reason.' : (pending[key] ? 'Not saved yet' : '');
+      note.classList.toggle('bad', bad.indexOf(key) >= 0);
+    });
+    saveButton.disabled = downloadButton.disabled = copyButton.disabled = !count || bad.length > 0;
+    if (!count) { statusEl.textContent = 'Pick a choice on any row, then save.'; }
+    else if (bad.length) { statusEl.textContent = 'Add a reason to each intentional difference.'; }
+    else { statusEl.textContent = count + ' change' + (count > 1 ? 's' : '') + ' not saved.'; }
+  }
+  function readBox(box) {
+    var item = items[box.getAttribute('data-key')];
+    var dsSelect = box.querySelector('.kk-ds');
+    return {choice: box.querySelector('.kk-choice').value, reason: box.querySelector('.kk-reason').value,
+            ds: dsSelect ? dsSelect.value : item.ds};
+  }
+  function onChange(event) {
+    var box = event.target.closest('.pick');
+    var key = box.getAttribute('data-key');
+    var item = items[key];
+    var now = readBox(box);
+    var same = now.choice === item.choice && now.reason.trim() === (item.reason || '') && now.ds === item.ds;
+    if (same) { delete pending[key]; } else { pending[key] = now; }
+    persist();
+    refresh();
+  }
+  document.querySelectorAll('.pick').forEach(function (box) {
+    var key = box.getAttribute('data-key');
+    if (!items[key]) { return; }
+    if (pending[key]) {
+      box.querySelector('.kk-choice').value = pending[key].choice;
+      box.querySelector('.kk-reason').value = pending[key].reason;
+      var dsSelect = box.querySelector('.kk-ds');
+      if (dsSelect && pending[key].ds) { dsSelect.value = pending[key].ds; }
+    }
+    box.addEventListener('change', onChange);
+    box.addEventListener('input', onChange);
+  });
+  Object.keys(pending).forEach(function (key) { if (!items[key]) { delete pending[key]; } });
+
+  function merged(document_) {
+    var out = JSON.parse(JSON.stringify(document_ || {}));
+    out.$schema = out.$schema || 'schemas/drift-decisions.schema.json';
+    out.kind = 'drift-decisions';
+    out.schemaVersion = out.schemaVersion || '1.0.0';
+    var decisions = Array.isArray(out.decisions) ? out.decisions : [];
+    Object.keys(pending).forEach(function (key) {
+      var item = items[key];
+      var change = pending[key];
+      decisions = decisions.filter(function (row) {
+        var sameToken = row.code === item.code && row.mode === item.mode;
+        return !(sameToken && (row.ds === change.ds || row.ds === item.ds || item.dsOptions.length === 0));
+      });
+      if (!change.choice) { return; }
+      var record = {code: item.code, ds: change.ds || null, mode: item.mode, choice: change.choice,
+                    codeValues: item.codeValues, dsValues: item.dsValues, decidedAt: today()};
+      var reason = change.reason.split(/\s+/).join(' ').trim();
+      if (reason) { record.reason = reason; }
+      decisions.push(record);
+    });
+    decisions.sort(function (a, b) {
+      var left = [a.code, a.ds || '', a.mode], right = [b.code, b.ds || '', b.mode];
+      for (var i = 0; i < 3; i++) { if (left[i] !== right[i]) { return left[i] < right[i] ? -1 : 1; } }
+      return 0;
+    });
+    out.decisions = decisions;
+    return {$schema: out.$schema, kind: out.kind, schemaVersion: out.schemaVersion, decisions: out.decisions};
+  }
+  function text(document_) {
+    var doc = merged(document_);
+    data.decisions = doc;  // later downloads and copies start from what was just saved
+    return JSON.stringify(doc, null, 2) + '\n';
+  }
+  function markSaved(message) {
+    Object.keys(pending).forEach(function (key) {
+      var box = document.querySelector('.pick[data-key="' + CSS.escape(key) + '"]');
+      var badge = box && box.closest('tr').querySelector('.badge');
+      if (badge) {
+        var chosen = pending[key].choice;
+        badge.className = 'badge ' + (chosen ? 's-decided' : 's-open');
+        badge.textContent = chosen ? 'Decided' : 'Not decided';
+      }
+      var todo = box && box.closest('tr').querySelector('.kk-todo');
+      var meta = box && box.querySelector('.kk-meta');
+      var item = items[key];
+      var chosen_ = pending[key].choice;
+      if (todo) {
+        todo.textContent = !chosen_ ? 'Choose which side wins.' :
+          chosen_ === 'code' ? 'The app ships ' + item.codeValues.join(', ') + ' on purpose (code wins). To do: update the DS.' :
+          chosen_ === 'ds' ? 'To do: change the code to the DS value.' : 'Kept different on purpose. Nothing to do.';
+      }
+      if (meta) {
+        var reason_ = pending[key].reason.split(/\s+/).join(' ').trim();
+        meta.textContent = chosen_ ? (item.mode === 'all' ? 'All modes' : 'Mode ' + item.mode) + ', ' + today() +
+          (reason_ ? '. ' + reason_ : '') : '';
+      }
+      items[key].choice = pending[key].choice;
+      items[key].reason = pending[key].reason.trim();
+      items[key].ds = pending[key].ds;
+    });
+    pending = {};
+    persist();
+    refresh();
+    statusEl.textContent = message;
+  }
+
+  var handle = null;
+  function idb(action, value) {
+    return new Promise(function (resolve) {
+      if (!window.indexedDB) { resolve(null); return; }
+      var open = indexedDB.open('kkdesign-drift', 1);
+      open.onupgradeneeded = function () { open.result.createObjectStore('handles'); };
+      open.onerror = function () { resolve(null); };
+      open.onsuccess = function () {
+        try {
+          var store = open.result.transaction('handles', action === 'get' ? 'readonly' : 'readwrite').objectStore('handles');
+          var request = action === 'get' ? store.get(storeKey) : store.put(value, storeKey);
+          request.onsuccess = function () { resolve(request.result || null); };
+          request.onerror = function () { resolve(null); };
+        } catch (e) { resolve(null); }
+      };
+    });
+  }
+  async function pickFile() {
+    var types = [{description: 'Drift decisions', accept: {'application/json': ['.json']}}];
+    if (data.decisionsExists) {
+      var picked = await window.showOpenFilePicker({types: types, multiple: false});
+      return picked[0];
+    }
+    return window.showSaveFilePicker({suggestedName: 'drift-decisions.json', types: types});
+  }
+  saveButton.addEventListener('click', async function () {
+    try {
+      handle = handle || await idb('get');
+      if (!handle) {
+        statusEl.textContent = 'Choose ' + data.decisionsPath + ' in your project.';
+        handle = await pickFile();
+      }
+      if (handle.name !== 'drift-decisions.json' &&
+          !window.confirm('This file is named ' + handle.name + ', not drift-decisions.json. Save anyway?')) {
+        handle = null;
+        return;
+      }
+      var permission = await handle.queryPermission({mode: 'readwrite'});
+      if (permission !== 'granted') { permission = await handle.requestPermission({mode: 'readwrite'}); }
+      if (permission !== 'granted') { statusEl.textContent = 'The browser did not allow writing; nothing saved.'; return; }
+      var file = await handle.getFile();
+      var current = null;
+      var raw = await file.text();
+      if (raw.trim()) {
+        current = JSON.parse(raw);
+        if (!current || current.kind !== 'drift-decisions') {
+          statusEl.textContent = handle.name + ' is not a drift decisions file; nothing saved.';
+          handle = null;
+          return;
+        }
+      }
+      var writable = await handle.createWritable();
+      await writable.write(text(current || data.decisions));
+      await writable.close();
+      await idb('put', handle);
+      data.decisionsExists = true;
+      markSaved('Saved to ' + handle.name + ' at ' + new Date().toLocaleTimeString() +
+                '. Rebuild the table (drift --html) to refresh every row.');
+    } catch (error) {
+      if (error && error.name === 'AbortError') { statusEl.textContent = 'Not saved.'; return; }
+      handle = null;
+      statusEl.textContent = 'Not saved: ' + (error && error.message ? error.message : error);
+    }
+  });
+  downloadButton.addEventListener('click', function () {
+    var blob = new Blob([text(data.decisions)], {type: 'application/json'});
+    var link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = 'drift-decisions.json';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(function () { URL.revokeObjectURL(link.href); }, 1000);
+    markSaved('Downloaded drift-decisions.json. Replace ' + data.decisionsPath +
+              ' with it, or run: kkdesign_code decide --import <file> --write');
+  });
+  copyButton.addEventListener('click', async function () {
+    try {
+      await navigator.clipboard.writeText(text(data.decisions));
+      markSaved('Copied. Give it to the agent, or save it and run: kkdesign_code decide --import <file> --write');
+    } catch (error) {
+      statusEl.textContent = 'Copy failed: ' + (error && error.message ? error.message : error);
+    }
+  });
+  refresh();
+})();
+"""
+
+
 def drift_html(result, context):
-    """Self-contained HTML table of the drift report with the user's choices. No script, no network."""
+    """Self-contained HTML table of the drift report with the user's choices.
+
+    No network. A small inline script lets the user pick choices on the page and save them to
+    design/drift-decisions.json (File System Access API) or download/copy the file elsewhere.
+    """
     summary = result['summary']
+    picks = []
     states = summary.get('states', {})
     out = ['<!DOCTYPE html>', '<html lang="en"><head><meta charset="utf-8">',
            '<meta name="viewport" content="width=device-width,initial-scale=1">',
@@ -1176,6 +1500,14 @@ def drift_html(result, context):
            '<p class="meta">Built %s from <code>%s</code> and <code>%s</code>. Code roots: %s.</p>' % (
                _esc(context.get('date')), _esc(INDEX_PATH), _esc(context.get('registry')),
                _esc(', '.join('%s (%s)' % (root['path'], root['platform']) for root in context.get('roots', [])) or 'none')),
+           '<div id="kk-bar" class="bar" hidden><button id="kk-save" type="button">Save choices</button>'
+           '<button id="kk-download" type="button">Download file</button>'
+           '<button id="kk-copy" type="button">Copy</button><span id="kk-status" role="status"></span>'
+           '<div id="kk-nowrite" class="why" hidden>This browser cannot write files from a page. Download or copy '
+           'the choices, then replace <code>%s</code> or run <code>kkdesign_code decide --import FILE --write</code>.'
+           '</div></div>' % _esc(DECISIONS_PATH),
+           '<noscript><p class="hint">Turn on JavaScript to choose here, or ask the agent to record a choice.</p>'
+           '</noscript>',
            '<ul class="counts">']
     for label, number in (('Match', summary['matched']), ('Re-confirm', states.get('stale', 0)),
                           ('Not decided', states.get('open', 0)), ('Decided', states.get('decided', 0)),
@@ -1202,7 +1534,8 @@ def drift_html(result, context):
                            _value_html(row['type'], entry['code']),
                            ''.join(_value_html(row['type'], value) for value in entry['ds']),
                            _esc(', '.join(row['ds'])), _esc(entry['delta'] or ''),
-                           _choice_html(entry.get('decision'), entry['state']),
+                           _picker(picks, row, entry['mode'], [entry['code']], entry['ds'], entry['state'],
+                                   entry.get('decision')),
                            _design_html(row['type'], row['ds'], [entry['code']], entry.get('decision'), entry['state'])))
         out.append('</tbody></table>')
     else:
@@ -1226,7 +1559,8 @@ def drift_html(result, context):
             out.append('<tr><td>%s</td><td><code>%s</code>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>' % (
                 _badge(row['state']), _esc(row['name']), _where(row),
                 ''.join(_value_html(row['type'], value) for value in row['codeValues']),
-                ds_cell or '<span class="empty">None</span>', _choice_html(row.get('decision'), row['state']),
+                ds_cell or '<span class="empty">None</span>',
+                _picker(picks, row, 'all', row['codeValues'], row.get('dsValues', []), row['state'], row.get('decision')),
                 _design_html(row['type'], row.get('ds') or [], row['codeValues'], row.get('decision'), row['state'])))
         out.append('</tbody></table>')
 
@@ -1256,8 +1590,12 @@ def drift_html(result, context):
     if result['limitations']:
         out.append('<h2>Limitations</h2><ul>%s</ul>' % ''.join('<li>%s</li>' % _esc(note)
                                                               for note in result['limitations']))
-    out.append('<footer>Generated by kkdesign_code drift --html. Do not edit: choices live in <code>%s</code>; '
-               'ask the agent to change one, then rebuild.</footer></main></body></html>' % _esc(DECISIONS_PATH))
+    out.append('<footer>Generated by kkdesign_code drift --html. Choices live in <code>%s</code>: save them '
+               'from this page or ask the agent, then rebuild the table.</footer></main>' % _esc(DECISIONS_PATH))
+    data = {'items': picks, 'decisions': context.get('decisions') or empty_decisions(),
+            'decisionsExists': bool(context.get('decisionsExists')), 'decisionsPath': DECISIONS_PATH}
+    out.append('<script type="application/json" id="kk-data">%s</script>' % _json_for_script(data))
+    out.append('<script>%s</script></body></html>' % _HTML_SCRIPT)
     return '\n'.join(out) + '\n'
 
 
@@ -1299,7 +1637,9 @@ def main(argv=None):
     decide_cmd = sub.add_parser('decide', help='Record which side wins for one drifting token '
                                                '(design/drift-decisions.json); never edits code or DS')
     decide_cmd.add_argument('--project', required=True)
-    decide_cmd.add_argument('--code', required=True, help='code token id from the drift report, e.g. web:--color-brand')
+    decide_cmd.add_argument('--code', help='code token id from the drift report, e.g. web:--color-brand')
+    decide_cmd.add_argument('--import', dest='import_file',
+                            help='merge the choices of a drift-decisions file saved or copied from the table page')
     decide_cmd.add_argument('--ds', help='DS token id (needed when the code token matches several)')
     decide_cmd.add_argument('--mode', default='all', help='mode the choice is for (default: all)')
     decide_cmd.add_argument('--choice', choices=CHOICES, help='code wins, DS wins, or an intentional difference')
@@ -1332,10 +1672,17 @@ def main(argv=None):
             decisions = load_decisions(project)
             result = drift(index, registry, config['remBase'], decisions)
             if args.command == 'decide':
-                if args.clear == bool(args.choice):
-                    raise CodeIndexError('Give --choice, or --clear to remove a choice')
-                updated, change = decide(decisions, result, args.code, args.ds, args.mode, args.choice,
-                                         args.reason, args.clear)
+                if args.import_file:
+                    if args.code or args.ds or args.choice or args.clear or args.reason or args.mode != 'all':
+                        raise CodeIndexError('--import goes alone; it takes every choice in the file')
+                    updated, change = import_decisions(decisions, read_decisions_file(args.import_file))
+                else:
+                    if not args.code:
+                        raise CodeIndexError('Give --code ID, or --import FILE')
+                    if args.clear == bool(args.choice):
+                        raise CodeIndexError('Give --choice, or --clear to remove a choice')
+                    updated, change = decide(decisions, result, args.code, args.ds, args.mode, args.choice,
+                                             args.reason, args.clear)
                 if args.write:
                     atomic_write_bytes(project / DECISIONS_PATH, json_bytes(updated))
                 print(json.dumps({'status': 'written' if args.write else 'preview', 'decisions': DECISIONS_PATH,
@@ -1345,7 +1692,9 @@ def main(argv=None):
             extra = {}
             if args.html:
                 shown = _relative(registry_path, project) or str(registry_path)
-                page = drift_html(result, {'date': _today(), 'registry': shown, 'roots': index.get('roots', [])})
+                page = drift_html(result, {'date': _today(), 'registry': shown, 'roots': index.get('roots', []),
+                                           'decisions': decisions,
+                                           'decisionsExists': (project / DECISIONS_PATH).is_file()})
                 atomic_write_bytes(project / HTML_PATH, page.encode('utf-8'))
                 extra['html'] = HTML_PATH
             if args.format == 'text':
