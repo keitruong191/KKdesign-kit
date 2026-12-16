@@ -4,7 +4,12 @@
 Reads the project's source registry (`design/sources.json`) and an optional
 `design/conformance.json`, then scans CSS, HTML, JS/TS(X), Vue and Svelte files
 for raw colors that duplicate a token, spacing off the token scale and
-components imported from outside the declared DS modules. No AI, network,
+components imported from outside the declared DS modules. Swift (SwiftUI/UIKit)
+and Kotlin (Compose) files get the color and spacing rules: color calls such as
+`Color(red:green:blue:)` or `Color(0xFF2457A6)` and literal `.padding(...)`,
+stack `spacing:` and `Arrangement.spacedBy(...)` values; type- and file-level
+constants are token definitions and are not reported. Native files are read
+with patterns, not compiled. No AI, network,
 browser or third-party package is used, and no file is written unless
 `--output` is given. Output is JSON (default), SARIF 2.1.0 or text.
 
@@ -26,6 +31,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kkdesign_core import atomic_write_bytes, json_bytes, package_version  # noqa: E402
 from kkdesign_sources import validate_registry  # noqa: E402
+import kkdesign_native as native  # noqa: E402
 
 SCHEMA_VERSION = '1.0.0'
 EXIT_OK, EXIT_FINDINGS, EXIT_ERROR = 0, 1, 2
@@ -67,9 +73,11 @@ EXTENSIONS = {
     '.html': 'html', '.htm': 'html',
     '.js': 'script', '.jsx': 'script', '.ts': 'script', '.tsx': 'script', '.mjs': 'script', '.cjs': 'script',
     '.vue': 'sfc', '.svelte': 'sfc',
+    '.swift': 'swift', '.kt': 'kotlin',
 }
 DEFAULT_EXCLUDE = tuple('**/' + name + '/**' for name in (
-    'node_modules', '.git', 'dist', 'build', '.next', 'out', 'coverage', 'vendor', '.kkdesign-kit')) + (
+    'node_modules', '.git', 'dist', 'build', '.next', 'out', 'coverage', 'vendor', '.kkdesign-kit', 'Pods',
+    'Carthage', 'DerivedData', '.build', '.swiftpm', '.gradle')) + (
     '**/*.min.js', '**/*.min.css')
 DEFAULT_ALLOW_MODULES = ('react', 'react-dom', 'react-dom/*', 'react-native', 'next', 'next/*', 'vue',
                          'vue-router', 'svelte', 'svelte/*', '@sveltejs/kit', '$app/*', 'react-router',
@@ -439,19 +447,37 @@ class _Scan:
         self.findings.append(finding)
 
     # colors
-    def color(self, offset, literal):
-        color = normalize_color(literal)
+    def color(self, offset, literal, color=None):
+        color = color or normalize_color(literal)
         if color is None or color in self.context['colorAllow']:
             return
+        shown = literal if color == normalize_color(literal) else literal + ' (' + color + ')'
         tokens = self.context['colors'].get(color)
         if tokens:
             names = ', '.join(token['id'] for token in tokens[:3])
             self.add('raw-color-has-token', offset, len(literal), literal,
-                     'Raw color ' + literal + ' equals token ' + names + '; reference the token instead.',
+                     'Raw color ' + shown + ' equals token ' + names + '; reference the token instead.',
                      {'tokens': tokens})
         else:
             self.add('color-off-palette', offset, len(literal), literal,
-                     'Raw color ' + literal + ' is not a value of any registry color token.')
+                     'Raw color ' + shown + ' is not a value of any registry color token.')
+
+    def native(self, lang):
+        """Swift or Kotlin: color calls and literal spacing in views, not token definitions."""
+        clean = native.blank_comments(self.text)
+        spans = native.definition_spans(clean, lang)
+
+        def defined(offset):
+            return any(low <= offset < high for low, high in spans)
+
+        for start, end, kind, value in native.color_calls(clean, lang):
+            if kind != 'color' or defined(start):
+                continue
+            literal = ' '.join(clean[start:end].split())
+            self.color(start, literal, value)
+        for offset, number, prop in native.spacing_values(clean, lang):
+            if not defined(offset):
+                self.spacing(offset, number, prop, unitless_px=True)
 
     def colors_in(self, start, text, guard_context=False):
         for match in COLOR_LITERAL.finditer(text):
@@ -641,9 +667,11 @@ def _suppressions(text):
 
 
 def scan_text(text, path, kind, context):
-    """Findings for one file's text; `kind` is css, html, script or sfc."""
+    """Findings for one file's text; `kind` is css, html, script, sfc, swift or kotlin."""
     scan = _Scan(text, path, context)
-    if kind == 'css':
+    if kind in native.LANGUAGES:
+        scan.native(kind)
+    elif kind == 'css':
         scan.css(0, text)
     elif kind == 'html':
         scan.html(0, text)
@@ -742,6 +770,16 @@ def collect_files(paths, root, config):
     return files, skipped
 
 
+def _native_color(finding):
+    """Hex of a Swift/Kotlin color call finding, so ignore values can list plain colors."""
+    lang = {'.swift': 'swift', '.kt': 'kotlin'}.get(Path(finding['path']).suffix.lower())
+    if not lang:
+        return None
+    for _, _, kind, value in native.color_calls(finding['value'], lang):
+        return value if kind == 'color' else None
+    return None
+
+
 def _config_suppression(finding, config):
     for entry in config['ignore']:
         if entry['path'] and not _glob(finding['path'], entry['path']):
@@ -749,7 +787,7 @@ def _config_suppression(finding, config):
         if entry['rules'] and finding['ruleId'] not in entry['rules']:
             continue
         if entry['values']:
-            value = normalize_color(finding['value']) or finding['value'].strip().lower()
+            value = normalize_color(finding['value']) or _native_color(finding) or finding['value'].strip().lower()
             if value not in entry['values']:
                 continue
         return entry['reason']
