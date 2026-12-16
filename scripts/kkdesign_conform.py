@@ -295,7 +295,7 @@ def load_config(path):
     if document and (document.get('schemaVersion') != SCHEMA_VERSION or document.get('kind') != 'conformance-config'):
         raise ConformError('Conformance config needs schemaVersion "1.0.0" and kind "conformance-config"')
     unknown = set(document) - {'$schema', 'schemaVersion', 'kind', 'rules', 'include', 'exclude', 'spacing',
-                               'colors', 'components', 'ignore', 'hook'}
+                               'colors', 'components', 'ignore', 'hook', 'drift'}
     if unknown:
         raise ConformError('Unknown conformance config keys: ' + ', '.join(sorted(unknown)))
     rules = document.get('rules', {})
@@ -337,6 +337,12 @@ def load_config(path):
     if not isinstance(hook, dict) or set(hook) - {'enabled', 'level'} or \
             not isinstance(hook.get('enabled', True), bool) or hook.get('level', 'warning') not in LEVELS:
         raise ConformError('config hook takes enabled (true/false) and level ("note", "warning" or "error")')
+    drift = document.get('drift', {})
+    if not isinstance(drift, dict) or set(drift) - {'exclude', 'componentPrefixes'}:
+        raise ConformError('config drift must be an object with keys componentPrefixes, exclude')
+    prefixes = _string_list(drift.get('componentPrefixes'), 'config drift.componentPrefixes')
+    if any(not prefix.strip() or not prefix.strip().isidentifier() for prefix in prefixes):
+        raise ConformError('config drift.componentPrefixes entries must be name prefixes such as "XX"')
     ignore = document.get('ignore', [])
     if not isinstance(ignore, list):
         raise ConformError('config ignore must be an array')
@@ -368,6 +374,8 @@ def load_config(path):
         'allowModules': _string_list(components.get('allowModules'), 'config components.allowModules'),
         'ignore': entries,
         'hookEnabled': hook.get('enabled', True), 'hookLevel': hook.get('level', 'warning'),
+        'driftExclude': _string_list(drift.get('exclude'), 'config drift.exclude'),
+        'componentPrefixes': [prefix.strip() for prefix in prefixes],
     }
 
 

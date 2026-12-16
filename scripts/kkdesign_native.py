@@ -14,6 +14,13 @@ DIMENSION_WORDS = frozenset((
     'space', 'spaces', 'spacing', 'spacings', 'spacer', 'spacers', 'padding', 'paddings', 'inset', 'insets',
     'margin', 'margins', 'gap', 'gaps', 'gutter', 'gutters', 'radius', 'radii', 'corner', 'corners', 'layout',
     'metrics', 'metric', 'size', 'sizes', 'dimension', 'dimensions', 'dimens', 'grid'))
+# Words that mark a number as app logic, not a UI length: pageSize, displayLimit, maxPixelSize,
+# streamingBatchSize. A dimension word in the same name does not save it.
+NON_UI_WORDS = frozenset((
+    'page', 'pages', 'paging', 'pagination', 'limit', 'limits', 'count', 'counts', 'batch', 'batches', 'buffer',
+    'cache', 'capacity', 'retry', 'retries', 'timeout', 'interval', 'duration', 'delay', 'threshold', 'pixel',
+    'pixels', 'byte', 'bytes', 'chunk', 'chunks', 'queue', 'pool', 'results', 'fetch', 'prefetch',
+    'stream', 'streaming', 'upload', 'download', 'file', 'memory', 'disk'))
 SCHEME_CALLS = {'lightColorScheme': 'default', 'darkColorScheme': 'dark', 'lightColors': 'default',
                 'darkColors': 'dark'}
 
@@ -435,7 +442,12 @@ def token_rows(clean, lang):
         else:
             number = re.fullmatch(r'(-?' + NUMBER + r')', value)
             numeric_type = item['type'] in (None, 'CGFloat', 'Double', 'Float', 'Int')
-            if number and numeric_type and DIMENSION_WORDS & set(_words(*(item['path'] + [item['name']]))):
+            words = set(_words(*(item['path'] + [item['name']])))
+            if number and numeric_type and DIMENSION_WORDS & words:
+                if NON_UI_WORDS & words:
+                    notes.add('Numbers named like app logic (page, limit, count, batch, pixel ...) are not read '
+                              'as dimensions')
+                    continue
                 rows.append({'name': name, 'kind': 'dimension', 'value': '%gpt' % float(number.group(1)),
                              'mode': 'default', 'offset': item['offset']})
                 continue

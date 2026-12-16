@@ -296,6 +296,11 @@ class SuppressionTests(Base):
                                  ('b.css', 2, 'inSource'), ('legacy/old.css', 1, 'external')])
         self.assertEqual(report['summary']['suppressed'], 5)
 
+    def test_drift_config(self):
+        config = self._config({'drift': {'exclude': ['*pageSize'], 'componentPrefixes': ['XX']}})
+        self.assertEqual((config['driftExclude'], config['componentPrefixes']), (['*pageSize'], ['XX']))
+        self.assertEqual(conform.load_config(None)['componentPrefixes'], [])
+
     def test_invalid_configs_are_rejected(self):
         bad = [
             {'kind': 'other'},
@@ -309,6 +314,9 @@ class SuppressionTests(Base):
             {'spacing': {'remBase': 0}},
             {'colors': {'allow': ['blue']}},
             {'components': {'modules': 'one'}},
+            {'drift': {'other': []}},
+            {'drift': {'componentPrefixes': ['X-']}},
+            {'drift': {'exclude': 'pageSize'}},
         ]
         for document in bad:
             path = self.write('bad.json', json.dumps(dict({'schemaVersion': '1.0.0', 'kind': 'conformance-config'},

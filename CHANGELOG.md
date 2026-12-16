@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.9.3 — Less noise in the drift report (unreleased)
+
+First part of
+[issue #66](https://github.com/keitruong191/kkdesign-kit/issues/66), from a
+first real run of `drift` on two Swift apps.
+
+- **App-logic numbers are no longer read as spacing.** A Swift number whose
+  name also speaks of paging, limits, counts, batches, pixels, caches or
+  timeouts (`pageSize`, `maxPixelSize`, `streamingBatchSize`) is skipped,
+  even when the name holds `size`. The root's limitations say so.
+- **Leave tokens out of drift.** `drift.exclude` in `design/conformance.json`
+  takes globs on code token or component names or ids; the report counts
+  what it left out.
+- **Prefixed components match the DS.** `drift.componentPrefixes` (for example
+  `["XX"]`) strips the app's own prefix, so `XXButton` matches "Button".
+  Matching also ignores a trailing `Wrapper`, `Container` or `Selector`,
+  treats "Drop Down" and "Dropdown" as one name, and matches the last part of
+  a DS name such as `Forms/Dropdown`. When few components match and most
+  share a leading capital prefix, the report names it as a candidate.
+
 ## 0.9.2 — Read Swift, Compose and JS themes, and list components
 
 The release that ships 0.9.0, 0.9.1 and 0.9.2 together: 0.9.0 and 0.9.1 were

@@ -25,7 +25,7 @@ Each platform has readers; all run by default and `--readers` picks some.
 | `web` | `css` | CSS custom properties in `:root`, `html`, `:host`, `body` or a theme selector, and SCSS/Less variables, in `.css .scss .less .pcss` | A selector or media query that names `dark` gives mode `dark` |
 | `web` | `js-theme` | Plain string and number literals in the object literals of `theme.*`, `tokens.*`, `*.theme.*` and `tailwind.config.*` (Tailwind: `theme` and `theme.extend` colors, spacing, borderRadius), plus `--theme-file` globs | A `dark` key in the path gives mode `dark` |
 | `ios` | `xcassets` | Asset-catalog colors: `*.xcassets/**/*.colorset/Contents.json` | The dark luminosity appearance gives mode `dark` |
-| `ios` | `swift` | Type- and file-level constants set to `Color(red:green:blue:)`, `Color(.sRGB, ...)`, `UIColor(red:...)`, `Color(hex:)`, `Color(white:)`, `#colorLiteral`, or `Color("Asset")` (an alias of the colorset); numbers in types or names about spacing, padding, radius, corner, size or layout, as `pt` | None |
+| `ios` | `swift` | Type- and file-level constants set to `Color(red:green:blue:)`, `Color(.sRGB, ...)`, `UIColor(red:...)`, `Color(hex:)`, `Color(white:)`, `#colorLiteral`, or `Color("Asset")` (an alias of the colorset); numbers in types or names about spacing, padding, radius, corner, size or layout, as `pt`, unless the name also speaks of app logic (page, limit, count, batch, pixel, cache, timeout ...), as in `pageSize` or `maxPixelSize` | None |
 | `android` | `android-xml` | `<color>` and `<dimen>` in `res/values*/*.xml` | `values-night` gives mode `dark` |
 | `android` | `compose` | File- and object-level `val`s set to `Color(0xAARRGGBB)`, `Color(red, green, blue[, alpha])`, `parseColor`/`toColorInt`, `colorResource(R.color.x)` or `16.dp`/`14.sp`; `lightColorScheme`/`darkColorScheme` (and Material 2 `lightColors`/`darkColors`) arguments as `colorScheme.<slot>` | The dark scheme gives mode `dark` |
 | all | `components` | Component names: SwiftUI `struct X: View`, public `@Composable fun X(`, exported PascalCase functions, consts and classes in `.jsx/.tsx` and `.vue/.svelte` files under a `components` folder (or `--components` globs) | None |
@@ -100,8 +100,24 @@ mode carries a `delta`: ΔE (CIE76) for colors, with "barely visible" under 2,
 | `nameDiffers` | Same value as a DS token, another name: probably the same token. |
 | `codeOnly` | A value no DS token has. |
 | `dsUnused` | A DS token no code token matches by name or value. |
-| `componentCodeOnly` | A code component no DS component matches by name (`PrimaryButton` = "Primary Button"; a trailing `View` is ignored). |
+| `componentCodeOnly` | A code component no DS component matches by name (`PrimaryButton` = "Primary Button" = "Primarybutton"; a trailing `View`, `Component`, `Wrapper`, `Container` or `Selector` is ignored, and a DS name `Forms/Dropdown` also matches `Dropdown`). |
 | `componentDsUnused` | A DS component no code component matches by name. |
+
+Two keys of `design/conformance.json` tune the report, both optional:
+
+```json
+"drift": {"componentPrefixes": ["XX"], "exclude": ["*.pageSize", "ios:component:Debug*"]}
+```
+
+- `componentPrefixes`: name prefixes the app puts on its own wrappers. They are
+  stripped before matching, so `XXButton` matches "Button" and
+  `XXDropDownSelector` matches "Dropdown". A prefix only counts when an
+  upper-case letter follows it and the rest has a lower-case letter (`XXL`
+  stays `XXL`). When few components match and most share a leading capital
+  prefix, `limitations` names it as a candidate; ask the user before adding it.
+- `exclude`: globs (case-insensitive) on code token or component names or ids
+  to leave out, for constants that are not UI values. `summary.excluded` counts
+  them.
 
 `nameDiffers`, `dsUnused` and `componentDsUnused` are hints, not verdicts,
 because the index is partial. Components are compared by name only, not by
