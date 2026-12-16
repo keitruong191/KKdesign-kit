@@ -4,9 +4,9 @@
 
 The DS registry (`design/sources.json`) records the design system as declared.
 The shipped app often differs: it keeps old values, wraps DS parts, or adds
-tokens the DS never had. `kkdesign_code` reads the tokens the app's code
-declares into `design/code-index.json` and reports where they drift from the
-DS. The index is kept apart from the registry on purpose: the DS stays the
+tokens the DS never had. `kkdesign_code` reads the tokens and components the
+app's code declares into `design/code-index.json` and reports where they drift
+from the DS. The index is kept apart from the registry on purpose: the DS stays the
 reference and the code is what gets compared with it. Merging code values into
 the registry would make the conformance check compare code with itself.
 
@@ -18,22 +18,39 @@ for it any time later.
 
 Reading is static: no file is executed, imported or built. Coverage is always
 `partial`, and each root lists what it could not read under `limitations`.
+Each platform has readers; all run by default and `--readers` picks some.
 
-| Platform | Files | Modes |
-|---|---|---|
-| `web` | CSS custom properties in `:root`, `html`, `:host`, `body` or a theme selector, and SCSS/Less variables, in `.css .scss .less .pcss` | A selector or media query that names `dark` gives mode `dark` |
-| `ios` | Asset-catalog colors: `*.xcassets/**/*.colorset/Contents.json` | The dark luminosity appearance gives mode `dark` |
-| `android` | `<color>` and `<dimen>` in `res/values*/*.xml` | `values-night` gives mode `dark` |
+| Platform | Reader | Reads | Modes |
+|---|---|---|---|
+| `web` | `css` | CSS custom properties in `:root`, `html`, `:host`, `body` or a theme selector, and SCSS/Less variables, in `.css .scss .less .pcss` | A selector or media query that names `dark` gives mode `dark` |
+| `web` | `js-theme` | Plain string and number literals in the object literals of `theme.*`, `tokens.*`, `*.theme.*` and `tailwind.config.*` (Tailwind: `theme` and `theme.extend` colors, spacing, borderRadius), plus `--theme-file` globs | A `dark` key in the path gives mode `dark` |
+| `ios` | `xcassets` | Asset-catalog colors: `*.xcassets/**/*.colorset/Contents.json` | The dark luminosity appearance gives mode `dark` |
+| `ios` | `swift` | Type- and file-level constants set to `Color(red:green:blue:)`, `Color(.sRGB, ...)`, `UIColor(red:...)`, `Color(hex:)`, `Color(white:)`, `#colorLiteral`, or `Color("Asset")` (an alias of the colorset); numbers in types or names about spacing, padding, radius, corner, size or layout, as `pt` | None |
+| `android` | `android-xml` | `<color>` and `<dimen>` in `res/values*/*.xml` | `values-night` gives mode `dark` |
+| `android` | `compose` | File- and object-level `val`s set to `Color(0xAARRGGBB)`, `Color(red, green, blue[, alpha])`, `parseColor`/`toColorInt`, `colorResource(R.color.x)` or `16.dp`/`14.sp`; `lightColorScheme`/`darkColorScheme` (and Material 2 `lightColors`/`darkColors`) arguments as `colorScheme.<slot>` | The dark scheme gives mode `dark` |
+| all | `components` | Component names: SwiftUI `struct X: View`, public `@Composable fun X(`, exported PascalCase functions, consts and classes in `.jsx/.tsx` and `.vue/.svelte` files under a `components` folder (or `--components` globs) | None |
 
-Not read yet: JS/TS theme objects and CSS-in-JS, Swift/SwiftUI and
-Kotlin/Compose code, component inventories, custom properties scoped to
-component selectors, high-contrast or system asset colors, and Android
-qualified folders other than `values-night`. Build folders (`node_modules`,
+The `swift`, `compose` and `js-theme` readers use patterns, not a compiler, so
+their tokens carry `confidence: heuristic` (the others `exact`); the drift
+report and the table mark them so the user checks the file. Not read: computed
+values and expressions, `#if` branches, `if (darkTheme)` code, system colors,
+dynamic colors (`UIColor { traits in ... }`, `Color(light:dark:)` and similar
+team helpers), constants inside functions and SwiftUI views, 8-digit hex
+strings in Swift helpers (ARGB or RGBA is not guessed), JS variables, imports,
+spreads, function calls such as `createTheme(...)`, template strings,
+CSS-in-JS in components, custom properties scoped to component selectors,
+high-contrast or system asset colors, and Android qualified folders other than
+`values-night`. Test folders, previews, build folders (`node_modules`,
 `build`, `Pods`, `DerivedData`, `.gradle`, ...) and symbolic links are skipped.
 
-Aliases (`var(--x)`, `$x`, `@color/x`) are followed to their value inside the
-same root and recorded under `aliasOf`. Android `#AARRGGBB` colors are stored as
-`#rrggbbaa`.
+Aliases (`var(--x)`, `$x`, `@color/x`, `Color("Asset")`, `colorResource`, a
+constant set to another constant) are followed to their value inside the same
+root and recorded under `aliasOf`. Android `#AARRGGBB` and Compose
+`Color(0xAARRGGBB)` colors are stored as `#rrggbbaa`; a Compose
+`Color(0xRRGGBB)` without alpha is transparent, as on the device.
+
+Schema `1.0.0` indexes from 0.9.0/0.9.1 are still read; the next `index --write`
+rewrites them as `1.1.0` with the new readers.
 
 ## Index
 
@@ -45,10 +62,13 @@ $KK kkdesign_code index --project "$PROJECT" \
   --root web/src --platform web --root ios/App --platform ios
 ```
 
-The output is a preview: token counts per root, tokens added, removed and
-changed since the last index, files skipped and why, and limitations. Show it,
-then run the same command with `--write` to save `design/code-index.json`.
-`--include` and `--exclude` take project-relative globs for the given roots.
+The output is a preview: token counts per root and per reader, components,
+tokens and components added, removed and changed since the last index, files
+skipped and why, and limitations. Show it, then run the same command with
+`--write` to save `design/code-index.json`. `--include` and `--exclude` take
+project-relative globs for the given roots; `--readers swift,components` limits
+the readers; `--theme-file GLOB` adds JS/TS theme files; `--components GLOB`
+says which files declare components. All are stored with the root.
 
 Running `index` with no `--root` rescans the stored roots. Giving some roots
 rescans only those and keeps the others.
@@ -80,9 +100,12 @@ mode carries a `delta`: ΔE (CIE76) for colors, with "barely visible" under 2,
 | `nameDiffers` | Same value as a DS token, another name: probably the same token. |
 | `codeOnly` | A value no DS token has. |
 | `dsUnused` | A DS token no code token matches by name or value. |
+| `componentCodeOnly` | A code component no DS component matches by name (`PrimaryButton` = "Primary Button"; a trailing `View` is ignored). |
+| `componentDsUnused` | A DS component no code component matches by name. |
 
-`nameDiffers` and `dsUnused` are hints, not verdicts, because the index is
-partial. Do not rename tokens, change the DS or edit code from this report
+`nameDiffers`, `dsUnused` and `componentDsUnused` are hints, not verdicts,
+because the index is partial. Components are compared by name only, not by
+look or props. Do not rename tokens, change the DS or edit code from this report
 without the user's decision. When the code has dark values and the registry has
 no modes, the report says so in `limitations` instead of guessing.
 
@@ -103,6 +126,11 @@ why a design may differ from the shipped app.
 $KK kkdesign_code decide --project "$PROJECT" --code web:--color-text-primary \
   --mode default --choice code --reason "Shipped in 2.3, approved by brand"
 ```
+
+For a component only in code the choices are `ds` (replace it with a DS
+component in the app) or `intentional` (app-specific on purpose); `code` is
+refused, because designs cannot use a component the DS does not have.
+`--code` takes the component id, such as `ios:component:PromoBanner`.
 
 Record a choice only when the user states it; never pick one for them. `--code`
 is the code token id from the drift report; `--ds` is needed when the token

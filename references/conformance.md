@@ -22,14 +22,27 @@ another file); the config is `PROJECT/design/conformance.json` when it exists
 | `raw-color-has-token` | warning | A hex, `rgb()` or `hsl()` literal equal to a registry color token value (any mode, aliases followed). The finding names the token. |
 | `color-off-palette` | note | A color literal that matches no registry color token. |
 | `spacing-off-scale` | warning | A px/rem (or React unitless) `margin`, `padding` or `gap` value that is not a spacing token value. `0`, `auto`, `var()`/`calc()` and %, em, vw are not checked. |
-| `component-outside-ds` | warning | A JSX/Vue/Svelte component imported from a package that is not a declared DS module. Relative imports are the project's own components and are not flagged. |
+| `component-outside-ds` | warning | A JSX/Vue/Svelte component imported from a package that is not a declared DS module. Relative imports are the project's own components and are not flagged. Not run on Swift or Kotlin. |
 
 Files: `.css .scss .less .pcss .html .htm .js .jsx .ts .tsx .mjs .cjs .vue
-.svelte`. CSS custom property (`--x: #fff`) and preprocessor variable lines are
+.svelte .swift .kt`. CSS custom property (`--x: #fff`) and preprocessor variable lines are
 token definitions and are skipped. HTML is checked in `<style>`, `style=""` and
 color attributes (`fill`, `stroke`, ...); scripts in string literals, style
 objects and CSS-in-JS templates. `node_modules`, `dist`, `build`, `.next`,
 `coverage`, `vendor`, `.git`, `.kkdesign-kit` and minified files are skipped.
+
+Swift and Kotlin files are read with patterns, not compiled. Color rules check
+color calls: `Color(red:green:blue:)`, `UIColor(red:...)`, `Color(hex:)`,
+`Color(white:)` and `#colorLiteral` in Swift; `Color(0xAARRGGBB)`,
+`Color(red, green, blue)`, `parseColor` and `toColorInt` in Kotlin. The finding
+shows the call and its hex. The spacing rule checks literal numbers in SwiftUI
+`.padding(...)` (with edges or `EdgeInsets`) and stack `spacing:`, and literal
+`.dp` values in Compose `padding(...)`, `PaddingValues(...)` and
+`Arrangement.spacedBy(...)`; `pt` and `dp` count as px. Type- and file-level
+constants and Material color scheme arguments are token definitions and are
+skipped; constants inside SwiftUI views are checked. Values from variables
+(`Spacing.md`, `Color.brand`) are not findings. `Pods`, `Carthage`,
+`DerivedData`, `.build`, `.swiftpm` and `.gradle` are skipped too.
 
 A rule that has no input is not run, and the report says why: color rules need
 a color token with a readable value; the spacing rule needs tokens whose id or

@@ -9,6 +9,39 @@
   `docs/verification/desktop-apps.md`. The Claude Desktop Code tab was checked
   too: the 0.8.0 menu rendered in a local session.
 
+## 0.9.2 — Read Swift, Compose and JS themes, and list components (unreleased)
+
+Third step of
+[issue #61](https://github.com/keitruong191/kkdesign-kit/issues/61): the code
+index now reads the places where many apps really keep their tokens.
+
+- **Swift and SwiftUI.** Colors such as `Color(red:green:blue:)`,
+  `UIColor(red:...)`, `Color(hex: "#...")` and `#colorLiteral`, and spacing or
+  radius numbers in types like `enum Spacing`, are read from Swift files.
+  `Color("BrandPrimary")` follows the asset-catalog color of that name.
+- **Kotlin and Compose.** `Color(0xFF2457A6)`, `16.dp` and the
+  `lightColorScheme`/`darkColorScheme` of a Material theme are read; the dark
+  scheme becomes mode `dark`, so light and dark are compared separately.
+- **JS/TS themes.** Literal values in `theme.ts`, `tokens.ts`, `*.theme.ts` and
+  `tailwind.config.js` are read. Add other files with `--theme-file`.
+- **Marked as heuristic.** Swift, Kotlin and JS are read with patterns, not a
+  compiler. Those rows say "heuristic" in the report and the table, so you know
+  to check the file. Dynamic colors and computed values are listed under
+  limitations instead of being guessed.
+- **Components.** The index now lists component names (SwiftUI views, public
+  `@Composable` functions, exported web components) and the drift report shows
+  components only in code and DS components the app does not use. For a
+  component only in code you can choose "use a DS component" or "app-specific
+  on purpose"; the choice is kept like token choices. Components are compared
+  by name only; comparing how they look comes later.
+- **Conformance for Swift and Kotlin.** `kkdesign_conform` and the optional
+  edit hook now check `.swift` and `.kt` files: raw colors that equal a DS
+  token, colors outside the palette, and padding or stack spacing off the
+  spacing scale. Token definitions are not reported.
+- **Choose what to read.** `--readers` turns readers on or off per root, for
+  example `--readers xcassets,components`. Existing 0.9.0/0.9.1 indexes still
+  work and are upgraded on the next `index --write`.
+
 ## 0.9.1 — Compare code and DS side by side, and keep your choices (unreleased)
 
 Builds on the 0.9.0 drift report

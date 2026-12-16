@@ -5,14 +5,20 @@ The index lives in ``design/code-index.json``, apart from the design-system regi
 (``design/sources.json``): the DS stays the reference and the code is what gets compared
 with it. Reading is static. No source file is executed, imported or built.
 
-Phase 1 reads design tokens from well-structured files only:
+Readers, by platform (``--readers`` picks some):
 
-- web: CSS custom properties (``--brand: #2457a6``) and SCSS/Less variables
-  (``$space-4: 16px``, ``@radius: 8px``) in ``.css .scss .less .pcss`` files;
-- ios: asset-catalog colors (``*.xcassets/**/*.colorset/Contents.json``), with the dark
-  appearance as mode ``dark``;
-- android: ``<color>`` and ``<dimen>`` resources in ``res/values*/*.xml``, with
-  ``values-night`` as mode ``dark``.
+- web: ``css`` reads CSS custom properties (``--brand: #2457a6``) and SCSS/Less variables
+  (``$space-4: 16px``, ``@radius: 8px``); ``js-theme`` reads literal values of the object
+  literals in ``theme.*``, ``tokens.*``, ``*.theme.*`` and ``tailwind.config.*`` files;
+- ios: ``xcassets`` reads asset-catalog colors, with the dark appearance as mode ``dark``;
+  ``swift`` reads type- and file-level color and spacing constants in Swift;
+- android: ``android-xml`` reads ``<color>``/``<dimen>`` in ``res/values*``, with
+  ``values-night`` as mode ``dark``; ``compose`` reads ``Color(...)``/``.dp`` constants and
+  Material color schemes in Kotlin;
+- every platform: ``components`` lists UI component names (SwiftUI views, public
+  ``@Composable`` functions, exported web components).
+
+Swift, Kotlin and JS/TS are read with patterns (``confidence: heuristic``), not compiled.
 
 ``index`` scans the given roots (or the stored ones) and writes only with ``--write``.
 ``drift`` compares the index with the registry, mode by mode, and prints a report; with
@@ -41,16 +47,30 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 from kkdesign_core import atomic_write_bytes, json_bytes  # noqa: E402
 from kkdesign_conform import (ConformError, _hex_color, _length_px, _token_color,  # noqa: E402
                               _token_values, load_config, load_registry, normalize_color)
+import kkdesign_native as native  # noqa: E402
 
 INDEX_PATH = 'design/code-index.json'
 DECISIONS_PATH = 'design/drift-decisions.json'
 HTML_PATH = 'design/code-drift.html'
-SCHEMA_VERSION = '1.0.0'
+SCHEMA_VERSION = '1.1.0'
+READ_SCHEMA_VERSIONS = ('1.0.0', '1.1.0')
 DECISIONS_SCHEMA_VERSION = '1.0.0'
 CHOICES = ('code', 'ds', 'intentional')
 STATES = ('open', 'decided', 'stale', 'resolved', 'gone')
 DECISION_FIELDS = ('code', 'ds', 'mode', 'choice', 'codeValues', 'dsValues', 'reason', 'decidedAt')
 PLATFORMS = ('web', 'ios', 'android')
+PLATFORM_READERS = {'web': ('css', 'js-theme', 'components'), 'ios': ('xcassets', 'swift', 'components'),
+                    'android': ('android-xml', 'compose', 'components')}
+READER_NAMES = ('css', 'js-theme', 'xcassets', 'swift', 'android-xml', 'compose', 'components')
+HEURISTIC_READERS = frozenset(('js-theme', 'swift', 'compose'))
+THEME_FILE_NAMES = ('theme.js', 'theme.ts', 'theme.mjs', 'theme.cjs', 'theme.jsx', 'theme.tsx', 'tokens.js',
+                    'tokens.ts', 'tokens.mjs', 'tokens.cjs', '*.theme.js', '*.theme.ts', 'tailwind.config.js',
+                    'tailwind.config.ts', 'tailwind.config.mjs', 'tailwind.config.cjs')
+JS_SUFFIXES = ('.js', '.jsx', '.ts', '.tsx', '.mjs', '.cjs')
+WEB_COMPONENT_SUFFIXES = ('.jsx', '.tsx', '.vue', '.svelte')
+TAILWIND_GROUPS = ('colors', 'spacing', 'borderRadius')
+_TEST_PATH = re.compile(r'(?:^|/)(?:__tests__|__mocks__|tests?|[^/]*Tests|androidTest|spec|stories)(?:/|$)|'
+                        r'\.(?:test|spec|stories)\.[jt]sx?$', re.I)
 MAX_FILE_BYTES = 2 * 1024 * 1024
 MAX_FILES = 50000
 REPORT_LIMIT = 200
@@ -60,7 +80,7 @@ SKIP_DIRECTORIES = frozenset((
     'intermediates', 'generated', '.cxx', '__pycache__'))
 WEB_SUFFIXES = ('.css', '.scss', '.less', '.pcss')
 NAME_PREFIXES = frozenset(('color', 'colors', 'colour', 'colours', 'clr', 'token', 'tokens', 'theme',
-                           'dimen', 'dimens', 'ds'))
+                           'dimen', 'dimens', 'ds', 'scheme'))
 DIMENSION_UNITS = {'px': 1.0, 'dp': 1.0, 'dip': 1.0, 'pt': 1.0, 'sp': 1.0}
 COLOR_TOLERANCE = 1  # per 0-255 channel, for float components rounded differently
 LENGTH_TOLERANCE = 0.01
@@ -285,12 +305,12 @@ def _web_value(raw):
     return None, None
 
 
-def read_web(project, directory, include, exclude, skipped, notes):
+def read_web(entries, cache, skipped, notes, options):
     rows, files = [], []
-    for rel, path in walk_files(project, directory, include, exclude, skipped):
+    for rel, path in entries:
         if not rel.lower().endswith(WEB_SUFFIXES):
             continue
-        text = _read_text(path, rel, skipped)
+        text = _load(cache, rel, path, skipped)
         if text is None:
             continue
         files.append((rel, text.encode('utf-8')))
@@ -315,11 +335,11 @@ def read_web(project, directory, include, exclude, skipped, notes):
             if kind is None:
                 continue
             rows.append({'name': name, 'kind': kind, 'value': value, 'mode': mode, 'file': rel,
-                         'line': clean.count('\n', 0, offset + lead) + 1})
+                         'line': clean.count('\n', 0, offset + lead) + 1, 'reader': 'css'})
         if scoped:
             notes.add('Custom properties scoped to component selectors (not :root, html, :host, body or a '
                       'theme/dark selector) are not indexed')
-    notes.add('Web theme objects in JS/TS and CSS-in-JS are not read yet')
+    notes.add('CSS-in-JS styles inside components are not read')
     return rows, files
 
 
@@ -335,14 +355,14 @@ def _component(text):
     return number
 
 
-def read_ios(project, directory, include, exclude, skipped, notes):
+def read_ios(entries, cache, skipped, notes, options):
     rows, files = [], []
-    for rel, path in walk_files(project, directory, include, exclude, skipped):
+    for rel, path in entries:
         parts = PurePosixPath(rel).parts
         if path.name != 'Contents.json' or len(parts) < 2 or not parts[-2].endswith('.colorset') \
                 or not any(part.endswith('.xcassets') for part in parts[:-2]):
             continue
-        text = _read_text(path, rel, skipped)
+        text = _load(cache, rel, path, skipped)
         if text is None:
             continue
         files.append((rel, text.encode('utf-8')))
@@ -375,8 +395,7 @@ def read_ios(project, directory, include, exclude, skipped, notes):
             if color.get('color-space') not in (None, 'srgb', 'extended-srgb'):
                 notes.add('Asset colors in ' + str(color.get('color-space')) + ' are compared by their numbers as if sRGB')
             rows.append({'name': name, 'kind': 'color', 'value': _hex_color(red, green, blue, alpha), 'mode': mode,
-                         'file': rel, 'line': None})
-    notes.add('Colors, spacing and radius declared in Swift/SwiftUI code are not read yet')
+                         'file': rel, 'line': None, 'reader': 'xcassets'})
     return rows, files
 
 
@@ -391,9 +410,9 @@ def _android_color(text):
     return normalize_color('#' + digits)
 
 
-def read_android(project, directory, include, exclude, skipped, notes):
+def read_android(entries, cache, skipped, notes, options):
     rows, files = [], []
-    for rel, path in walk_files(project, directory, include, exclude, skipped):
+    for rel, path in entries:
         parts = PurePosixPath(rel).parts
         if not rel.endswith('.xml') or len(parts) < 3 or parts[-3] != 'res' or not parts[-2].startswith('values'):
             continue
@@ -403,7 +422,7 @@ def read_android(project, directory, include, exclude, skipped, notes):
                       'are not indexed')
             continue
         mode = 'dark' if qualifiers == ['night'] else 'default'
-        text = _read_text(path, rel, skipped)
+        text = _load(cache, rel, path, skipped)
         if text is None:
             continue
         if re.search(r'<!(?:DOCTYPE|ENTITY)', text, re.I):
@@ -437,12 +456,184 @@ def read_android(project, directory, include, exclude, skipped, notes):
             else:
                 continue
             # Keyed like a reference (@color/name) so aliases resolve; shown by the plain name.
-            rows.append({'name': '@' + element.tag + '/' + name, 'display': name, 'kind': kind, 'value': value, 'mode': mode, 'file': rel, 'line': line})
-    notes.add('Compose theme objects (Color(...), dp constants in Kotlin) are not read yet')
+            rows.append({'name': '@' + element.tag + '/' + name, 'display': name, 'kind': kind, 'value': value,
+                         'mode': mode, 'file': rel, 'line': line, 'reader': 'android-xml'})
     return rows, files
 
 
-READERS = {'web': read_web, 'ios': read_ios, 'android': read_android}
+# ---------------------------------------------------------------- Swift, Kotlin and JS/TS readers (heuristic)
+
+def _load(cache, rel, path, skipped):
+    """File text read once per scan, however many readers want it."""
+    if rel not in cache:
+        cache[rel] = _read_text(path, rel, skipped)
+    return cache[rel]
+
+
+def _line(text, offset):
+    return text.count('\n', 0, offset) + 1
+
+
+def _read_code(entries, cache, skipped, notes, suffix, lang, reader):
+    rows, files = [], []
+    for rel, path in entries:
+        if not rel.endswith(suffix) or _TEST_PATH.search(rel):
+            continue
+        text = _load(cache, rel, path, skipped)
+        if text is None:
+            continue
+        clean = native.blank_comments(text)
+        found, file_notes = native.token_rows(clean, lang)
+        notes.update(file_notes)
+        if not found:
+            continue
+        files.append((rel, text.encode('utf-8')))
+        for row in found:
+            offset = row.pop('offset')
+            row.update(file=rel, line=_line(text, offset), reader=reader)
+            rows.append(row)
+    return rows, files
+
+
+def read_swift(entries, cache, skipped, notes, options):
+    rows, files = _read_code(entries, cache, skipped, notes, '.swift', 'swift', 'swift')
+    notes.add('Swift is read with patterns, not compiled: only type- and file-level constants set to a color '
+              'call (Color(red:green:blue:), UIColor(red:...), Color(hex:), #colorLiteral, Color("Asset")) or, in '
+              'types named for spacing, radius, size or layout, to a number. Computed values, expressions, '
+              '#if branches, system colors and dynamic colors (UIColor { traits in ... }, Color(light:dark:)) '
+              'are not read')
+    return rows, files
+
+
+def read_compose(entries, cache, skipped, notes, options):
+    rows, files = _read_code(entries, cache, skipped, notes, '.kt', 'kotlin', 'compose')
+    notes.add('Kotlin is read with patterns, not compiled: only file- and object-level vals set to Color(...), '
+              'colorResource(R.color.x) or a number with .dp/.sp, and lightColorScheme/darkColorScheme '
+              '(lightColors/darkColors) arguments. Computed values, if (darkTheme) branches, copy(...) and '
+              'getters are not read')
+    return rows, files
+
+
+def _theme_file(rel, options):
+    name = PurePosixPath(rel).name
+    if any(fnmatch.fnmatchcase(name, pattern) for pattern in THEME_FILE_NAMES):
+        return True
+    return bool(options.get('themeFiles')) and _matches(rel, options['themeFiles'])
+
+
+def _theme_row(path, kind, raw, tailwind):
+    """(name, mode, kind, value) for one literal leaf of a theme object, or None."""
+    path = list(path)
+    if tailwind:
+        if not path or path[0] != 'theme':
+            return None
+        path = path[1:]
+        if path and path[0] == 'extend':
+            path = path[1:]
+        if not path or path[0] not in TAILWIND_GROUPS:
+            return None
+        path = [part for part in path if part != 'DEFAULT']
+    mode, kept = 'default', []
+    for part in path:
+        if part.lower() == 'dark':
+            mode = 'dark'
+        elif part.lower() != 'light':
+            kept.append(part)
+    if not kept:
+        return None
+    name = '.'.join(kept)
+    if kind == 'str':
+        color = normalize_color(raw)
+        if color:
+            return name, mode, 'color', color
+        length = _CSS_LENGTH.match(raw.strip())
+        if length:
+            return name, mode, 'dimension', _length_value(float(length.group(1)), length.group(2).lower())
+        return None
+    words = set(native._words(*kept))
+    if words & native.DIMENSION_WORDS or words & {'radii', 'border'}:
+        return name, mode, 'dimension', _length_value(float(raw), 'px')
+    return None
+
+
+def read_js_theme(entries, cache, skipped, notes, options):
+    rows, files, unread = [], [], 0
+    for rel, path in entries:
+        if not rel.lower().endswith(JS_SUFFIXES) or _TEST_PATH.search(rel) or not _theme_file(rel, options):
+            continue
+        text = _load(cache, rel, path, skipped)
+        if text is None:
+            continue
+        leaves, skipped_values = native.theme_leaves(text)
+        unread += skipped_values
+        tailwind = PurePosixPath(rel).name.startswith('tailwind.config.')
+        found = 0
+        for key_path, kind, raw, offset in leaves:
+            row = _theme_row(key_path, kind, raw, tailwind)
+            if row is None:
+                continue
+            name, mode, token_kind, value = row
+            rows.append({'name': name, 'kind': token_kind, 'value': value, 'mode': mode, 'file': rel,
+                         'line': _line(text, offset), 'reader': 'js-theme'})
+            found += 1
+        if found:
+            files.append((rel, text.encode('utf-8')))
+    notes.add('JS/TS theme objects are read from files named theme.*, tokens.*, *.theme.* and tailwind.config.* '
+              '(and --theme-file globs): only plain string and number literals in object literals. Variables, '
+              'imports, spreads, function calls such as createTheme(...) and template strings are not read')
+    if unread:
+        notes.add('Theme values that are not plain literals were skipped')
+    return rows, files
+
+
+def _component_file(rel, platform, options):
+    if _TEST_PATH.search(rel):
+        return False
+    if options.get('componentDirs'):
+        return _matches(rel, options['componentDirs'])
+    if platform == 'web':
+        return any(part.lower() == 'components' for part in PurePosixPath(rel).parts[:-1])
+    return True
+
+
+def _js_clean(text):
+    from kkdesign_conform import _js_scan
+    return _js_scan(text)[0]
+
+
+def read_components(entries, cache, skipped, notes, options):
+    """UI components by name: SwiftUI views, public @Composable functions, exported web components."""
+    platform = options['platform']
+    suffixes = {'web': WEB_COMPONENT_SUFFIXES, 'ios': ('.swift',), 'android': ('.kt',)}[platform]
+    found, files = [], []
+    for rel, path in entries:
+        if not rel.lower().endswith(suffixes) or not _component_file(rel, platform, options):
+            continue
+        text = _load(cache, rel, path, skipped)
+        if text is None:
+            continue
+        if rel.lower().endswith(('.vue', '.svelte')):
+            name = native.pascal_from_stem(PurePosixPath(rel).stem)
+            names = [(name, 1)] if name else []
+        else:
+            lang = {'ios': 'swift', 'android': 'kotlin'}.get(platform, 'js')
+            clean = native.blank_comments(text) if lang != 'js' else _js_clean(text)
+            names = [(name, _line(text, offset)) for name, offset in native.components(clean, lang)]
+        if names:
+            files.append((rel, text.encode('utf-8')))
+        for name, line in names:
+            found.append({'name': name, 'file': rel, 'line': line})
+    notes.add({'web': 'Components are exported PascalCase functions, consts and classes in .jsx/.tsx files, and '
+                      '.vue/.svelte files, under a components folder (or --components globs); names only',
+               'ios': 'Components are structs that conform to View (previews left out); names only',
+               'android': 'Components are public @Composable functions with PascalCase names (previews left '
+                          'out); names only'}[platform])
+    return found, files
+
+
+TOKEN_READERS = {'css': read_web, 'xcassets': read_ios, 'android-xml': read_android, 'swift': read_swift,
+                 'compose': read_compose, 'js-theme': read_js_theme}
+
 
 
 # ---------------------------------------------------------------- index
@@ -456,9 +647,16 @@ def _resolve(rows, notes):
     if duplicates:
         notes.add('%d token definition(s) repeat a name in the same mode; the first one is kept' % duplicates)
 
+    def lookup(row):
+        for value in [row['value']] + row.get('alternatives', []):
+            target = by_name.get((value, row['mode'])) or by_name.get((value, 'default'))
+            if target is not None:
+                return value, target
+        return None, None
+
     def follow(row, seen):
         while row['kind'] == 'alias':
-            target = by_name.get((row['value'], row['mode'])) or by_name.get((row['value'], 'default'))
+            _, target = lookup(row)
             if target is None or target['name'] in seen:
                 return None
             seen = seen + (target['name'],)
@@ -469,16 +667,18 @@ def _resolve(rows, notes):
     for (name, mode), row in by_name.items():
         target = follow(row, (name,))
         if target is None:
-            unresolved += 1
+            if not row.get('soft'):
+                unresolved += 1
             continue
         token = tokens.setdefault(name, {'name': row.get('display', name), 'key': name, 'type': target['kind'],
-                                         'value': None, 'modes': {}, 'file': row['file'], 'line': row['line']})
+                                         'value': None, 'modes': {}, 'file': row['file'], 'line': row['line'],
+                                         'reader': row.get('reader')})
         if token['type'] != target['kind']:
             continue
         if mode == 'default':
-            token.update(value=target['value'], file=row['file'], line=row['line'])
+            token.update(value=target['value'], file=row['file'], line=row['line'], reader=row.get('reader'))
             if row['kind'] == 'alias':
-                token['aliasOf'] = row['value']
+                token['aliasOf'] = lookup(row)[0]
         else:
             token['modes'][mode] = target['value']
     if unresolved:
@@ -496,16 +696,48 @@ def _resolve(rows, notes):
     return result
 
 
-def scan_root(project, root, platform, include=(), exclude=()):
-    """Scan one root; returns its root record and its tokens."""
+def root_options(root):
+    """Normalized scan options of a root: a stored root record, a dict, or (path, platform, include, exclude)."""
+    if isinstance(root, (tuple, list)):
+        root = dict(zip(('path', 'platform', 'include', 'exclude', 'readers', 'themeFiles', 'componentDirs'), root))
+    platform = root.get('platform')
     if platform not in PLATFORMS:
         raise CodeIndexError('Platform must be one of ' + ', '.join(PLATFORMS) + ': ' + str(platform))
-    directory, normalized = root_directory(project, root)
-    skipped, notes = [], set()
-    rows, files = READERS[platform](project, directory, list(include), list(exclude), skipped, notes)
+    readers = list(root.get('readers') or PLATFORM_READERS[platform])
+    wrong = [name for name in readers if name not in PLATFORM_READERS[platform]]
+    if wrong:
+        raise CodeIndexError('Reader(s) %s do not apply to %s roots; use %s'
+                             % (', '.join(wrong), platform, ', '.join(PLATFORM_READERS[platform])))
+    return {'path': root.get('path'), 'platform': platform, 'include': list(root.get('include') or []),
+            'exclude': list(root.get('exclude') or []),
+            'readers': [name for name in PLATFORM_READERS[platform] if name in readers],
+            'themeFiles': list(root.get('themeFiles') or []), 'componentDirs': list(root.get('componentDirs') or [])}
+
+
+def scan_root(project, root, platform=None, include=(), exclude=(), readers=None, theme_files=(), component_dirs=()):
+    """Scan one root; returns its root record, its tokens, its components and the skipped files."""
+    if isinstance(root, dict):
+        options = root_options(root)
+    else:
+        options = root_options({'path': root, 'platform': platform, 'include': include, 'exclude': exclude,
+                                'readers': readers, 'themeFiles': theme_files, 'componentDirs': component_dirs})
+    directory, normalized = root_directory(project, options['path'])
+    skipped, notes, cache = [], set(), {}
+    entries = walk_files(project, directory, options['include'], options['exclude'], skipped)
+    rows, files = [], {}
+    for name in options['readers']:
+        if name == 'components':
+            continue
+        found, read = TOKEN_READERS[name](entries, cache, skipped, notes, options)
+        rows.extend(found)
+        files.update(read)
+    found_components = []
+    if 'components' in options['readers']:
+        found_components, read = read_components(entries, cache, skipped, notes, options)
+        files.update(read)
     tokens = _resolve(rows, notes)
     digest = hashlib.sha256()
-    for rel, data in sorted(files):
+    for rel, data in sorted(files.items()):
         digest.update(rel.encode('utf-8') + b'\0' + hashlib.sha256(data).digest())
     prefix = normalized + ':'
     out = []
@@ -515,18 +747,33 @@ def scan_root(project, root, platform, include=(), exclude=()):
         for key in ('modes', 'aliasOf', 'onlyMode'):
             if key in token:
                 row[key] = token[key]
+        if token.get('reader'):
+            row['reader'] = token['reader']
+            row['confidence'] = 'heuristic' if token['reader'] in HEURISTIC_READERS else 'exact'
         out.append(row)
+    components, seen = [], set()
+    for item in sorted(found_components, key=lambda item: (item['name'], item['file'])):
+        if item['name'] in seen:
+            notes.add('Some component names are declared in more than one file; the first is kept')
+            continue
+        seen.add(item['name'])
+        components.append({'id': prefix + 'component:' + item['name'], 'root': normalized, 'name': item['name'],
+                           'file': item['file'], 'line': item['line']})
     if not files:
-        notes.add('No supported ' + platform + ' token files were found under this root')
-    record = {'path': normalized, 'platform': platform, 'include': list(include), 'exclude': list(exclude),
-              'indexedAt': _today(), 'contentHash': 'sha256:' + digest.hexdigest(), 'files': len(files),
-              'coverage': {'tokens': 'partial'}, 'limitations': sorted(notes)}
-    return record, out, skipped
+        notes.add('No supported ' + options['platform'] + ' token or component files were found under this root')
+    record = {'path': normalized, 'platform': options['platform'], 'include': options['include'],
+              'exclude': options['exclude'], 'readers': options['readers'], 'themeFiles': options['themeFiles'],
+              'componentDirs': options['componentDirs'], 'indexedAt': _today(),
+              'contentHash': 'sha256:' + digest.hexdigest(), 'files': len(files),
+              'coverage': dict({'tokens': 'partial'}, **({'components': 'partial'}
+                                                          if 'components' in options['readers'] else {})),
+              'limitations': sorted(notes)}
+    return record, out, components, skipped
 
 
 def empty_index():
     return {'$schema': 'schemas/code-index.schema.json', 'kind': 'code-index', 'schemaVersion': SCHEMA_VERSION,
-            'roots': [], 'tokens': []}
+            'roots': [], 'tokens': [], 'components': []}
 
 
 def validate_index(index):
@@ -534,9 +781,14 @@ def validate_index(index):
     if not isinstance(index, dict) or index.get('kind') != 'code-index':
         return ['code index must be an object with kind code-index']
     errors = []
+    if index.get('schemaVersion') not in READ_SCHEMA_VERSIONS:
+        errors.append('schemaVersion %r is not supported; this kit reads %s'
+                      % (index.get('schemaVersion'), ', '.join(READ_SCHEMA_VERSIONS)))
     for key in ('roots', 'tokens'):
         if not isinstance(index.get(key), list):
             errors.append(key + ' must be an array')
+    if not isinstance(index.get('components', []), list):
+        errors.append('components must be an array')
     if errors:
         return errors
     roots = set()
@@ -557,6 +809,16 @@ def validate_index(index):
         seen.add(row['id'])
         if row.get('root') not in roots:
             errors.append('token ' + row['id'] + ' points to unknown root ' + str(row.get('root')))
+    seen = set()
+    for row in index.get('components', []):
+        if not isinstance(row, dict) or not isinstance(row.get('id'), str):
+            errors.append('components entries need a string id')
+            continue
+        if row['id'] in seen:
+            errors.append('duplicate component id ' + row['id'])
+        seen.add(row['id'])
+        if row.get('root') not in roots:
+            errors.append('component ' + row['id'] + ' points to unknown root ' + str(row.get('root')))
     return errors
 
 
@@ -583,36 +845,49 @@ def _token_signature(row):
 
 
 def build_index(project, index, roots):
-    """Rescan the given roots (path, platform, include, exclude); keep the other stored roots."""
+    """Rescan the given roots (records, dicts or (path, platform, include, exclude)); keep the other stored roots."""
     scanned_paths = []
-    new_roots, new_tokens, report_roots = [], [], []
-    for path, platform, include, exclude in roots:
-        record, tokens, skipped = scan_root(project, path, platform, include, exclude)
+    new_roots, new_tokens, new_components, report_roots = [], [], [], []
+    for root in roots:
+        record, tokens, components, skipped = scan_root(project, root_options(root))
         if record['path'] in scanned_paths:
             raise CodeIndexError('Root given twice: ' + record['path'])
         scanned_paths.append(record['path'])
         new_roots.append(record)
         new_tokens.extend(tokens)
-        counts = {'color': 0, 'dimension': 0}
+        new_components.extend(components)
+        counts, by_reader = {'color': 0, 'dimension': 0}, {}
         for token in tokens:
             counts[token['type']] += 1
-        report_roots.append({'path': record['path'], 'platform': platform, 'files': record['files'],
-                             'tokens': counts, 'limitations': record['limitations'],
+            if token.get('reader'):
+                by_reader[token['reader']] = by_reader.get(token['reader'], 0) + 1
+        report_roots.append({'path': record['path'], 'platform': record['platform'], 'readers': record['readers'],
+                             'files': record['files'], 'tokens': counts, 'tokensByReader': by_reader,
+                             'components': len(components), 'limitations': record['limitations'],
                              'skipped': skipped[:40], 'skippedCount': len(skipped)})
     kept_roots = [row for row in index['roots'] if row['path'] not in scanned_paths]
     kept_tokens = [row for row in index['tokens'] if row.get('root') not in scanned_paths]
+    kept_components = [row for row in index.get('components', []) if row.get('root') not in scanned_paths]
     old = {row['id']: row for row in index['tokens'] if row.get('root') in scanned_paths}
     new = {row['id']: row for row in new_tokens}
     changes = {'added': sorted(set(new) - set(old)), 'removed': sorted(set(old) - set(new)),
                'changed': sorted(key for key in set(new) & set(old)
                                  if _token_signature(new[key]) != _token_signature(old[key]))}
+    old_components = {row['id'] for row in index.get('components', []) if row.get('root') in scanned_paths}
+    new_component_ids = {row['id'] for row in new_components}
+    component_changes = {'added': sorted(new_component_ids - old_components),
+                         'removed': sorted(old_components - new_component_ids)}
     result = dict(index)
     result.update({'$schema': 'schemas/code-index.schema.json', 'kind': 'code-index', 'schemaVersion': SCHEMA_VERSION,
                    'roots': sorted(kept_roots + new_roots, key=lambda row: row['path']),
-                   'tokens': sorted(kept_tokens + new_tokens, key=lambda row: row['id'])})
+                   'tokens': sorted(kept_tokens + new_tokens, key=lambda row: row['id']),
+                   'components': sorted(kept_components + new_components, key=lambda row: row['id'])})
     report = {'roots': report_roots, 'keptRoots': [row['path'] for row in kept_roots],
               'changes': {key: value[:REPORT_LIMIT] for key, value in changes.items()},
-              'changeCounts': {key: len(value) for key, value in changes.items()}}
+              'changeCounts': {key: len(value) for key, value in changes.items()},
+              'componentChanges': {key: value[:REPORT_LIMIT] for key, value in component_changes.items()}}
+    if index.get('schemaVersion') not in (None, SCHEMA_VERSION):
+        report['upgraded'] = 'schemaVersion %s -> %s' % (index.get('schemaVersion'), SCHEMA_VERSION)
     return result, report
 
 
@@ -787,6 +1062,63 @@ def _compare_modes(kind, code_modes, named, ds_labels):
     return rows
 
 
+def ds_components(registry):
+    """DS components by name keys: component names, component-set names and ids, variants left out."""
+    result, seen = [], set()
+    for category in ('components', 'variants'):
+        for row in registry.get('assets', {}).get(category, []):
+            if not isinstance(row, dict):
+                continue
+            data = row.get('data') if isinstance(row.get('data'), dict) else {}
+            names = [data.get('componentSetName')] if category == 'variants' else [row.get('name'),
+                                                                                    data.get('componentSetName')]
+            names = [name for name in names if isinstance(name, str) and name.strip() and '=' not in name]
+            if not names:
+                continue
+            identifier = str(row.get('id') or names[0])
+            label = names[0]
+            if label in seen:
+                continue
+            seen.add(label)
+            keys = {name_key(name) for name in names} | ({name_key(identifier)} if '=' not in identifier else set())
+            result.append({'id': identifier, 'name': label, 'keys': keys - {''}})
+    return result
+
+
+def _component_keys(name):
+    key = name_key(name)
+    keys = {key}
+    for suffix in (' view', ' component'):
+        if key.endswith(suffix) and len(key) > len(suffix):
+            keys.add(key[:-len(suffix)])
+    return keys
+
+
+def drift_components(index, registry, findings):
+    """Add componentCodeOnly and componentDsUnused findings; returns summary counts."""
+    code = index.get('components') or []
+    ds = ds_components(registry)
+    by_key = {}
+    for row in ds:
+        for key in row['keys']:
+            by_key.setdefault(key, []).append(row)
+    used, matched = set(), 0
+    for item in code:
+        hits = [row for key in _component_keys(item['name']) for row in by_key.get(key, [])]
+        if hits:
+            matched += 1
+            used.update(row['id'] for row in hits)
+            continue
+        findings['componentCodeOnly'].append({'code': item['id'], 'name': item['name'], 'type': 'component',
+                                              'file': item.get('file'), 'line': item.get('line'),
+                                              'codeValues': [item['name']], 'dsValues': [], 'ds': []})
+    if code:
+        for row in ds:
+            if row['id'] not in used:
+                findings['componentDsUnused'].append({'ds': row['id'], 'name': row['name'], 'type': 'component'})
+    return {'codeComponents': len(code), 'dsComponents': len(ds), 'componentsMatched': matched}
+
+
 def drift(index, registry, rem_base=16.0, decisions=None):
     """Compare indexed code tokens with registry tokens. Read-only.
 
@@ -799,7 +1131,8 @@ def drift(index, registry, rem_base=16.0, decisions=None):
     for row in ds:
         for key in row['keys']:
             by_key.setdefault((row['kind'], key), []).append(row)
-    findings = {'valueMismatch': [], 'nameDiffers': [], 'codeOnly': [], 'dsUnused': []}
+    findings = {'valueMismatch': [], 'nameDiffers': [], 'codeOnly': [], 'dsUnused': [], 'componentCodeOnly': [],
+                'componentDsUnused': []}
     used, matched, compared, aliases = set(), 0, 0, 0
     code_kinds = set()
     for token in index.get('tokens', []):
@@ -815,6 +1148,8 @@ def drift(index, registry, rem_base=16.0, decisions=None):
         key = name_key(token['name'])
         base = {'code': token['id'], 'name': token['name'], 'type': kind, 'file': token.get('file'),
                 'line': token.get('line'), 'codeValues': _shown(kind, values)}
+        if token.get('confidence') == 'heuristic':
+            base['confidence'] = 'heuristic'
         named = by_key.get((kind, key), [])
         if named:
             used.update(row['id'] for row in named)
@@ -839,6 +1174,7 @@ def drift(index, registry, rem_base=16.0, decisions=None):
         if row['kind'] in code_kinds and row['id'] not in used:
             findings['dsUnused'].append({'ds': row['id'], 'name': row['name'], 'type': row['kind'],
                                          'dsValues': _shown(row['kind'], row['values'])})
+    component_counts = drift_components(index, registry, findings)
     limitations = []
     for root in index.get('roots', []):
         limitations.extend(root['path'] + ': ' + note for note in root.get('limitations', []))
@@ -849,7 +1185,8 @@ def drift(index, registry, rem_base=16.0, decisions=None):
                            'with every value of the matched DS token')
     counts = {key: len(value) for key, value in findings.items()}
     result = {
-        'summary': {'codeTokens': compared, 'aliases': aliases, 'dsTokens': len(ds), 'matched': matched, **counts},
+        'summary': {'codeTokens': compared, 'aliases': aliases, 'dsTokens': len(ds), 'matched': matched, **counts,
+                    **component_counts},
         'findings': findings,
         'limitations': limitations,
         'notes': ['Names are matched after lower-casing, splitting camelCase and . - _ / separators and dropping '
@@ -861,7 +1198,11 @@ def drift(index, registry, rem_base=16.0, decisions=None):
                   'Code tokens that only point to another code token (var(--x), @color/x) are counted under '
                   'aliases and not compared again.',
                   'dp, pt and sp are compared as px (1:1); rem uses spacing.remBase of design/conformance.json '
-                  'or 16.'],
+                  'or 16.',
+                  'Rows marked confidence heuristic come from Swift, Kotlin or JS/TS theme code read with patterns; '
+                  'check them in the file before acting.',
+                  'Components are matched by name only (PrimaryButton = Primary Button; a trailing View is '
+                  'ignored). componentDsUnused is a hint: the index is partial.'],
     }
     apply_decisions(result, index, ds, decisions or empty_decisions())
     result['findings'] = {key: value[:REPORT_LIMIT] for key, value in findings.items()}
@@ -920,7 +1261,7 @@ def _items(findings):
         for entry in row['byMode']:
             if not entry['match']:
                 yield row, entry, entry['mode'], [entry['code']], entry['ds']
-    for kind in ('nameDiffers', 'codeOnly'):
+    for kind in ('nameDiffers', 'codeOnly', 'componentCodeOnly'):
         for row in findings[kind]:
             yield row, None, 'all', row['codeValues'], row.get('dsValues', [])
 
@@ -959,7 +1300,8 @@ def apply_decisions(result, index, ds, document):
     for row in result['findings']['valueMismatch']:
         states = [entry['state'] for entry in row['byMode'] if 'state' in entry]
         row['state'] = next(state for state in ('stale', 'open', 'decided') if state in states)
-    code_ids = {token['id'] for token in index.get('tokens', [])}
+    code_ids = {token['id'] for token in index.get('tokens', [])} | {
+        item['id'] for item in index.get('components', [])}
     ds_ids = {row['id'] for row in ds}
     past = []
     for decision in decisions:
@@ -975,8 +1317,8 @@ def apply_decisions(result, index, ds, document):
 
 def _decidable(result, code_id, ds_id, mode):
     """The finding row and the values a new decision snapshots; raises when nothing drifts there."""
-    rows = [row for kind in ('valueMismatch', 'nameDiffers', 'codeOnly') for row in result['findings'][kind]
-            if row['code'] == code_id]
+    rows = [row for kind in ('valueMismatch', 'nameDiffers', 'codeOnly', 'componentCodeOnly')
+            for row in result['findings'][kind] if row['code'] == code_id]
     if not rows:
         raise CodeIndexError('No drift is reported for code token %s; only a drifting token can be decided '
                              '(run drift to see the ids)' % code_id)
@@ -1016,6 +1358,9 @@ def decide(document, result, code_id, ds_id=None, mode='all', choice=None, reaso
     if choice == 'intentional' and not reason:
         raise CodeIndexError('An intentional difference needs --reason')
     row, ds_id, code_values, ds_values = _decidable(result, code_id, ds_id, mode)
+    if row.get('type') == 'component' and choice == 'code':
+        raise CodeIndexError('A component only in code can be decided ds (use a DS component) or intentional '
+                             '(app-specific on purpose); designs cannot use a component the DS does not have')
     record = {'code': code_id, 'ds': ds_id, 'mode': mode, 'choice': choice, 'codeValues': code_values,
               'dsValues': ds_values, 'decidedAt': _today()}
     if reason:
@@ -1070,6 +1415,13 @@ def import_decisions(document, incoming):
 STATE_TITLES = {'stale': 'Re-confirm', 'open': 'Not decided', 'decided': 'Decided', 'resolved': 'Resolved',
                 'gone': 'Token gone', 'match': 'Match'}
 CHOICE_TITLES = {'code': 'Code wins', 'ds': 'DS wins', 'intentional': 'Intentional difference'}
+COMPONENT_CHOICE_TITLES = {'ds': 'Use a DS component', 'intentional': 'App-specific on purpose'}
+
+
+def _choice_title(row, choice):
+    if row.get('type') == 'component' or str(row.get('code', '')).split(':')[-2:-1] == ['component']:
+        return COMPONENT_CHOICE_TITLES.get(choice, CHOICE_TITLES[choice])
+    return CHOICE_TITLES[choice]
 
 
 def drift_text(result):
@@ -1079,12 +1431,19 @@ def drift_text(result):
              'name, %d code only, %d DS tokens not seen in code.' % (
                  summary['codeTokens'], summary['dsTokens'], summary['matched'], summary['valueMismatch'],
                  summary['nameDiffers'], summary['codeOnly'], summary['dsUnused'])]
+    if summary.get('codeComponents'):
+        lines.append('%d code components compared with %d DS components: %d match, %d only in code, %d DS '
+                     'components not seen in code.' % (summary['codeComponents'], summary['dsComponents'],
+                                                       summary['componentsMatched'], summary['componentCodeOnly'],
+                                                       summary['componentDsUnused']))
     states = summary.get('states', {})
     if any(states.values()):
         lines.append('Choices: ' + ', '.join('%d %s' % (states[key], STATE_TITLES[key].lower())
                                              for key in STATES if states.get(key)) + '.')
     titles = (('valueMismatch', 'Value mismatch'), ('nameDiffers', 'Same value, different name'),
-              ('codeOnly', 'Code only'), ('dsUnused', 'DS tokens not seen in code'))
+              ('codeOnly', 'Code only'), ('dsUnused', 'DS tokens not seen in code'),
+              ('componentCodeOnly', 'Components only in code'),
+              ('componentDsUnused', 'DS components not seen in code'))
     for key, title in titles:
         rows = result['findings'][key]
         if not rows:
@@ -1094,8 +1453,19 @@ def drift_text(result):
             if key == 'dsUnused':
                 lines.append('- `%s` %s' % (row['ds'], ', '.join(row['dsValues'])))
                 continue
+            if key == 'componentDsUnused':
+                lines.append('- `%s` (%s)' % (row['name'], row['ds']))
+                continue
             where = (row['file'] + (':' + str(row['line']) if row.get('line') else '')) if row.get('file') else ''
+            if key == 'componentCodeOnly':
+                text = '- `%s` (%s), %s' % (row['name'], where, STATE_TITLES[row['state']].lower())
+                if row.get('decision'):
+                    text += ' (' + _choice_title(row, row['decision']['choice']).lower() + ')'
+                lines.append(text)
+                continue
             text = '- `%s` %s (%s)' % (row['name'], ', '.join(row['codeValues']), where)
+            if row.get('confidence') == 'heuristic':
+                text += ' [heuristic]'
             if key == 'valueMismatch':
                 text += ' vs DS `%s`' % ', '.join(row['ds'])
                 parts = []
@@ -1119,7 +1489,8 @@ def drift_text(result):
         lines += ['', '## Past choices', '']
         for row in result['decisions']:
             lines.append('- `%s`%s %s: %s' % (row['code'], ' / `%s`' % row['ds'] if row.get('ds') else '',
-                                              CHOICE_TITLES[row['choice']].lower(), STATE_TITLES[row['state']].lower()))
+                                              _choice_title(row, row['choice']).lower(),
+                                              STATE_TITLES[row['state']].lower()))
     if result['limitations']:
         lines += ['', '## Limitations', ''] + ['- ' + note for note in result['limitations']]
     return '\n'.join(lines) + '\n'
@@ -1171,7 +1542,7 @@ def _choice_html(decision, state=None):
     if not decision:
         return '<span class="empty">Not chosen yet</span>'
     text = '<div class="choice">%s</div><div class="why">%s%s</div>' % (
-        _esc(CHOICE_TITLES[decision['choice']]),
+        _esc(_choice_title(decision, decision['choice'])),
         _esc('All modes' if decision['mode'] == 'all' else 'Mode ' + decision['mode']) + ', ' + _esc(decision['decidedAt']),
         ('. ' + _esc(decision['reason'])) if decision.get('reason') else '')
     if state == 'stale':
@@ -1199,10 +1570,23 @@ def _design_html(kind, ds_ids, code_values, decision, state):
     return '<div>%s</div><div class="why kk-todo">%s</div>' % (uses, todo)
 
 
+def _component_design_html(decision):
+    if not decision:
+        todo = 'Choose: replace it with a DS component, or keep it as app-specific.'
+    elif decision['choice'] == 'ds':
+        todo = 'To do: replace it with a DS component in the app.'
+    else:
+        todo = 'App-specific on purpose. Designs may reuse it only as the app ships it.'
+    return '<div>Designs use DS components.</div><div class="why kk-todo">%s</div>' % _esc(todo)
+
+
 def _where(row):
     if not row.get('file'):
         return ''
-    return '<div class="where">%s%s</div>' % (_esc(row['file']), _esc(':' + str(row['line'])) if row.get('line') else '')
+    mark = ' <span class="badge s-open" title="Read from Swift, Kotlin or JS/TS code with patterns; check the file">' \
+        'heuristic</span>' if row.get('confidence') == 'heuristic' else ''
+    return '<div class="where">%s%s%s</div>' % (_esc(row['file']), _esc(':' + str(row['line'])) if row.get('line') else '',
+                                                mark)
 
 
 def _picker(items, row, mode, code_values, ds_values, state, decision):
@@ -1210,12 +1594,14 @@ def _picker(items, row, mode, code_values, ds_values, state, decision):
     options = list(row.get('ds') or [])
     ds_id = decision.get('ds') if decision and decision.get('ds') in options else (options[0] if options else None)
     key = '%s|%s|%s' % (row['code'], ds_id or '', mode)
+    component = row.get('type') == 'component'
     items.append({'key': key, 'code': row['code'], 'ds': ds_id, 'dsOptions': options, 'mode': mode,
-                  'codeValues': code_values, 'dsValues': ds_values, 'state': state,
+                  'codeValues': code_values, 'dsValues': ds_values, 'state': state, 'component': component,
                   'choice': decision['choice'] if decision else '', 'reason': (decision or {}).get('reason', '')})
     choice = decision['choice'] if decision else ''
+    titles = COMPONENT_CHOICE_TITLES if component else CHOICE_TITLES
     html_options = ''.join('<option value="%s"%s>%s</option>' % (value, ' selected' if value == choice else '', _esc(label))
-                           for value, label in (('', 'Not chosen'),) + tuple(CHOICE_TITLES.items()))
+                           for value, label in (('', 'Not chosen'),) + tuple(titles.items()))
     ds_select = ''
     if len(options) > 1:
         ds_select = '<select class="kk-ds" aria-label="DS token">%s</select>' % ''.join(
@@ -1373,7 +1759,11 @@ _HTML_SCRIPT = r"""
       var meta = box && box.querySelector('.kk-meta');
       var item = items[key];
       var chosen_ = pending[key].choice;
-      if (todo) {
+      if (todo && item.component) {
+        todo.textContent = !chosen_ ? 'Choose: replace it with a DS component, or keep it as app-specific.' :
+          chosen_ === 'ds' ? 'To do: replace it with a DS component in the app.' :
+          'App-specific on purpose. Designs may reuse it only as the app ships it.';
+      } else if (todo) {
         todo.textContent = !chosen_ ? 'Choose which side wins.' :
           chosen_ === 'code' ? 'The app ships ' + item.codeValues.join(', ') + ' on purpose (code wins). To do: update the DS.' :
           chosen_ === 'ds' ? 'To do: change the code to the DS value.' : 'Kept different on purpose. Nothing to do.';
@@ -1509,7 +1899,8 @@ def drift_html(result, context):
            '<noscript><p class="hint">Turn on JavaScript to choose here, or ask the agent to record a choice.</p>'
            '</noscript>',
            '<ul class="counts">']
-    for label, number in (('Match', summary['matched']), ('Re-confirm', states.get('stale', 0)),
+    for label, number in (('Match', summary['matched'] + summary.get('componentsMatched', 0)),
+                          ('Re-confirm', states.get('stale', 0)),
                           ('Not decided', states.get('open', 0)), ('Decided', states.get('decided', 0)),
                           ('Resolved', states.get('resolved', 0))):
         out.append('<li><b>%d</b>%s</li>' % (number, _esc(label)))
@@ -1564,6 +1955,31 @@ def drift_html(result, context):
                 _design_html(row['type'], row.get('ds') or [], row['codeValues'], row.get('decision'), row['state'])))
         out.append('</tbody></table>')
 
+    items = sorted(result['findings']['componentCodeOnly'], key=lambda row: (_STATE_ORDER[row['state']], row['name']))
+    if items or result['summary'].get('codeComponents'):
+        out.append('<h2>Components only in code</h2><p class="hint">Components the app declares that no DS '
+                   'component matches by name. Matched by name only: check before acting.</p>')
+        if items:
+            out.append('<table><thead><tr><th>State</th><th>Component</th><th>Choice</th>'
+                       '<th>Design and to-do</th></tr></thead><tbody>')
+            for row in items:
+                out.append('<tr><td>%s</td><td><code>%s</code>%s</td><td>%s</td><td>%s</td></tr>' % (
+                    _badge(row['state']), _esc(row['name']), _where(row),
+                    _picker(picks, row, 'all', row['codeValues'], [], row['state'], row.get('decision')),
+                    _component_design_html(row.get('decision'))))
+            out.append('</tbody></table>')
+        else:
+            out.append('<p class="empty">None.</p>')
+        unused_components = result['findings']['componentDsUnused']
+        out.append('<h2>DS components not seen in code</h2><p class="hint">A hint only: the code index is '
+                   'partial.</p>')
+        if unused_components:
+            out.append('<table><thead><tr><th>DS component</th><th>Id</th></tr></thead><tbody>%s</tbody></table>' % ''.join(
+                '<tr><td>%s</td><td><code>%s</code></td></tr>' % (_esc(row['name']), _esc(row['ds']))
+                for row in unused_components))
+        else:
+            out.append('<p class="empty">None.</p>')
+
     unused = result['findings']['dsUnused']
     out.append('<h2>DS tokens not seen in code</h2><p class="hint">A hint only: the code index is partial.</p>')
     if unused:
@@ -1603,14 +2019,27 @@ def drift_html(result, context):
 
 def _roots_from_args(args, index):
     if not args.root:
-        if args.platform or args.include or args.exclude:
-            raise CodeIndexError('--platform, --include and --exclude go with --root')
+        if args.platform or args.include or args.exclude or args.readers or args.theme_file or args.components:
+            raise CodeIndexError('--platform, --include, --exclude, --readers, --theme-file and --components go '
+                                 'with --root')
         if not index['roots']:
             raise CodeIndexError('No stored roots; give --root PATH --platform web|ios|android')
-        return [(row['path'], row['platform'], row.get('include', []), row.get('exclude', [])) for row in index['roots']]
+        return [root_options(row) for row in index['roots']]
     if not args.platform or len(args.platform) != len(args.root):
         raise CodeIndexError('Give one --platform for each --root, in the same order')
-    return [(root, platform, args.include or [], args.exclude or []) for root, platform in zip(args.root, args.platform)]
+    readers = [name.strip() for value in (args.readers or []) for name in value.split(',') if name.strip()]
+    unknown = [name for name in readers if name not in READER_NAMES]
+    if unknown:
+        raise CodeIndexError('Unknown reader(s) %s; use %s' % (', '.join(unknown), ', '.join(READER_NAMES)))
+    roots = []
+    for root, platform in zip(args.root, args.platform):
+        chosen = [name for name in readers if name in PLATFORM_READERS[platform]] if readers else None
+        if readers and not chosen:
+            raise CodeIndexError('None of --readers %s applies to the %s root %s' % (', '.join(readers), platform, root))
+        roots.append(root_options({'path': root, 'platform': platform, 'include': args.include or [],
+                                   'exclude': args.exclude or [], 'readers': chosen,
+                                   'themeFiles': args.theme_file or [], 'componentDirs': args.components or []}))
+    return roots
 
 
 def main(argv=None):
@@ -1625,6 +2054,14 @@ def main(argv=None):
     index_cmd.add_argument('--platform', action='append', choices=PLATFORMS, help='platform of each --root, in order')
     index_cmd.add_argument('--include', action='append', help='project-relative glob to keep (for the given roots)')
     index_cmd.add_argument('--exclude', action='append', help='project-relative glob to skip (for the given roots)')
+    index_cmd.add_argument('--readers', action='append',
+                           help='comma-separated readers to run for the given roots (default: all of the platform): '
+                                + ', '.join(READER_NAMES))
+    index_cmd.add_argument('--theme-file', action='append',
+                           help='project-relative glob of more JS/TS theme files to read (web roots)')
+    index_cmd.add_argument('--components', action='append',
+                           help='project-relative glob of the files that declare components (default: web files '
+                                'under a components folder, every .swift/.kt file)')
     index_cmd.add_argument('--write', action='store_true', help='write design/code-index.json (default: report only)')
     drift_cmd = sub.add_parser('drift', help='Compare design/code-index.json with the DS source registry')
     drift_cmd.add_argument('--project', required=True)
@@ -1637,7 +2074,8 @@ def main(argv=None):
     decide_cmd = sub.add_parser('decide', help='Record which side wins for one drifting token '
                                                '(design/drift-decisions.json); never edits code or DS')
     decide_cmd.add_argument('--project', required=True)
-    decide_cmd.add_argument('--code', help='code token id from the drift report, e.g. web:--color-brand')
+    decide_cmd.add_argument('--code', help='code token or component id from the drift report, e.g. '
+                                           'web:--color-brand or ios:component:PrimaryButton')
     decide_cmd.add_argument('--import', dest='import_file',
                             help='merge the choices of a drift-decisions file saved or copied from the table page')
     decide_cmd.add_argument('--ds', help='DS token id (needed when the code token matches several)')

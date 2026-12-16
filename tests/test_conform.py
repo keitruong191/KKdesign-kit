@@ -217,6 +217,63 @@ class RuleTests(Base):
         self.assertEqual(conform.exit_code(only_notes, 'note'), 1)
 
 
+class NativeRuleTests(Base):
+    def test_swift_colors_spacing_and_definitions(self):
+        report = self.run_check({'ios/Theme.swift': (
+            'extension Color {\n    static let brand = Color(red: 36/255, green: 87/255, blue: 166/255)\n}\n'
+            'enum Spacing { static let odd: CGFloat = 13 }\n'
+            'struct Card: View {\n'
+            '    var body: some View {\n'
+            '        VStack(spacing: 13) {\n'
+            '            Text("a").padding(16).padding(.horizontal, 10)\n'
+            '                .foregroundColor(Color(red: 36/255, green: 87/255, blue: 166/255))\n'
+            '                .background(Color(hex: "#010203"))\n'
+            '                .padding(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))\n'
+            '            // .padding(13) in a comment\n'
+            '            Text("b").background(Color.brand).padding(Spacing.odd)\n'
+            '        }\n    }\n}\n')})
+        self.assertEqual(self.brief(report), [
+            ('ios/Theme.swift', 7, 'spacing-off-scale', '13'),
+            ('ios/Theme.swift', 8, 'spacing-off-scale', '10'),
+            ('ios/Theme.swift', 9, 'raw-color-has-token', 'Color(red: 36/255, green: 87/255, blue: 166/255)'),
+            ('ios/Theme.swift', 10, 'color-off-palette', 'Color(hex: "#010203")'),
+            ('ios/Theme.swift', 11, 'spacing-off-scale', '12'),
+            ('ios/Theme.swift', 11, 'spacing-off-scale', '12')])
+        self.assertIn('(#2457a6) equals token color.brand', report['findings'][2]['message'])
+
+    def test_kotlin_colors_spacing_and_definitions(self):
+        report = self.run_check({'android/Screen.kt': (
+            'val Brand = Color(0xFF2457A6)\n'
+            'private val Light = lightColorScheme(primary = Color(0xFF010203))\n'
+            'object Spacing { val odd = 13.dp }\n'
+            '@Composable\nfun Screen() {\n'
+            '    Column(Modifier.padding(horizontal = 13.dp, vertical = 8.dp), '
+            'verticalArrangement = Arrangement.spacedBy(12.dp)) {\n'
+            '        Text("x", color = Color(0xFF2457A6))\n'
+            '        Box(Modifier.padding(Spacing.odd).background(Color(red = 1, green = 2, blue = 3)))\n'
+            '    }\n}\n')})
+        self.assertEqual(self.brief(report), [
+            ('android/Screen.kt', 6, 'spacing-off-scale', '13'),
+            ('android/Screen.kt', 6, 'spacing-off-scale', '12'),
+            ('android/Screen.kt', 7, 'raw-color-has-token', 'Color(0xFF2457A6)'),
+            ('android/Screen.kt', 8, 'color-off-palette', 'Color(red = 1, green = 2, blue = 3)')])
+
+    def test_native_suppressions_and_ignore_values(self):
+        files = {'ios/A.swift': ('struct A: View {\n  var body: some View {\n'
+                                 '    Text("a").padding(13) // kkdesign-conform-ignore-line\n'
+                                 '      .background(Color(hex: "#010203"))\n  }\n}\n')}
+        report = self.run_check(files, config={'ignore': [
+            {'path': 'ios/**', 'rules': ['color-off-palette'], 'values': ['#010203'], 'reason': 'Legacy art'}]})
+        self.assertEqual(report['findings'], [])
+        self.assertEqual(report['summary']['suppressed'], 2)
+
+    def test_native_build_folders_are_skipped(self):
+        self.write('ios/Pods/Lib/View.swift', 'struct V: View { var body: some View { Text("").padding(13) } }\n')
+        self.write('android/.gradle/x/A.kt', 'fun a() { Modifier.padding(13.dp) }\n')
+        files, _ = conform.collect_files([self.root], self.root, conform.load_config(None))
+        self.assertEqual(files, [])
+
+
 class SuppressionTests(Base):
     def test_inline_comments_and_config_ignore_list(self):
         config = {'spacing': {'allow': ['1px']}, 'colors': {'allow': ['#000']},
@@ -428,6 +485,15 @@ class HookTests(Base):
         self.assertEqual(len(conform.hook_files(codex)), 3)
         for bad in (None, [], {'tool_input': 'x'}, {'tool_input': {'command': 'ls -la'}}):
             self.assertEqual(conform.hook_files(bad), [])
+
+    def test_swift_and_kotlin_edits_are_checked(self):
+        swift = self.write('ios/Card.swift', 'struct Card: View {\n  var body: some View { Text("a").padding(13) }\n}\n')
+        kotlin = self.write('android/Card.kt', 'fun Card() { Text("a", color = Color(0xFF2457A6)) }\n')
+        context = conform.run_hook(self.payload(file_path=str(swift)))['hookSpecificOutput']['additionalContext']
+        self.assertIn('ios/Card.swift:2:', context)
+        self.assertIn('[spacing-off-scale]', context)
+        context = conform.run_hook(self.payload(file_path=str(kotlin)))['hookSpecificOutput']['additionalContext']
+        self.assertIn('equals token color.brand', context)
 
     def test_findings_become_agent_context_without_blocking(self):
         output = conform.run_hook(self.payload(file_path=str(self.screen)))

@@ -146,7 +146,8 @@ Plugin API captures may set `origin: "figma-plugin"` (the default); other
 origins are rejected.
 
 The token reader does not execute Style Dictionary, JS, CSS or Swift sources.
-Tokens declared in app code are indexed separately by `kkdesign_code` into
+Tokens and components declared in app code (CSS, JS/TS themes, Swift, Kotlin,
+asset catalogs, Android resources) are indexed separately by `kkdesign_code` into
 `design/code-index.json`, not into this registry; see
 [Code index and DS drift](../references/code-index.md).
 

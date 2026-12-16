@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 
 import kkdesign_code as code  # noqa: E402
+import kkdesign_native as native  # noqa: E402
 import kkdesign_project as project  # noqa: E402
 import kkdesign_sources as sources  # noqa: E402
 from kkdesign_core import schema_errors  # noqa: E402
@@ -19,6 +20,7 @@ FIXTURE = ROOT / 'examples/code'
 SCHEMA = ROOT / 'schemas/code-index.schema.json'
 DECISIONS_SCHEMA = ROOT / 'schemas/drift-decisions.schema.json'
 ROOTS = [('web', 'web', [], []), ('ios', 'ios', [], []), ('android', 'android', [], [])]
+NATIVE_ROOTS = [('swift', 'ios', [], []), ('compose', 'android', [], []), ('web-js', 'web', [], [])]
 
 
 def fixture_registry():
@@ -62,7 +64,7 @@ class FixtureIndexTests(unittest.TestCase):
         self.assertEqual(schema_errors(self.index, SCHEMA), [])
         self.assertEqual(code.validate_index(self.index), [])
         self.assertEqual([row['path'] for row in self.index['roots']], ['android', 'ios', 'web'])
-        self.assertTrue(all(row['coverage'] == {'tokens': 'partial'} for row in self.index['roots']))
+        self.assertTrue(all(row['coverage'] == {'tokens': 'partial', 'components': 'partial'} for row in self.index['roots']))
 
     def test_web_reader(self):
         self.assertEqual(self.tokens['web:--color-surface']['value'], '#ffffff')
@@ -308,7 +310,7 @@ class SafetyTests(unittest.TestCase):
         with self.assertRaises(code.CodeIndexError):
             code.scan_root(self.project, 'linked', 'web')
         os.symlink(Path(outside.name, 'leak.css'), self.project / 'web/leak.css')
-        record, tokens, skipped = code.scan_root(self.project, 'web', 'web')
+        record, tokens, _, skipped = code.scan_root(self.project, 'web', 'web')
         self.assertNotIn('web:--leak', {row['id'] for row in tokens})
         self.assertIn({'path': 'web/leak.css', 'reason': 'symbolic link not followed'}, skipped)
 
@@ -317,7 +319,7 @@ class SafetyTests(unittest.TestCase):
         values.mkdir(parents=True)
         (values / 'colors.xml').write_text('<?xml version="1.0"?><!DOCTYPE r [<!ENTITY x "y">]>'
                                            '<resources><color name="a">#fff</color></resources>', encoding='utf-8')
-        record, tokens, skipped = code.scan_root(self.project, 'android', 'android')
+        record, tokens, _, skipped = code.scan_root(self.project, 'android', 'android')
         self.assertEqual(tokens, [])
         self.assertEqual(skipped[0]['reason'], 'DOCTYPE or ENTITY declarations are not accepted')
 
@@ -326,6 +328,228 @@ class SafetyTests(unittest.TestCase):
         index['tokens'].append({'id': 'x:a', 'root': 'x', 'name': 'a', 'type': 'color', 'value': '#ffffff',
                                 'file': 'x/a.css', 'line': 1})
         self.assertEqual(code.validate_index(index), ['token x:a points to unknown root x'])
+
+
+class NativeHelperTests(unittest.TestCase):
+    def test_comments_are_blanked_but_strings_kept(self):
+        text = 'let a = "https://x" // Color(red: 1, green: 0, blue: 0)\n/* outer /* inner */ still */ let b = 1'
+        clean = native.blank_comments(text)
+        self.assertEqual(len(clean), len(text))
+        self.assertIn('"https://x"', clean)
+        self.assertNotIn('Color', clean)
+        self.assertNotIn('still', clean)
+        self.assertIn('let b = 1', clean)
+
+    def test_swift_colors(self):
+        cases = {
+            'Color(red: 36/255, green: 87/255, blue: 166/255)': ('color', '#2457a6'),
+            'Color(.sRGB, red: 1, green: 0, blue: 0, opacity: 0.5)': ('color', '#ff000080'),
+            'UIColor(red: 1, green: 1, blue: 1, alpha: 1)': ('color', '#ffffff'),
+            '#colorLiteral(red: 0, green: 0, blue: 0, alpha: 1)': ('color', '#000000'),
+            'Color(hex: "#2457A6")': ('color', '#2457a6'),
+            'Color(hex: 0x2457A6)': ('color', '#2457a6'),
+            'Color(white: 0.5)': ('color', '#808080'),
+            'Color("BrandPrimary")': ('alias', 'BrandPrimary'),
+            'UIColor(named: "BrandPrimary")': ('alias', 'BrandPrimary'),
+            'Color(hex: "#2457A6FF")': (None, None),  # 8 digits: ARGB or RGBA, not guessed
+            'Color(red: 36, green: 87, blue: 166)': (None, None),  # out of the 0-1 range
+            'Color(.sRGBLinear, red: 1, green: 0, blue: 0)': (None, None),
+        }
+        for text, expected in cases.items():
+            found = list(native.color_calls(text, 'swift'))
+            self.assertEqual((found[0][2], found[0][3]), expected, text)
+
+    def test_kotlin_colors(self):
+        cases = {
+            'Color(0xFF2457A6)': ('color', '#2457a6'),
+            'Color(0x802457A6)': ('color', '#2457a680'),
+            'Color(0x2457A6)': ('color', '#2457a600'),  # an Int without alpha is transparent
+            'Color(red = 0x24, green = 0x57, blue = 0xA6)': ('color', '#2457a6'),
+            'Color(36, 87, 166)': ('color', '#2457a6'),
+            'Color(1f, 0f, 0f, 0.5f)': ('color', '#ff000080'),
+            'Color(android.graphics.Color.parseColor("#2457A6"))': ('color', '#2457a6'),
+            'Color("#802457A6".toColorInt())': ('color', '#2457a680'),
+            'colorResource(R.color.brand_primary)': ('alias', '@color/brand_primary'),
+            'Color(red, green, blue)': (None, None),
+            'Color(1f, 0, 0)': (None, None),
+        }
+        for text, expected in cases.items():
+            found = list(native.color_calls(text, 'kotlin'))
+            self.assertEqual((found[0][2], found[0][3]), expected, text)
+
+    def test_declarations_skip_function_bodies_and_views(self):
+        swift = ('enum Spacing { static let md: CGFloat = 16 }\n'
+                 'struct Card: View {\n  let tint = Color(white: 1)\n  var body: some View {\n'
+                 '    let inner = Color(white: 0)\n    return Text("x")\n  }\n}\n'
+                 'func make() { let local = Color(white: 0.5) }\n')
+        rows, _ = native.token_rows(native.blank_comments(swift), 'swift')
+        self.assertEqual([(row['name'], row['value']) for row in rows], [('Spacing.md', '16pt')])
+        kotlin = 'object Spacing { val md = 16.dp; val label = "x" }\nfun f() { val inner = 4.dp }\nval Top = 2.dp\n'
+        rows, _ = native.token_rows(native.blank_comments(kotlin), 'kotlin')
+        self.assertEqual([(row['name'], row['value']) for row in rows], [('Spacing.md', '16dp'), ('Top', '2dp')])
+
+    def test_swift_numbers_need_a_dimension_name(self):
+        rows, _ = native.token_rows('enum Limits { static let retries = 3 }\nenum Corner { static let md = 8.0 }\n',
+                                    'swift')
+        self.assertEqual([(row['name'], row['value']) for row in rows], [('Corner.md', '8pt')])
+
+    def test_dynamic_colors_are_a_note(self):
+        rows, notes = native.token_rows('extension Color { static let bg = Color(light: .white, dark: .black) }',
+                                        'swift')
+        self.assertEqual(rows, [])
+        self.assertTrue(any('Dynamic colors' in note for note in notes))
+
+    def test_theme_leaves(self):
+        text = ("import x from 'y'\nexport default {\n  colors: { brand: '#2457A6', ...x, fn: rgb(1), "
+                "'quoted-key': \"#fff\" },\n  space: { 1: 4, neg: -2 },\n  t: `a${b}`,\n  method() { return 1 },\n}\n")
+        leaves, skipped = native.theme_leaves(text)
+        self.assertEqual([(path, value) for path, _, value, _ in leaves],
+                         [(['colors', 'brand'], '#2457A6'), (['colors', 'quoted-key'], '#fff'),
+                          (['space', '1'], '4'), (['space', 'neg'], '-2')])
+        self.assertEqual(skipped, 4)
+
+    def test_components(self):
+        swift = ('struct Row<T>: View, Equatable { var body: some View { EmptyView() } }\n'
+                 'struct Model: Codable {}\nstruct Row_Previews: PreviewProvider {}\n')
+        self.assertEqual([name for name, _ in native.components(swift, 'swift')], ['Row'])
+        kotlin = ('@Composable\nfun Card() {}\n@Composable\nprivate fun Inner() {}\n'
+                  '@Preview(showBackground = true)\n@Composable\nfun CardPreview() {}\nfun Helper() {}\n'
+                  '@Composable\ninternal fun Badge(text: String) {}\n')
+        self.assertEqual([name for name, _ in native.components(kotlin, 'kotlin')], ['Card', 'Badge'])
+        web = ('export default function Card() {}\nexport const Badge = () => null;\nexport const API_URL = "x";\n'
+               'export class Modal {}\nfunction Local() {}\n')
+        self.assertEqual([name for name, _ in native.components(web, 'js')], ['Card', 'Badge', 'Modal'])
+        self.assertEqual(native.pascal_from_stem('promo-card'), 'PromoCard')
+        self.assertIsNone(native.pascal_from_stem('index'))
+
+
+class NativeIndexTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.index, cls.report = code.build_index(FIXTURE, code.empty_index(), NATIVE_ROOTS)
+        cls.tokens = {row['id']: row for row in cls.index['tokens']}
+        cls.components = {row['id']: row for row in cls.index['components']}
+        cls.result = code.drift(cls.index, fixture_registry())
+
+    def test_index_matches_schema(self):
+        self.assertEqual(self.index['schemaVersion'], '1.1.0')
+        self.assertEqual(schema_errors(self.index, SCHEMA), [])
+        self.assertEqual(code.validate_index(self.index), [])
+        roots = {row['path']: row for row in self.index['roots']}
+        self.assertEqual(roots['swift']['readers'], ['xcassets', 'swift', 'components'])
+        self.assertTrue(all(row['confidence'] == 'heuristic' for row in self.index['tokens']))
+
+    def test_swift_reader(self):
+        self.assertEqual(self.tokens['swift:Color.brandPrimary']['value'], '#2457a6')
+        self.assertEqual(self.tokens['swift:Color.brandPrimary']['line'], 5)
+        self.assertEqual(self.tokens['swift:Color.link']['aliasOf'], 'Color.brandPrimary')
+        self.assertEqual(self.tokens['swift:Spacing.md']['value'], '16pt')
+        self.assertEqual(self.tokens['swift:Radius.md']['value'], '6pt')
+        self.assertNotIn('swift:Strings.retries', self.tokens)
+        self.assertFalse(any('old' in key.lower() or 'dynamic' in key.lower() for key in self.tokens))
+        self.assertFalse(any('Test' in key for key in list(self.tokens) + list(self.components)))
+
+    def test_compose_reader(self):
+        scheme = self.tokens['compose:colorScheme.surface']
+        self.assertEqual((scheme['value'], scheme['modes']), ('#ffffff', {'dark': '#181818'}))
+        primary = self.tokens['compose:colorScheme.primary']
+        self.assertEqual((primary['aliasOf'], primary['modes']), ('BrandPrimary', {'dark': '#5b8def'}))
+        self.assertEqual(self.tokens['compose:TextPrimary']['value'], '#222222')
+        self.assertEqual(self.tokens['compose:Spacing.space4']['value'], '16dp')
+        self.assertNotIn('compose:Old', self.tokens)
+
+    def test_js_theme_reader(self):
+        self.assertEqual(self.tokens['web-js:colors.brand.primary']['value'], '#2457a6')
+        self.assertEqual(self.tokens['web-js:colors.surface'], dict(self.tokens['web-js:colors.surface'],
+                                                                    value='#111111', onlyMode='dark'))
+        self.assertEqual(self.tokens['web-js:radii.md']['value'], '8px')
+        self.assertEqual(self.tokens['web-js:colors.danger']['value'], '#d92d20')  # Tailwind DEFAULT dropped
+        self.assertEqual(self.tokens['web-js:spacing.4']['value'], '1rem')
+        self.assertNotIn('web-js:content', self.tokens)
+        web = next(row for row in self.report['roots'] if row['path'] == 'web-js')
+        self.assertTrue(any('not plain literals' in note for note in web['limitations']))
+
+    def test_components_and_component_drift(self):
+        self.assertEqual(sorted(row['name'] for row in self.index['components']),
+                         ['PrimaryButton', 'PrimaryButton', 'PrimaryButton', 'PromoBanner', 'PromoCard', 'RatingStars'])
+        findings = self.result['findings']
+        self.assertEqual({row['name'] for row in findings['componentCodeOnly']},
+                         {'PromoBanner', 'PromoCard', 'RatingStars'})
+        self.assertEqual([row['ds'] for row in findings['componentDsUnused']], ['text.field'])
+        self.assertEqual(self.result['summary']['componentsMatched'], 3)
+        self.assertIn('Components only in code', code.drift_text(self.result))
+
+    def test_native_drift(self):
+        findings = self.result['findings']
+        mismatch = {row['name'] for row in findings['valueMismatch']}
+        self.assertEqual(mismatch, {'TextPrimary', 'colorScheme.surface', 'Color.danger', 'Radius.md', 'colors.info'})
+        surface = next(row for row in findings['valueMismatch'] if row['name'] == 'colorScheme.surface')
+        self.assertEqual([entry['mode'] for entry in surface['byMode'] if not entry['match']], ['dark'])
+        self.assertTrue(all(row.get('confidence') == 'heuristic' for row in findings['valueMismatch']))
+        self.assertEqual({row['name'] for row in findings['codeOnly']}, {'Palette.promoPink', 'colors.promo'})
+        self.assertIn('[heuristic]', code.drift_text(self.result))
+
+    def test_component_decisions(self):
+        component = 'swift:component:PromoBanner'
+        with self.assertRaisesRegex(code.CodeIndexError, 'ds .use a DS component. or intentional'):
+            code.decide(code.empty_decisions(), self.result, component, choice='code')
+        document, change = code.decide(code.empty_decisions(), self.result, component, choice='intentional',
+                                       reason='Marketing only')
+        self.assertEqual(change['recorded']['ds'], None)
+        self.assertEqual(schema_errors(document, DECISIONS_SCHEMA), [])
+        result = code.drift(self.index, fixture_registry(), decisions=document)
+        row = next(row for row in result['findings']['componentCodeOnly'] if row['code'] == component)
+        self.assertEqual(row['state'], 'decided')
+        page = code.drift_html(result, {'date': '2026-12-16', 'registry': 'design/sources.json',
+                                        'roots': self.index['roots'], 'decisions': document})
+        self.assertIn('Components only in code', page)
+        self.assertIn('App-specific on purpose', page)
+        self.assertIn('Use a DS component', page)
+        self.assertIn('heuristic</span>', page)
+        gone = dict(self.index, components=[row for row in self.index['components'] if row['id'] != component])
+        past = code.drift(gone, fixture_registry(), decisions=document)['decisions']
+        self.assertEqual([(row['code'], row['state']) for row in past], [(component, 'gone')])
+
+    def test_readers_can_be_limited_and_bad_readers_refused(self):
+        record, tokens, components, _ = code.scan_root(FIXTURE, {'path': 'swift', 'platform': 'ios',
+                                                                 'readers': ['components']})
+        self.assertEqual((tokens, len(components)), ([], 2))
+        self.assertEqual(record['readers'], ['components'])
+        with self.assertRaisesRegex(code.CodeIndexError, 'do not apply to ios'):
+            code.scan_root(FIXTURE, {'path': 'swift', 'platform': 'ios', 'readers': ['compose']})
+
+    def test_theme_file_globs_and_component_globs(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            (base / 'app/styles').mkdir(parents=True)
+            (base / 'app/ui').mkdir(parents=True)
+            (base / 'app/styles/palette.ts').write_text("export const p = { color: { ink: '#111111' } }", encoding='utf-8')
+            (base / 'app/ui/Card.tsx').write_text('export function Card() { return null }', encoding='utf-8')
+            _, tokens, components, _ = code.scan_root(base, 'app', 'web')
+            self.assertEqual((tokens, components), ([], []))
+            _, tokens, components, _ = code.scan_root(base, 'app', 'web', theme_files=['app/styles/*.ts'],
+                                                      component_dirs=['app/ui/**'])
+            self.assertEqual([row['id'] for row in tokens], ['app:color.ink'])
+            self.assertEqual([row['id'] for row in components], ['app:component:Card'])
+
+    def test_old_schema_index_is_read_and_upgraded(self):
+        old, _ = code.build_index(FIXTURE, code.empty_index(), ROOTS)
+        old['schemaVersion'] = '1.0.0'
+        old.pop('components')
+        for row in old['tokens']:
+            row.pop('reader', None)
+            row.pop('confidence', None)
+        for row in old['roots']:
+            for key in ('readers', 'themeFiles', 'componentDirs'):
+                row.pop(key)
+            row['coverage'] = {'tokens': 'partial'}
+        self.assertEqual(schema_errors(old, SCHEMA), [])
+        self.assertEqual(code.validate_index(old), [])
+        self.assertTrue(code.drift(old, fixture_registry())['findings']['valueMismatch'])
+        upgraded, report = code.build_index(FIXTURE, old, [row for row in old['roots']])
+        self.assertEqual((upgraded['schemaVersion'], report['upgraded']), ('1.1.0', 'schemaVersion 1.0.0 -> 1.1.0'))
+        self.assertEqual(upgraded['roots'][0]['readers'], ['android-xml', 'compose', 'components'])
+        self.assertEqual(code.validate_index(dict(old, schemaVersion='2.0.0'))[0][:13], 'schemaVersion')
 
 
 class CliTests(unittest.TestCase):
@@ -409,6 +633,36 @@ class CliTests(unittest.TestCase):
         self.assertTrue(project.validate_drift_decisions(self.project))
         self.assertEqual(self.run_cli('validate', '--project', str(self.project)).returncode, 1)
         self.assertEqual(self.run_cli('drift', '--project', str(self.project)).returncode, 1)
+
+    def test_native_roots_readers_and_components(self):
+        for name in ('swift', 'compose'):
+            shutil.copytree(FIXTURE / name, self.project / name)
+        bad = self.run_cli('index', '--project', str(self.project), '--root', 'swift', '--platform', 'ios',
+                           '--readers', 'css')
+        self.assertIn('None of --readers css applies', bad.stderr)
+        unknown = self.run_cli('index', '--project', str(self.project), '--root', 'swift', '--platform', 'ios',
+                               '--readers', 'kotlin')
+        self.assertIn('Unknown reader', unknown.stderr)
+        alone = self.run_cli('index', '--project', str(self.project), '--readers', 'swift')
+        self.assertIn('go with --root', alone.stderr)
+        written = self.run_cli('index', '--project', str(self.project), '--root', 'swift', '--platform', 'ios',
+                               '--root', 'compose', '--platform', 'android', '--readers', 'swift,compose,components',
+                               '--write')
+        self.assertEqual(written.returncode, 0, written.stderr)
+        report = json.loads(written.stdout)
+        self.assertEqual([row['readers'] for row in report['roots']],
+                         [['swift', 'components'], ['compose', 'components']])
+        self.assertIn('swift:component:PromoBanner', report['componentChanges']['added'])
+        rerun = json.loads(self.run_cli('index', '--project', str(self.project)).stdout)
+        self.assertEqual(rerun['changeCounts'], {'added': 0, 'removed': 0, 'changed': 0})
+        self.assertEqual({row['path']: row['readers'] for row in rerun['roots']}['swift'], ['swift', 'components'])
+        decided = self.run_cli('decide', '--project', str(self.project), '--code', 'compose:component:RatingStars',
+                               '--choice', 'ds', '--write')
+        self.assertEqual(decided.returncode, 0, decided.stderr)
+        drift = self.run_cli('drift', '--project', str(self.project), '--html', '--format', 'text')
+        self.assertIn('`RatingStars`', drift.stdout)
+        self.assertIn('use a ds component', drift.stdout)
+        self.assertEqual(self.run_cli('validate', '--project', str(self.project)).returncode, 0)
 
     def test_errors(self):
         missing = self.run_cli('drift', '--project', str(self.project))
