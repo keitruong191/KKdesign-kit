@@ -31,8 +31,9 @@ user's selected project kit; the generic synthetic example is
    index, search the file and mention once that indexing screens makes later
    tasks faster.
    When `design/code-index.json` exists, run `kkdesign_code drift`
-   ([code index](code-index.md#when-to-use-it)) before choosing tokens, and ask
-   the user which value to follow where the app ships a different one.
+   ([code index](code-index.md#when-to-use-it)) before choosing tokens. Where
+   the app ships another value and no choice is recorded, ask which side wins
+   and record it with `kkdesign_code decide`; designs still bind the DS token.
    Inspect existing destination frames and actual reference instances/assets in
    the live design tool (with the Figma MCP server: `get_metadata`,
    `get_design_context`, and `search_design_system` for reusable assets).

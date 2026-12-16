@@ -238,8 +238,8 @@ integrity, not live design-tool behavior or approval.
 For a source-package smoke, choose fresh output and extraction paths:
 
 ```sh
-python3 -I -B scripts/kkdesign_install.py package --output ../kkdesign-kit-0.9.0.zip
-python3 -m zipfile -e ../kkdesign-kit-0.9.0.zip ../kkdesign-kit-extracted
+python3 -I -B scripts/kkdesign_install.py package --output ../kkdesign-kit-0.9.1.zip
+python3 -m zipfile -e ../kkdesign-kit-0.9.1.zip ../kkdesign-kit-extracted
 python3 -I -B ../kkdesign-kit-extracted/kkdesign-kit/scripts/kkdesign_install.py verify --source ../kkdesign-kit-extracted/kkdesign-kit
 ```
 

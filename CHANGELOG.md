@@ -9,6 +9,36 @@
   `docs/verification/desktop-apps.md`. The Claude Desktop Code tab was checked
   too: the 0.8.0 menu rendered in a local session.
 
+## 0.9.1 — Compare code and DS side by side, and keep your choices (unreleased)
+
+Builds on the 0.9.0 drift report
+([issue #61](https://github.com/keitruong191/kkdesign-kit/issues/61)).
+
+- **Comparison table.** `kkdesign_code drift --html` writes
+  `design/code-drift.html`: a page you open in any browser that shows, for each
+  token that drifts, the code value and the DS value side by side with color
+  swatches, how far apart they are, which side you chose and what is left to
+  do. It needs no network, so you can commit it and share it.
+- **Choose right in the table.** Each row has a menu (code wins, DS wins, keep
+  both on purpose) and a reason box. Press **Save choices** in Chrome or Edge
+  to write `design/drift-decisions.json` directly; in other browsers download
+  or copy the file and run `kkdesign_code decide --import`. Nothing is written
+  until you press a button.
+- **Your choice is remembered.** Tell the agent "code wins", "DS wins" or "keep
+  both on purpose" for a token, and `kkdesign_code decide` keeps it in
+  `design/drift-decisions.json` with the date, your reason and both values at
+  that moment. The agent stops asking about that token. The kit still never
+  edits your code or your DS: the to-do is yours.
+- **Designs stay on the DS.** New designs always use the DS token, even when
+  you chose "code wins"; the table and the task explain why the design differs
+  from the app.
+- **Refresh keeps it current.** When a value changes after you chose, the row
+  asks you to confirm again instead of applying the old choice. When you fix
+  the drift, the row moves to "resolved" and stays as a record.
+- **Light and dark compared separately.** Each code mode is now compared with
+  the same DS mode, so a light value that only matches the DS dark value is
+  reported. This can show drift that 0.9.0 missed.
+
 ## 0.9.0 — See where the app drifts from the DS (unreleased)
 
 A new feature, so the middle number goes up. First phase of

@@ -65,8 +65,10 @@ Android). Say what it is for: the kit then sees where the shipped app drifts fro
 the DS, for example an old color or a token the DS lacks. The default is no.
 With a yes, after `apply` follow [Code index and DS drift](code-index.md). On
 `refresh`, when `design/code-index.json` exists, offer to rerun `kkdesign_code
-index` and show the `kkdesign_code drift` report next to the plan report; the
-code index is not part of the refresh plan.
+index`, then rebuild the comparison table with `kkdesign_code drift --html` and
+show the report next to the plan report, naming choices that need confirming
+again; the code index, `design/drift-decisions.json` and
+`design/code-drift.html` are not part of the refresh plan.
 
 Apply only when the user authorized the specific plan. A request to initialize
 or refresh authorizes scanning/planning, not overwriting conflicting files.
