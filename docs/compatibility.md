@@ -2,7 +2,7 @@
 
 No full user-ready provider/OS combination has completed acceptance yet.
 Author-operated review sources are published; authenticated agent journeys,
-observed non-dev usability remain pending (0.8.0 is a stable release; this table records only what was measured). Use [onboarding](installation.md) and the
+observed non-dev usability remain pending (0.9.2 is a stable release; this table records only what was measured). Use [onboarding](installation.md) and the
 [acceptance handoff](verification/onboarding.md) for the exact remaining work.
 A passing schema, helper or CI job does not establish native support.
 
@@ -10,10 +10,11 @@ A passing schema, helper or CI job does not establish native support.
 
 Native CLI checks on macOS ARM64 covered fresh public installs, discovery,
 Setup/helpers and explicit a1-to-a2 migration for both providers, including
-runtime reuse and project-data preservation. The current 0.8.0 snapshots were
-rebuilt deterministically, and a fresh native install and discovery from the
-0.8.0 tags succeeded in clean Linux profiles (Codex CLI 0.177.4, Claude Code
-2.1.346); 0.8.0 Setup and 0.7.1-to-0.8.0 migration have not been measured yet.
+runtime reuse and project-data preservation. The current 0.9.2 snapshots were
+built deterministically from `768fd7e`; native install and discovery from the
+0.9.2 tags is recorded in the
+[publication verification record](verification/marketplace-sources.md) once
+measured. 0.9.2 Setup and 0.8.0-to-0.9.2 migration have not been measured yet.
 Authenticated agent/non-dev observation, browser/Figma acceptance, human
 approval and unmeasured native platforms remain separate. See the
 [publication verification record](verification/marketplace-sources.md).
@@ -68,7 +69,7 @@ handoffs. Other OS/CPU combinations are unverified and are not advertised.
 | Channel or surface | Current status |
 | --- | --- |
 | Maintainer repo/local marketplace review | Builders target canonical version 0.9.2; native measurements remain version- and surface-specific |
-| Public author-operated marketplace | Version 0.8.0 uses the release tags `v0.8.0-claude` and `v0.8.0-codex`; the [GitHub release](https://github.com/keitruong191/KKdesign-kit/releases/tag/v0.8.0) lists the commits and [source verification](verification/marketplace-sources.md) the measured results; production approval pending |
+| Public author-operated marketplace | Version 0.9.2 uses the release tags `v0.9.2-claude` and `v0.9.2-codex`; the [GitHub release](https://github.com/keitruong191/KKdesign-kit/releases/tag/v0.9.2) lists the commits and [source verification](verification/marketplace-sources.md) the measured results; production approval pending |
 | OpenAI public directory | No approved/published KKdesign listing verified; local-execution eligibility/review is separate from repo CLI checks |
 | Anthropic Directory / claude-plugins-official | Neither listing is verified; separate submission/review routes, neither implied by a private marketplace |
 | Codex in the ChatGPT desktop app (macOS ARM64) | CLI install is listed in **Plugins** at 0.8.0; menu and read-only doctor ran in a chat; see [desktop app checks](verification/desktop-apps.md). Windows not measured |

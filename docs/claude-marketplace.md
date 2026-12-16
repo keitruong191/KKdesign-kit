@@ -17,23 +17,23 @@ Linux acquisition is implemented; [native Linux acceptance](verification/linux-r
 
 ## Fresh installation
 
-Version `0.8.0`, the current release, is available from the persistent
+Version `0.9.2`, the current release, is available from the persistent
 Git source below. It is published by the author, not through an official
 directory listing. Git and GitHub HTTPS access
 are required. For isolated testing use a clean HOME, USERPROFILE and
 CLAUDE_CONFIG_DIR; these commands otherwise affect the current native profile.
 
 Claude Code rejects raw-SHA refs, so `#ref` names the release tag
-`v0.8.0-claude` (Claude Code 2.1.346 accepts a tag). Verify the cloned
+`v0.9.2-claude` (Claude Code 2.1.346 accepts a tag). Verify the cloned
 marketplace's HEAD against the Claude distribution commit listed on the
-[`v0.8.0` GitHub release](https://github.com/keitruong191/KKdesign-kit/releases/tag/v0.8.0); the expected 0.8.0 commit is
-`23e76af2c810b40a920ccd230e6190747c34ebfb`. Stop if the release does not list
+[`v0.9.2` GitHub release](https://github.com/keitruong191/KKdesign-kit/releases/tag/v0.9.2); the expected 0.9.2 commit is
+`2dd905f0426d0dd3cfdc5dafdcf8a13738ab9ae0`. Stop if the release does not list
 that commit, if the tag does not exist, or if any command below fails. Keep source registration,
 the HEAD gate and installation in one fail-fast chain:
 
 ```sh
-claude plugin marketplace add 'https://github.com/keitruong191/KKdesign-kit.git#v0.8.0-claude' --scope user &&
-test "$(git -C "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/kkdesign-kit-marketplace" rev-parse HEAD)" = 23e76af2c810b40a920ccd230e6190747c34ebfb &&
+claude plugin marketplace add 'https://github.com/keitruong191/KKdesign-kit.git#v0.9.2-claude' --scope user &&
+test "$(git -C "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/kkdesign-kit-marketplace" rev-parse HEAD)" = 2dd905f0426d0dd3cfdc5dafdcf8a13738ab9ae0 &&
 claude plugin install kkdesign-kit@kkdesign-kit-marketplace --scope user &&
 claude plugin list --json
 ```
@@ -52,16 +52,16 @@ install command.
 Inventory first with `claude plugin list --json` and
 `claude plugin marketplace list`. Use the recipe below only when both the
 installed plugin declaration and its marketplace source are user-scoped and
-you intend to migrate that installation to 0.8.0. It uninstalls only the user
+you intend to migrate that installation to 0.9.2. It uninstalls only the user
 plugin while keeping its data, replaces only the user marketplace source, gates
-installation on the recorded 0.8.0 HEAD, and leaves the newly installed plugin
+installation on the recorded 0.9.2 HEAD, and leaves the newly installed plugin
 disabled:
 
 ```sh
 claude plugin uninstall kkdesign-kit@kkdesign-kit-marketplace --scope user --keep-data &&
 claude plugin marketplace remove kkdesign-kit-marketplace --scope user &&
-claude plugin marketplace add 'https://github.com/keitruong191/KKdesign-kit.git#v0.8.0-claude' --scope user &&
-test "$(git -C "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/kkdesign-kit-marketplace" rev-parse HEAD)" = 23e76af2c810b40a920ccd230e6190747c34ebfb &&
+claude plugin marketplace add 'https://github.com/keitruong191/KKdesign-kit.git#v0.9.2-claude' --scope user &&
+test "$(git -C "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/kkdesign-kit-marketplace" rev-parse HEAD)" = 2dd905f0426d0dd3cfdc5dafdcf8a13738ab9ae0 &&
 claude plugin install kkdesign-kit@kkdesign-kit-marketplace --scope user &&
 claude plugin disable kkdesign-kit@kkdesign-kit-marketplace --scope user
 ```
@@ -71,7 +71,7 @@ succeeds. A fresh install does not preserve the old enabled/disabled state;
 after reviewing the installed version, explicitly enable it with
 `claude plugin enable kkdesign-kit@kkdesign-kit-marketplace --scope user` only
 if you choose to do so.
-Check `claude plugin list --json` for the intended scope, version `0.8.0` and
+Check `claude plugin list --json` for the intended scope, version `0.9.2` and
 `enabled: false` before choosing whether to enable. If disable fails, finish
 that step before opening another session.
 
@@ -113,17 +113,17 @@ standalone installer or create another skill copy.
 For a refresh of the already-registered same source (not a source migration or
 pin upgrade), use native lifecycle controls:
 
-For a source already registered at the 0.8.0 tag, verify HEAD again before
+For a source already registered at the 0.9.2 tag, verify HEAD again before
 updating the plugin:
 
 ```sh
 claude plugin marketplace update kkdesign-kit-marketplace &&
-test "$(git -C "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/kkdesign-kit-marketplace" rev-parse HEAD)" = 23e76af2c810b40a920ccd230e6190747c34ebfb &&
+test "$(git -C "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/kkdesign-kit-marketplace" rev-parse HEAD)" = 2dd905f0426d0dd3cfdc5dafdcf8a13738ab9ae0 &&
 claude plugin update kkdesign-kit@kkdesign-kit-marketplace --scope user
 ```
 
 The update follows the registered source's current state; it does not change an
-older registration into the 0.8.0 distribution. To migrate an existing
+older registration into the 0.9.2 distribution. To migrate an existing
 user installation to that distribution, use the scoped recipe above. Do not
 assume fresh installation preserves a prior enabled/disabled state.
 
