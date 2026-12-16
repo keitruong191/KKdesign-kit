@@ -23,9 +23,10 @@ Public provenance: [Codex](https://github.com/keitruong191/KKdesign-kit/blob/c83
 | --- | --- |
 | Determinism | The same builder reproduced the published `v0.8.0-claude` tree byte-for-byte from `a3902d0` before building 0.9.2. |
 | Payload | 137 catalog/plugin files per provider plus provenance (108 in `0.8.0`), including `scripts/kkdesign_code.py`. |
-| Codex CLI 0.177.4 | Install from the snapshot: plugin installed at `kkdesign-kit/0.9.2`. |
-| Claude Code 2.1.348 | Install from the snapshot: plugin `0.9.2`, user scope, enabled; contains `scripts/kkdesign_code.py`. |
-| Release tags | Pending: install from `v0.9.2-claude` / `v0.9.2-codex` is checked after the workflow creates them. |
+| Codex CLI 0.177.4 | Install from the snapshot and from `review/codex-0.9.2`: plugin installed at `kkdesign-kit/0.9.2`. |
+| Claude Code 2.1.348 | Install from the snapshot and from `review/claude-0.9.2`: plugin `0.9.2`, user scope, enabled; contains `scripts/kkdesign_code.py`. |
+| Release tags | The workflow created the three tags on the listed commits; `git ls-remote` confirmed each tag target. Not marked as a prerelease. |
+| Install from tags | Codex `--ref v0.9.2-codex`: plugin installed at `kkdesign-kit/0.9.2`. Claude `#v0.9.2-claude` with the HEAD gate: passed (`2dd905f…`); plugin `0.9.2`, enabled. |
 
 Checks ran on Linux x86_64 in clean private profiles. Code indexing on a real
 app and 0.8.0 → 0.9.2 migration on a real profile stay pending until run and

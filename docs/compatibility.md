@@ -11,10 +11,9 @@ A passing schema, helper or CI job does not establish native support.
 Native CLI checks on macOS ARM64 covered fresh public installs, discovery,
 Setup/helpers and explicit a1-to-a2 migration for both providers, including
 runtime reuse and project-data preservation. The current 0.9.2 snapshots were
-built deterministically from `768fd7e`; native install and discovery from the
-0.9.2 tags is recorded in the
-[publication verification record](verification/marketplace-sources.md) once
-measured. 0.9.2 Setup and 0.8.0-to-0.9.2 migration have not been measured yet.
+built deterministically from `768fd7e`, and a fresh native install from the
+0.9.2 tags succeeded in clean Linux profiles (Codex CLI 0.177.4, Claude Code
+2.1.348). 0.9.2 Setup and 0.8.0-to-0.9.2 migration have not been measured yet.
 Authenticated agent/non-dev observation, browser/Figma acceptance, human
 approval and unmeasured native platforms remain separate. See the
 [publication verification record](verification/marketplace-sources.md).
