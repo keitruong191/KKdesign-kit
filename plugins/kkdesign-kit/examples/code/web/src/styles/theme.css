@@ -1,0 +1,20 @@
+/* Synthetic app theme with deliberate drift from examples/code/ds. */
+:root {
+  --color-brand-primary: #2457a6;
+  --color-text-primary: #222222; /* drift: DS text primary is #1A1A1A */
+  --color-surface: #fff;
+  --accent-blue: #2457A6;        /* same value as DS brand primary, other name */
+  --promo-pink: #ff00aa;         /* not in the DS */
+  --link: var(--color-brand-primary);
+  --space-4: 1rem;
+  --radius-md: 8px;
+}
+
+[data-theme="dark"] {
+  --color-surface: #111111;
+}
+
+.button {
+  --button-bg: #ff00aa; /* component-scoped: not indexed */
+  padding: 8px;
+}
