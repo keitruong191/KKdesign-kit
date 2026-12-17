@@ -1062,8 +1062,16 @@ def _compare_modes(kind, code_modes, named, ds_labels):
     return rows
 
 
+def _compact(keys):
+    """Keys plus their space-free form, so "drop down" and "dropdown" meet."""
+    return set(keys) | {key.replace(' ', '') for key in keys}
+
+
 def ds_components(registry):
-    """DS components by name keys: component names, component-set names and ids, variants left out."""
+    """DS components by name keys: component names, component-set names and ids, variants left out.
+
+    A slash-path name ("Forms/Dropdown") also matches on its last part.
+    """
     result, seen = [], set()
     for category in ('components', 'variants'):
         for row in registry.get('assets', {}).get(category, []):
@@ -1081,22 +1089,59 @@ def ds_components(registry):
                 continue
             seen.add(label)
             keys = {name_key(name) for name in names} | ({name_key(identifier)} if '=' not in identifier else set())
-            result.append({'id': identifier, 'name': label, 'keys': keys - {''}})
+            keys |= {name_key(name.rsplit('/', 1)[-1]) for name in names if '/' in name}
+            result.append({'id': identifier, 'name': label, 'keys': _compact(keys - {''}) - {''}})
     return result
 
 
-def _component_keys(name):
-    key = name_key(name)
-    keys = {key}
-    for suffix in (' view', ' component'):
-        if key.endswith(suffix) and len(key) > len(suffix):
-            keys.add(key[:-len(suffix)])
-    return keys
+COMPONENT_SUFFIXES = (' view', ' component', ' wrapper', ' container', ' selector')
 
 
-def drift_components(index, registry, findings):
-    """Add componentCodeOnly and componentDsUnused findings; returns summary counts."""
-    code = index.get('components') or []
+def strip_prefix(name, prefixes):
+    """The name without the first configured prefix it starts with (XXButton -> Button)."""
+    for prefix in prefixes:
+        rest = name[len(prefix):]
+        if name.startswith(prefix) and rest[:1].isupper() and any(char.islower() for char in rest):
+            return rest
+    return name
+
+
+def _component_keys(name, prefixes=()):
+    keys = set()
+    for variant in {name, strip_prefix(name, prefixes)}:
+        key = name_key(variant)
+        keys.add(key)
+        for suffix in COMPONENT_SUFFIXES:
+            if key.endswith(suffix) and len(key) > len(suffix):
+                keys.add(key[:-len(suffix)])
+    return _compact(keys - {''}) - {''}
+
+
+_LEADING_CAPS = re.compile(r'^([A-Z]{2,4})(?=[A-Z][a-z])')
+
+
+def _prefix_hint(code, matched, prefixes):
+    """A limitation naming a common code prefix when few components match and none is configured."""
+    if prefixes or len(code) < 5 or matched > len(code) * 0.2:
+        return None
+    counts = {}
+    for item in code:
+        found = _LEADING_CAPS.match(item['name'])
+        if found:
+            counts[found.group(1)] = counts.get(found.group(1), 0) + 1
+    if not counts:
+        return None
+    prefix, number = max(sorted(counts.items()), key=lambda pair: pair[1])
+    if number < len(code) * 0.3:
+        return None
+    return ('%d of %d code components start with "%s"; if that is a project prefix, add it to '
+            'drift.componentPrefixes in design/conformance.json so XXButton matches "Button"'
+            % (number, len(code), prefix)).replace('XX', prefix)
+
+
+def drift_components(index, registry, findings, prefixes=(), excluded=None):
+    """Add componentCodeOnly and componentDsUnused findings; returns summary counts and an optional hint."""
+    code = [item for item in index.get('components') or [] if not (excluded and excluded(item))]
     ds = ds_components(registry)
     by_key = {}
     for row in ds:
@@ -1104,7 +1149,7 @@ def drift_components(index, registry, findings):
             by_key.setdefault(key, []).append(row)
     used, matched = set(), 0
     for item in code:
-        hits = [row for key in _component_keys(item['name']) for row in by_key.get(key, [])]
+        hits = [row for key in _component_keys(item['name'], prefixes) for row in by_key.get(key, [])]
         if hits:
             matched += 1
             used.update(row['id'] for row in hits)
@@ -1116,11 +1161,28 @@ def drift_components(index, registry, findings):
         for row in ds:
             if row['id'] not in used:
                 findings['componentDsUnused'].append({'ds': row['id'], 'name': row['name'], 'type': 'component'})
-    return {'codeComponents': len(code), 'dsComponents': len(ds), 'componentsMatched': matched}
+    counts = {'codeComponents': len(code), 'dsComponents': len(ds), 'componentsMatched': matched}
+    return counts, _prefix_hint(code, matched, prefixes)
 
 
-def drift(index, registry, rem_base=16.0, decisions=None):
+def _exclusion(patterns):
+    """A test for index rows (tokens or components) whose name or id matches a drift.exclude glob."""
+    lowered = [pattern.lower() for pattern in patterns]
+    if not lowered:
+        return None
+
+    def excluded(row):
+        names = [str(row.get('name') or '').lower(), str(row.get('id') or '').lower()]
+        return any(fnmatch.fnmatchcase(name, pattern) for name in names for pattern in lowered)
+    return excluded
+
+
+def drift(index, registry, rem_base=16.0, decisions=None, exclude=(), prefixes=()):
     """Compare indexed code tokens with registry tokens. Read-only.
+
+    ``exclude`` holds globs (drift.exclude) for code token and component names or ids left
+    out of the report; ``prefixes`` (drift.componentPrefixes) are stripped from code
+    component names before they are matched.
 
     With ``decisions`` (the drift-decisions document), each finding carries the user's
     recorded choice and its state: open, decided, stale, resolved or gone.
@@ -1135,7 +1197,12 @@ def drift(index, registry, rem_base=16.0, decisions=None):
                 'componentDsUnused': []}
     used, matched, compared, aliases = set(), 0, 0, 0
     code_kinds = set()
+    excluded = _exclusion(exclude)
+    skipped = 0
     for token in index.get('tokens', []):
+        if excluded and excluded(token):
+            skipped += 1
+            continue
         kind = token.get('type')
         values = _code_values(token, rem_base)
         if kind not in ('color', 'dimension') or not values:
@@ -1174,7 +1241,9 @@ def drift(index, registry, rem_base=16.0, decisions=None):
         if row['kind'] in code_kinds and row['id'] not in used:
             findings['dsUnused'].append({'ds': row['id'], 'name': row['name'], 'type': row['kind'],
                                          'dsValues': _shown(row['kind'], row['values'])})
-    component_counts = drift_components(index, registry, findings)
+    if excluded:
+        skipped += sum(1 for item in index.get('components') or [] if excluded(item))
+    component_counts, prefix_hint = drift_components(index, registry, findings, prefixes, excluded)
     limitations = []
     for root in index.get('roots', []):
         limitations.extend(root['path'] + ': ' + note for note in root.get('limitations', []))
@@ -1183,10 +1252,12 @@ def drift(index, registry, rem_base=16.0, decisions=None):
     if any(token.get('modes') for token in index.get('tokens', [])) and not (ds_labels - {'default'}):
         limitations.append('Code has dark values but the registry has no modes; each code value is compared '
                            'with every value of the matched DS token')
+    if prefix_hint:
+        limitations.append(prefix_hint)
     counts = {key: len(value) for key, value in findings.items()}
     result = {
         'summary': {'codeTokens': compared, 'aliases': aliases, 'dsTokens': len(ds), 'matched': matched, **counts,
-                    **component_counts},
+                    **component_counts, 'excluded': skipped},
         'findings': findings,
         'limitations': limitations,
         'notes': ['Names are matched after lower-casing, splitting camelCase and . - _ / separators and dropping '
@@ -1436,6 +1507,8 @@ def drift_text(result):
                      'components not seen in code.' % (summary['codeComponents'], summary['dsComponents'],
                                                        summary['componentsMatched'], summary['componentCodeOnly'],
                                                        summary['componentDsUnused']))
+    if summary.get('excluded'):
+        lines.append('%d code tokens or components left out by drift.exclude.' % summary['excluded'])
     states = summary.get('states', {})
     if any(states.values()):
         lines.append('Choices: ' + ', '.join('%d %s' % (states[key], STATE_TITLES[key].lower())
@@ -2108,7 +2181,8 @@ def main(argv=None):
             config_path = args.config or (project / 'design/conformance.json')
             config = load_config(config_path if Path(config_path).is_file() or args.config else None)
             decisions = load_decisions(project)
-            result = drift(index, registry, config['remBase'], decisions)
+            result = drift(index, registry, config['remBase'], decisions, config['driftExclude'],
+                           config['componentPrefixes'])
             if args.command == 'decide':
                 if args.import_file:
                     if args.code or args.ds or args.choice or args.clear or args.reason or args.mode != 'all':

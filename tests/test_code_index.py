@@ -393,6 +393,14 @@ class NativeHelperTests(unittest.TestCase):
                                     'swift')
         self.assertEqual([(row['name'], row['value']) for row in rows], [('Corner.md', '8pt')])
 
+    def test_swift_app_logic_numbers_are_not_dimensions(self):
+        swift = ('enum Layout {\n  static let pageSize = 20\n  static let maxPixelSize: CGFloat = 2048\n'
+                 '  static let streamingBatchSize = 64\n  static let gutter: CGFloat = 12\n}\n'
+                 'enum ImageCache { static let thumbnailSize: CGFloat = 120 }\n')
+        rows, notes = native.token_rows(native.blank_comments(swift), 'swift')
+        self.assertEqual([(row['name'], row['value']) for row in rows], [('Layout.gutter', '12pt')])
+        self.assertTrue(any('app logic' in note for note in notes))
+
     def test_dynamic_colors_are_a_note(self):
         rows, notes = native.token_rows('extension Color { static let bg = Color(light: .white, dark: .black) }',
                                         'swift')
@@ -679,3 +687,45 @@ class CliTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class DriftOptionTests(unittest.TestCase):
+    @staticmethod
+    def registry(names):
+        return {'assets': {'tokens': [], 'modes': [], 'variants': [],
+                           'components': [{'id': str(number), 'name': name, 'data': {}}
+                                          for number, name in enumerate(names)]}}
+
+    @staticmethod
+    def index(components, tokens=()):
+        return {'tokens': list(tokens), 'roots': [],
+                'components': [{'id': 'ios:component:' + name, 'name': name} for name in components]}
+
+    def test_component_prefixes_suffixes_and_slash_names(self):
+        index = self.index(['XXButton', 'XXToastView', 'XXDropDownSelector', 'Avatar'])
+        registry = self.registry(['Button', 'Toast', 'Forms/Dropdown', 'Avatar'])
+        plain = code.drift(index, registry)
+        self.assertEqual(plain['summary']['componentsMatched'], 1)
+        result = code.drift(index, registry, prefixes=['XX'])
+        self.assertEqual(result['summary']['componentsMatched'], 4)
+        self.assertEqual(result['findings']['componentDsUnused'], [])
+        self.assertEqual(code.strip_prefix('XXLabel', ['XX']), 'Label')
+        self.assertEqual(code.strip_prefix('XXL', ['XX']), 'XXL')
+        self.assertEqual(code.strip_prefix('Xxtra', ['XX']), 'Xxtra')
+
+    def test_prefix_hint(self):
+        index = self.index(['ABButton', 'ABToast', 'ABCard', 'ABChip', 'Spacer'])
+        result = code.drift(index, self.registry(['Button', 'Toast', 'Card', 'Chip']))
+        self.assertTrue(any('start with "AB"' in note and 'ABButton' in note for note in result['limitations']))
+        result = code.drift(index, self.registry(['Button']), prefixes=['AB'])
+        self.assertFalse(any('componentPrefixes' in note for note in result['limitations']))
+
+    def test_exclude_globs(self):
+        tokens = [{'id': 'ios:Layout.pageSize', 'name': 'Layout.pageSize', 'type': 'dimension', 'value': '20pt'},
+                  {'id': 'ios:Layout.gutter', 'name': 'Layout.gutter', 'type': 'dimension', 'value': '12pt'}]
+        index = self.index(['DebugPanel', 'Button'], tokens)
+        result = code.drift(index, self.registry(['Button']), exclude=['*pagesize', 'ios:component:Debug*'])
+        self.assertEqual([row['name'] for row in result['findings']['codeOnly']], ['Layout.gutter'])
+        self.assertEqual(result['findings']['componentCodeOnly'], [])
+        self.assertEqual(result['summary']['excluded'], 2)
+        self.assertIn('left out by drift.exclude', code.drift_text(result))

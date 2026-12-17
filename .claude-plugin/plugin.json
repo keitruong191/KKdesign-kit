@@ -1,7 +1,7 @@
 {
   "name": "kkdesign-kit",
   "displayName": "KKdesign-kit",
-  "version": "0.9.2",
+  "version": "0.9.3",
   "description": "Design-system-aware UX workflows. Use when the user wants to design a screen in Figma, review a UI, screenshot or Figma frame for UX, accessibility or design-system conformance, build an HTML/React/Figma prototype from a brief using the project's components and tokens, set up or refresh a project design kit from DS sources, or record design lessons. Local helpers require an explicit agent Setup.",
   "author": {"name": "KKdesign-kit contributors"},
   "homepage": "https://github.com/keitruong191/KKdesign-kit#readme",

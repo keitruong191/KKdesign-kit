@@ -74,6 +74,8 @@ Example: [conformance.json](../examples/conformance/conformance.json).
 - `components.modules` are glob patterns matched against the import text.
   React, Next, Vue, Svelte, React Native and router packages are always allowed.
 - `hook` (`enabled`, `level`) controls the optional hook below for this project.
+- `drift` (`componentPrefixes`, `exclude`) is read only by `kkdesign_code drift`;
+  see [code-index.md](code-index.md#drift).
 - `ignore` is the exception list. Each entry needs a `reason` and at least one
   of `path` (glob), `rules`, `values`. Matches move to `suppressed`.
 
