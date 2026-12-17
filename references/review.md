@@ -107,6 +107,13 @@ When evidence is insufficient, keep the finding provisional, record the gap, and
 
 [Flawed design fixture](../examples/review/flawed-design.json) contains deliberately seeded defects and evidence limits. Its [expected findings](../examples/review/expected-findings.json) show how to report the defects without falsely asserting live/native approval. It is an offline training fixture, not a Figma export or test of any real interface.
 
+## Large reviews: parallel agents
+
+When the scope covers two or more platforms, three or more flows or several
+lenses on many screens, suggest splitting the review across `kk-reviewer`
+agents, one per slice, and wait for the user's agreement. The main agent
+merges their findings into one report. See [parallel agents](parallel.md).
+
 ## Optional source conformance check
 
 When the target includes UI source files (CSS, HTML, JSX/TSX, Vue, Svelte) and

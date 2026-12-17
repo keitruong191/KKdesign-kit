@@ -34,7 +34,9 @@ native plugin controls ([Claude](../docs/claude-marketplace.md),
 [Codex](../docs/codex-marketplace.md)); the standalone `update`, `rollback`
 and `uninstall` lifecycle is legacy, for [existing standalone copies](../docs/legacy-maintenance.md) only.
 
-Load extra docs only when needed: [contracts](../docs/contracts.md) for a
+For a large review or HTML/React prototype, [parallel agents](parallel.md)
+can split the work by flow, platform or lens; suggest it and wait for the
+user's agreement. Load extra docs only when needed: [contracts](../docs/contracts.md) for a
 contract question, [product profiles](../docs/product-profiles.md) for profile
 provenance, [installation](../docs/installation.md) for installation help and
 [compatibility](../docs/compatibility.md) for platform or acceptance status.

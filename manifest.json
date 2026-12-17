@@ -35,7 +35,8 @@
     "macos-python-bootstrap",
     "linux-python-bootstrap",
     "windows-python-bootstrap",
-    "standalone-migration"
+    "standalone-migration",
+    "parallel-agents"
   ],
   "maintainerOnly": [
     "package"
@@ -164,6 +165,11 @@
     "scripts/kkdesign_setup_posix.sh",
     "scripts/kkdesign_setup_windows.ps1",
     "scripts/kkdesign_windows_security.ps1",
-    "scripts/kkdesign_migration.py"
+    "scripts/kkdesign_migration.py",
+    "references/parallel.md",
+    "agents/kk-reviewer.md",
+    "agents/kk-designer.md",
+    "templates/codex-agents/kk_reviewer.toml",
+    "templates/codex-agents/kk_designer.toml"
   ]
 }
