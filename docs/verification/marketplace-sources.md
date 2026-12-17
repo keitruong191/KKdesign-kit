@@ -1,5 +1,36 @@
 # Marketplace source verification
 
+## 0.9.3 — drift that fits real apps, 2026-12-17
+
+Fix release for [issue #66](https://github.com/keitruong191/kkdesign-kit/issues/66)
+(PRs #67, #68, #69). The version was bumped in those PRs. The authoritative
+record is the
+[`v0.9.3` GitHub release](https://github.com/keitruong191/KKdesign-kit/releases/tag/v0.9.3) and its three tags, created by
+the `Marketplace release tags` workflow; tags never move.
+
+Canonical build commit: `b8dda8d12cdfaa54c0f7b8aff6fcdcf9aaa286b3` (tag
+`v0.9.3`). Both parentless generated snapshots were pushed as new refs.
+
+| Provider | Release tag | Review ref | Immutable distribution commit | Deterministic ZIP SHA-256 |
+| --- | --- | --- | --- | --- |
+| Codex | `v0.9.3-codex` | `review/codex-0.9.3` | `0567e083d6282d9094ac1f4d8997016ece9c9403` | `f265621c10954b5d4a57ed6ef672c9a3acafb81d0c068da055a063ba51491d23` |
+| Claude Code | `v0.9.3-claude` | `review/claude-0.9.3` | `aa40dc9d785789b9ce1cc118ff1e9f8a1a7c302d` | `1d70f775ae25eab8260131820bc2b6abb242ac41fb674e71351886b6572cf691` |
+
+Public provenance: [Codex](https://github.com/keitruong191/KKdesign-kit/blob/0567e083d6282d9094ac1f4d8997016ece9c9403/PROVENANCE.json),
+[Claude](https://github.com/keitruong191/KKdesign-kit/blob/aa40dc9d785789b9ce1cc118ff1e9f8a1a7c302d/PROVENANCE.json).
+
+| Check | Observed result |
+| --- | --- |
+| Determinism | The same builder reproduced the published `v0.9.2-claude` tree byte-for-byte from `768fd7e` before building 0.9.3. |
+| Payload | 140 catalog/plugin files per provider plus provenance (137 in `0.9.2`); the 3 new files are `examples/figma-variables/`. |
+| Tests | Full suite on `b8dda8d`: 394 passed, 13 skipped. |
+| Claude Code 2.1.351 | Install from the snapshot: plugin `0.9.3`, user scope, enabled; `kkdesign_sources.py` offers `figma-to-dtcg`. |
+| Codex CLI | Not run for this release: the snapshot layout matches `v0.9.2-codex` apart from the 3 example files. |
+| Release tags | Pending: install from `v0.9.3-claude` / `v0.9.3-codex` is checked after the workflow creates them. |
+
+Checks ran on Linux x86_64 in clean private profiles. 0.9.2 → 0.9.3 migration
+on a real profile stays pending until run and recorded here.
+
 ## 0.9.2 — app code index and drift, 2026-12-16
 
 Feature release that ships 0.9.0 (PR #62), 0.9.1 (PR #63) and 0.9.2 (PR #64);

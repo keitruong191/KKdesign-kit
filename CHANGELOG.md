@@ -1,6 +1,9 @@
 # Changelog
 
-## 0.9.3 — A drift report that fits real apps (unreleased)
+## 0.9.3 — A drift report that fits real apps
+
+Install commands use the release tags `v0.9.3-claude` and `v0.9.3-codex`;
+the commits are listed on the GitHub release.
 
 [Issue #66](https://github.com/keitruong191/kkdesign-kit/issues/66): fixes
 from a first real run of `drift` on two Swift apps.

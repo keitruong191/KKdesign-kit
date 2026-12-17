@@ -3,7 +3,7 @@
 ## Installation availability
 
 The distribution channel for new users is a provider-native marketplace plugin.
-Version `0.9.2`, the current release, is available from the existing
+Version `0.9.3`, the current release, is available from the existing
 public repository. It is published by the author; official directory listings
 remain pending. Git and HTTPS access to GitHub are needed for these
 native Git sources; the provider must already be installed. No manual source
@@ -19,25 +19,25 @@ registration cannot be followed by installation from the old source.
 ### Codex
 
 ```sh
-codex plugin marketplace add https://github.com/keitruong191/KKdesign-kit.git --ref v0.9.2-codex &&
+codex plugin marketplace add https://github.com/keitruong191/KKdesign-kit.git --ref v0.9.3-codex &&
 codex plugin add kkdesign-kit@kkdesign-kit-codex
 ```
 
-This source is pinned to the 0.9.2 release tag, which never moves. Open a new
+This source is pinned to the 0.9.3 release tag, which never moves. Open a new
 Codex session after installation.
 
 ### Claude Code
 
 ```sh
-claude plugin marketplace add 'https://github.com/keitruong191/KKdesign-kit.git#v0.9.2-claude' --scope user &&
-test "$(git -C "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/kkdesign-kit-marketplace" rev-parse HEAD)" = 2dd905f0426d0dd3cfdc5dafdcf8a13738ab9ae0 &&
+claude plugin marketplace add 'https://github.com/keitruong191/KKdesign-kit.git#v0.9.3-claude' --scope user &&
+test "$(git -C "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/kkdesign-kit-marketplace" rev-parse HEAD)" = aa40dc9d785789b9ce1cc118ff1e9f8a1a7c302d &&
 claude plugin install kkdesign-kit@kkdesign-kit-marketplace --scope user
 ```
 
 Claude rejects raw-SHA refs, so it uses the release tag. The `test` gate must succeed
 before installation: a Git error or different HEAD stops the chain. Do not
 bypass it or install separately. The expected SHA comes from the
-[`v0.9.2` GitHub release](https://github.com/keitruong191/KKdesign-kit/releases/tag/v0.9.2). Stop and ask the owner if
+[`v0.9.3` GitHub release](https://github.com/keitruong191/KKdesign-kit/releases/tag/v0.9.3). Stop and ask the owner if
 that version is missing or the clone differs. [Source provenance](marketplace-sources.md)
 explains the pin limits. Open a new Claude Code session after installation.
 
@@ -48,7 +48,7 @@ block for your provider once in a terminal, then open the app.
 
 - **Codex in the ChatGPT desktop app** (macOS, Windows): Codex now runs inside
   the ChatGPT app. After the Codex block above, open **Plugins**, press the
-  refresh button and check that one KKdesign-kit 0.9.2 is listed. Start a new
+  refresh button and check that one KKdesign-kit 0.9.3 is listed. Start a new
   chat and use **Try now** or type `$kkdesign-kit:kkdesign-kit`. If two
   KKdesign-kit entries appear, an older registration is still there: follow
   the [Codex upgrade](#codex-upgrade) chain for both names.
@@ -71,7 +71,7 @@ human acceptance. No approved production release or directory listing is implied
 ## Upgrade an existing installation
 
 This is an explicit source migration, not a refresh of the old pin: an old
-marketplace registration does not automatically select 0.9.2, and `marketplace
+marketplace registration does not automatically select 0.9.3, and `marketplace
 upgrade` cannot move an old immutable pin to a different commit. Run every step
 in the provider profile that owns the installation. Project design data and
 private runtimes are separate from the plugin; do not delete them to change
@@ -88,12 +88,12 @@ default branch.
    codex plugin marketplace list
    ```
 
-2. Remove the old source and install 0.9.2 as one chain:
+2. Remove the old source and install 0.9.3 as one chain:
 
    ```sh
    codex plugin remove kkdesign-kit@kkdesign-kit-codex &&
    codex plugin marketplace remove kkdesign-kit-codex &&
-   codex plugin marketplace add https://github.com/keitruong191/KKdesign-kit.git --ref v0.9.2-codex &&
+   codex plugin marketplace add https://github.com/keitruong191/KKdesign-kit.git --ref v0.9.3-codex &&
    codex plugin add kkdesign-kit@kkdesign-kit-codex
    ```
 
@@ -101,13 +101,13 @@ default branch.
    no `kkdesign-kit-codex` marketplace, this profile has an older Codex
    registration: the repository was added without `--ref`, so Codex followed
    the default branch and read the Claude catalog. That copy does not update to
-   0.9.2, and the step 2 chain fails at its first `remove`. Replace that
+   0.9.3, and the step 2 chain fails at its first `remove`. Replace that
    registration instead, as one chain:
 
    ```sh
    codex plugin remove kkdesign-kit@kkdesign-kit-marketplace &&
    codex plugin marketplace remove kkdesign-kit-marketplace &&
-   codex plugin marketplace add https://github.com/keitruong191/KKdesign-kit.git --ref v0.9.2-codex &&
+   codex plugin marketplace add https://github.com/keitruong191/KKdesign-kit.git --ref v0.9.3-codex &&
    codex plugin add kkdesign-kit@kkdesign-kit-codex
    ```
 
@@ -121,11 +121,11 @@ default branch.
    codex plugin remove kkdesign-kit@kkdesign-kit-codex &&
    codex plugin marketplace remove kkdesign-kit-marketplace &&
    codex plugin marketplace remove kkdesign-kit-codex &&
-   codex plugin marketplace add https://github.com/keitruong191/KKdesign-kit.git --ref v0.9.2-codex &&
+   codex plugin marketplace add https://github.com/keitruong191/KKdesign-kit.git --ref v0.9.3-codex &&
    codex plugin add kkdesign-kit@kkdesign-kit-codex
    ```
 
-3. Check that the installed path ends in `kkdesign-kit/0.9.2` and that no
+3. Check that the installed path ends in `kkdesign-kit/0.9.3` and that no
    `kkdesign-kit@kkdesign-kit-marketplace` entry remains in Codex.
 4. Enable and start: open a new Codex session (the host controls enable/disable
    settings; see the [Codex guide](codex-marketplace.md#upgrade-an-existing-installation)),
@@ -147,20 +147,20 @@ default branch.
    from each owning project; do not remove all scopes or edit managed settings.
    Plugin scope and marketplace declaration scope can differ.
 3. Migrate as one chain. It preserves plugin data with `--keep-data`, checks the
-   0.9.2 HEAD before install, and ends **disabled** even if the old version was
+   0.9.3 HEAD before install, and ends **disabled** even if the old version was
    enabled, because a fresh install can enable a previously disabled plugin.
    Keep the final disable step and do not open a new session until it succeeds.
 
    ```sh
    claude plugin uninstall kkdesign-kit@kkdesign-kit-marketplace --scope user --keep-data &&
    claude plugin marketplace remove kkdesign-kit-marketplace --scope user &&
-   claude plugin marketplace add 'https://github.com/keitruong191/KKdesign-kit.git#v0.9.2-claude' --scope user &&
-   test "$(git -C "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/kkdesign-kit-marketplace" rev-parse HEAD)" = 2dd905f0426d0dd3cfdc5dafdcf8a13738ab9ae0 &&
+   claude plugin marketplace add 'https://github.com/keitruong191/KKdesign-kit.git#v0.9.3-claude' --scope user &&
+   test "$(git -C "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/kkdesign-kit-marketplace" rev-parse HEAD)" = aa40dc9d785789b9ce1cc118ff1e9f8a1a7c302d &&
    claude plugin install kkdesign-kit@kkdesign-kit-marketplace --scope user &&
    claude plugin disable kkdesign-kit@kkdesign-kit-marketplace --scope user
    ```
 
-4. Check `claude plugin list --json` for user-scope `0.9.2` with
+4. Check `claude plugin list --json` for user-scope `0.9.3` with
    `enabled: false`.
 5. Enable it when you want to use it, then open a new session and choose Setup
    to verify or reuse the compatible runtime:
@@ -182,13 +182,13 @@ standalone as an onboarding fallback.
 Each release has three tags that never move, created by the owner-approved
 `Marketplace release tags` workflow ([details](marketplace-sources.md#release-tags)):
 
-| Tag | `0.9.2` commit |
+| Tag | `0.9.3` commit |
 | --- | --- |
-| `v0.9.2` (source) | `768fd7e86c628c909aa3c763260657b0a7d7b2a1` |
-| `v0.9.2-claude` | `2dd905f0426d0dd3cfdc5dafdcf8a13738ab9ae0` |
-| `v0.9.2-codex` | `c8381e2132ce33aa77989f5ceb1de89bde23bbdf` |
+| `v0.9.3` (source) | `b8dda8d12cdfaa54c0f7b8aff6fcdcf9aaa286b3` |
+| `v0.9.3-claude` | `aa40dc9d785789b9ce1cc118ff1e9f8a1a7c302d` |
+| `v0.9.3-codex` | `0567e083d6282d9094ac1f4d8997016ece9c9403` |
 
-The [`v0.9.2` GitHub release](https://github.com/keitruong191/KKdesign-kit/releases/tag/v0.9.2) lists the same commits and is
+The [`v0.9.3` GitHub release](https://github.com/keitruong191/KKdesign-kit/releases/tag/v0.9.3) lists the same commits and is
 authoritative if a copied page differs. Claude Code accepts a tag as `#ref` and
 Codex accepts one as `--ref`. A tag that does not exist means the release is not
 published: stop rather than substitute a branch. `0.5.0a3` and earlier have no
