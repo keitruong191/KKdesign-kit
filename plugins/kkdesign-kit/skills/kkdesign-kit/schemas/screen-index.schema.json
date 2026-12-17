@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kkdesign-kit.local/schemas/screen-index.schema.json",
+  "title": "KKdesign-kit screen index",
+  "description": "Optional index of the flows (sections) and screens (top-level frames) of design files, built by kkdesign_screens from saved design-tool metadata. It is a lookup aid: agents still read a node live before relying on it.",
+  "type": "object",
+  "required": ["kind", "schemaVersion", "sources", "flows", "screens"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {"type": "string"},
+    "kind": {"const": "screen-index"},
+    "schemaVersion": {"const": "1.0.0"},
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["tool", "fileKey", "location", "scans"],
+        "additionalProperties": false,
+        "properties": {
+          "tool": {"$ref": "#/$defs/tool"},
+          "fileKey": {"type": "string", "minLength": 1},
+          "location": {"type": "string", "minLength": 1},
+          "scans": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["scope", "kind", "scannedAt"],
+              "additionalProperties": false,
+              "properties": {
+                "scope": {"type": "string", "minLength": 1},
+                "kind": {"enum": ["page", "section", "frame"]},
+                "name": {"type": ["string", "null"]},
+                "scannedAt": {"type": "string", "format": "date"}
+              }
+            }
+          }
+        }
+      }
+    },
+    "flows": {"type": "array", "items": {"$ref": "#/$defs/flow"}},
+    "screens": {"type": "array", "items": {"$ref": "#/$defs/screen"}}
+  },
+  "$defs": {
+    "tool": {"enum": ["figma"]},
+    "page": {
+      "anyOf": [
+        {"type": "null"},
+        {"type": "object", "required": ["id", "name"], "additionalProperties": false,
+         "properties": {"id": {"type": "string"}, "name": {"type": "string"}}}
+      ]
+    },
+    "common": {
+      "type": "object",
+      "required": ["tool", "fileKey", "id", "name", "page", "sectionPath", "x", "y", "width", "height",
+                   "link", "scope", "status", "firstSeen", "lastSeen", "previousIds"],
+      "properties": {
+        "tool": {"$ref": "#/$defs/tool"},
+        "fileKey": {"type": "string", "minLength": 1},
+        "id": {"type": "string", "minLength": 1},
+        "name": {"type": "string"},
+        "page": {"$ref": "#/$defs/page"},
+        "sectionPath": {"type": "array", "items": {"type": "string"}},
+        "x": {"type": "number"},
+        "y": {"type": "number"},
+        "width": {"type": "number", "minimum": 0},
+        "height": {"type": "number", "minimum": 0},
+        "link": {"type": "string", "minLength": 1},
+        "scope": {"type": "string", "minLength": 1},
+        "status": {"enum": ["present", "missing"]},
+        "firstSeen": {"type": "string", "format": "date"},
+        "lastSeen": {"type": "string", "format": "date"},
+        "missingSince": {"type": "string", "format": "date"},
+        "previousIds": {"type": "array", "items": {"type": "string"}}
+      },
+      "if": {"properties": {"status": {"const": "missing"}}},
+      "then": {"required": ["missingSince"]}
+    },
+    "flow": {
+      "allOf": [{"$ref": "#/$defs/common"}],
+      "required": ["parentFlowId"],
+      "properties": {
+        "parentFlowId": {"type": ["string", "null"]}
+      },
+      "unevaluatedProperties": false
+    },
+    "screen": {
+      "allOf": [{"$ref": "#/$defs/common"}],
+      "required": ["flowId", "empty", "state"],
+      "properties": {
+        "flowId": {"type": ["string", "null"]},
+        "empty": {"type": "boolean"},
+        "state": {
+          "anyOf": [
+            {"type": "null"},
+            {"type": "object", "required": ["label", "kind"], "additionalProperties": false,
+             "properties": {"label": {"type": "string"}, "kind": {"type": "string"}}}
+          ]
+        }
+      },
+      "unevaluatedProperties": false
+    }
+  }
+}
