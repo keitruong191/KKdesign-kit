@@ -497,11 +497,12 @@ def _read_code(entries, cache, skipped, notes, suffix, lang, reader):
 
 def read_swift(entries, cache, skipped, notes, options):
     rows, files = _read_code(entries, cache, skipped, notes, '.swift', 'swift', 'swift')
-    notes.add('Swift is read with patterns, not compiled: only type- and file-level constants set to a color '
-              'call (Color(red:green:blue:), UIColor(red:...), Color(hex:), #colorLiteral, Color("Asset")) or, in '
-              'types named for spacing, radius, size or layout, to a number. Computed values, expressions, '
-              '#if branches, system colors and dynamic colors (UIColor { traits in ... }, Color(light:dark:)) '
-              'are not read')
+    notes.add('Swift is read with patterns, not compiled: only type- and file-level constants and one-expression '
+              'computed properties set to a color call (Color(red:green:blue:), UIColor(red:...), Color(hex:), '
+              '#colorLiteral, Color("Asset")), another constant, a light/dark helper (.adaptive(light:dark:), '
+              'Color(light:dark:)) or, in types named for spacing, radius, size or layout, to a number; and switch '
+              'token tables whose cases each return one value. Other expressions, #if branches, system colors and '
+              'closure-based dynamic colors (UIColor { traits in ... }) are not read')
     return rows, files
 
 

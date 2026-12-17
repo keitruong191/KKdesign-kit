@@ -25,7 +25,7 @@ Each platform has readers; all run by default and `--readers` picks some.
 | `web` | `css` | CSS custom properties in `:root`, `html`, `:host`, `body` or a theme selector, and SCSS/Less variables, in `.css .scss .less .pcss` | A selector or media query that names `dark` gives mode `dark` |
 | `web` | `js-theme` | Plain string and number literals in the object literals of `theme.*`, `tokens.*`, `*.theme.*` and `tailwind.config.*` (Tailwind: `theme` and `theme.extend` colors, spacing, borderRadius), plus `--theme-file` globs | A `dark` key in the path gives mode `dark` |
 | `ios` | `xcassets` | Asset-catalog colors: `*.xcassets/**/*.colorset/Contents.json` | The dark luminosity appearance gives mode `dark` |
-| `ios` | `swift` | Type- and file-level constants set to `Color(red:green:blue:)`, `Color(.sRGB, ...)`, `UIColor(red:...)`, `Color(hex:)`, `Color(white:)`, `#colorLiteral`, or `Color("Asset")` (an alias of the colorset); numbers in types or names about spacing, padding, radius, corner, size or layout, as `pt`, unless the name also speaks of app logic (page, limit, count, batch, pixel, cache, timeout ...), as in `pageSize` or `maxPixelSize` | None |
+| `ios` | `swift` | Type- and file-level constants and one-expression computed properties (`static var primary: Color { .neutral900 }`) set to `Color(red:green:blue:)`, `Color(.sRGB, ...)`, `UIColor(red:...)`, `Color(hex:)`, `Color(white:)`, `#colorLiteral`, or `Color("Asset")` (an alias of the colorset), or another constant (`.neutral900`, `Palette.blue`); light/dark helpers such as `.adaptive(light: a, dark: b)` or `Color(light:dark:)` whose two values are colors or constants; token tables written as `switch` (`func spacing(_ t: SpacingToken) -> CGFloat { switch t { case .md: 12 } }` gives `spacing.md`, `var value: CGFloat { switch self { ... } }` in `enum RadiusToken` gives `RadiusToken.md`) where a case returns one value; numbers in types or names about spacing, padding, radius, corner, size or layout, as `pt`, unless the name also speaks of app logic (page, limit, count, batch, pixel, cache, timeout ...), as in `pageSize` or `maxPixelSize` | A light/dark helper gives mode `dark` |
 | `android` | `android-xml` | `<color>` and `<dimen>` in `res/values*/*.xml` | `values-night` gives mode `dark` |
 | `android` | `compose` | File- and object-level `val`s set to `Color(0xAARRGGBB)`, `Color(red, green, blue[, alpha])`, `parseColor`/`toColorInt`, `colorResource(R.color.x)` or `16.dp`/`14.sp`; `lightColorScheme`/`darkColorScheme` (and Material 2 `lightColors`/`darkColors`) arguments as `colorScheme.<slot>` | The dark scheme gives mode `dark` |
 | all | `components` | Component names: SwiftUI `struct X: View`, public `@Composable fun X(`, exported PascalCase functions, consts and classes in `.jsx/.tsx` and `.vue/.svelte` files under a `components` folder (or `--components` globs) | None |
@@ -33,9 +33,11 @@ Each platform has readers; all run by default and `--readers` picks some.
 The `swift`, `compose` and `js-theme` readers use patterns, not a compiler, so
 their tokens carry `confidence: heuristic` (the others `exact`); the drift
 report and the table mark them so the user checks the file. Not read: computed
-values and expressions, `#if` branches, `if (darkTheme)` code, system colors,
-dynamic colors (`UIColor { traits in ... }`, `Color(light:dark:)` and similar
-team helpers), constants inside functions and SwiftUI views, 8-digit hex
+properties with more than one statement, other expressions, `#if` branches,
+`if (darkTheme)` code, system colors (`.white`, `.primary`: a helper that
+points at one is counted as an alias outside the index), closure-based dynamic
+colors (`UIColor { traits in ... }`), switch cases with `default` or several
+statements, constants inside functions and SwiftUI views, 8-digit hex
 strings in Swift helpers (ARGB or RGBA is not guessed), JS variables, imports,
 spreads, function calls such as `createTheme(...)`, template strings,
 CSS-in-JS in components, custom properties scoped to component selectors,

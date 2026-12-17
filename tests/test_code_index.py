@@ -402,10 +402,79 @@ class NativeHelperTests(unittest.TestCase):
         self.assertTrue(any('app logic' in note for note in notes))
 
     def test_dynamic_colors_are_a_note(self):
-        rows, notes = native.token_rows('extension Color { static let bg = Color(light: .white, dark: .black) }',
-                                        'swift')
+        rows, notes = native.token_rows('extension Color { static let bg = UIColor { _ in .black } }', 'swift')
         self.assertEqual(rows, [])
         self.assertTrue(any('Dynamic colors' in note for note in notes))
+        rows, notes = native.token_rows('extension Color { static let bg = Color(light: 1, dark: 2) }', 'swift')
+        self.assertEqual(rows, [])
+        self.assertTrue(any('Light/dark helpers' in note for note in notes))
+
+    def test_swift_computed_light_dark_and_switch(self):
+        swift = """
+extension Color {
+    static let neutral900 = Color(hex: "#1A1A1A")
+    static var primary: Color { .adaptive(light: .neutral900, dark: neutral50) }
+    static var accent: Color { return Color(light: Color(hex: "#2457A6"), dark: Palette.blue300) }
+    static var body: Color {
+        get { .neutral900 }
+    }
+}
+enum Theme {
+    static var text: Color { .neutral900 }
+    static func spacing(_ token: SpacingToken) -> CGFloat {
+        switch token {
+        case .xs, .tight: 4
+        case .md: return 12
+        default: 0
+        }
+    }
+    static func label(_ key: String) -> String { switch key { case .a: "x" } }
+}
+enum RadiusToken {
+    case sm, md
+    var value: CGFloat {
+        switch self {
+        case .sm: 4
+        case .md:
+            let base = 4
+            return base * 2
+        }
+    }
+}
+struct Card: View { var body: some View { Text("x") } }
+"""
+        rows, notes = native.token_rows(native.blank_comments(swift), 'swift')
+        brief = [(row['name'], row['kind'], row['value'], row['mode'], row.get('alternatives')) for row in rows]
+        self.assertEqual(brief, [
+            ('Color.neutral900', 'color', '#1a1a1a', 'default', None),
+            ('Color.primary', 'alias', 'Color.neutral900', 'default', ['neutral900']),
+            ('Color.primary', 'alias', 'Color.neutral50', 'dark', ['neutral50']),
+            ('Color.accent', 'color', '#2457a6', 'default', None),
+            ('Color.accent', 'alias', 'Palette.blue300', 'dark', None),
+            ('Theme.text', 'alias', 'Theme.neutral900', 'default', ['Color.neutral900', 'neutral900']),
+            ('Theme.spacing.xs', 'dimension', '4pt', 'default', None),
+            ('Theme.spacing.tight', 'dimension', '4pt', 'default', None),
+            ('Theme.spacing.md', 'dimension', '12pt', 'default', None),
+            ('RadiusToken.sm', 'dimension', '4pt', 'default', None)])
+        self.assertTrue(any('Switch cases' in note for note in notes))
+        spans = native.definition_spans(native.blank_comments(swift), 'swift')
+        self.assertTrue(any(swift[start:end].strip().startswith('.adaptive') for start, end in spans))
+
+    def test_swift_semantic_tokens_resolve_in_the_index(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / 'App'
+            root.mkdir()
+            (root / 'Colors.swift').write_text(
+                'extension Color {\n  static let neutral900 = Color(hex: "#1A1A1A")\n'
+                '  static let neutral50 = Color(hex: "#F5F5F5")\n'
+                '  static var primary: Color { .adaptive(light: .neutral900, dark: .neutral50) }\n}\n'
+                'enum Theme { static var text: Color { .neutral900 } }\n', encoding='utf-8')
+            index, _ = code.build_index(Path(folder), code.empty_index(), [('App', 'ios', [], [])])
+        tokens = {row['id']: row for row in index['tokens']}
+        primary = tokens['App:Color.primary']
+        self.assertEqual((primary['value'], primary['modes'], primary['aliasOf']),
+                         ('#1a1a1a', {'dark': '#f5f5f5'}, 'Color.neutral900'))
+        self.assertEqual(tokens['App:Theme.text']['aliasOf'], 'Color.neutral900')
 
     def test_theme_leaves(self):
         text = ("import x from 'y'\nexport default {\n  colors: { brand: '#2457A6', ...x, fn: rgb(1), "

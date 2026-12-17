@@ -367,16 +367,19 @@ def _expression_end(clean, start):
     return size
 
 
-def declarations(clean, lang):
-    """Stored constants at file or type level: dicts with path, name, type, value, start, end, offset.
+_SWIFT_MODIFIERS = (r'(?m)(?:^|(?<=[{;]))[ \t]*(?:@[\w.]+(?:\([^)\n]*\))?\s+)*(?:(?:public|private|fileprivate|internal|'
+                    r'open|static|class|final|nonisolated)(?:\([^)\n]*\))?\s+)*')
+_SWIFT_COMPUTED = re.compile(_SWIFT_MODIFIERS + r'var\s+([A-Za-z_]\w*)\s*:\s*([\w.<>?\[\] ]+?)\s*\{')
+_SWIFT_FUNC = re.compile(_SWIFT_MODIFIERS + r'func\s+([A-Za-z_]\w*)\s*\(([^(){}]*)\)\s*->\s*([\w.?]+)\s*\{')
+_SWITCH = re.compile(r'(?:return\s+)?switch\s+([A-Za-z_]\w*)\s*\{')
+_CASE = re.compile(r'(?<![\w.])(case\s+([^:\n]+?)|default)\s*:')
 
-    path is the list of enclosing type names (enum, struct, extension, object ...). Declarations
-    inside functions, computed properties or closures are left out.
-    """
-    pattern = _SWIFT_DECLARATION if lang == 'swift' else _KOTLIN_DECLARATION
+
+def _type_level(clean, matches):
+    """(match, path) for the matches that sit at file or type level, not inside code or a view."""
     events = _blocks(clean)
     stack, position = [], 0
-    for match in pattern.finditer(clean):
+    for match in matches:
         while position < len(events) and events[position][0] < match.start():
             offset, kind, name = events[position]
             if kind == 'close':
@@ -387,14 +390,123 @@ def declarations(clean, lang):
             position += 1
         if any(kind != 'open-container' for kind, _ in stack):
             continue
+        yield match, [name for _, name in stack if name]
+
+
+def _single_expression(body):
+    """The expression of a one-expression getter body (an optional ``return`` dropped), else None."""
+    text = body.strip()
+    text = re.sub(r'^return\s+', '', text)
+    if not text or re.match(r'(?:get|set)\s*\{', text):
+        return None
+    end = _expression_end(text, 0)
+    return text if not text[end:].strip() else None
+
+
+def declarations(clean, lang):
+    """Constants at file or type level: dicts with path, name, type, value, start, end, offset.
+
+    path is the list of enclosing type names (enum, struct, extension, object ...). Declarations
+    inside functions, computed properties or closures are left out. In Swift, a computed
+    ``var name: T { expression }`` whose body is one expression counts as a constant.
+    """
+    pattern = _SWIFT_DECLARATION if lang == 'swift' else _KOTLIN_DECLARATION
+    found = []
+    for match, path in _type_level(clean, pattern.finditer(clean)):
         start = match.end()
         end = _expression_end(clean, start)
         value = clean[start:end].strip()
         if not value:
             continue
-        yield {'path': [name for _, name in stack if name], 'name': match.group(2),
-               'type': (match.group(3) or '').strip() or None, 'value': value, 'start': start, 'end': end,
-               'offset': match.start(2), 'keyword': match.group(1)}
+        found.append({'path': path, 'name': match.group(2), 'type': (match.group(3) or '').strip() or None,
+                      'value': value, 'start': start, 'end': end, 'offset': match.start(2),
+                      'keyword': match.group(1)})
+    if lang == 'swift':
+        for match, path in _type_level(clean, _SWIFT_COMPUTED.finditer(clean)):
+            close = matching(clean, match.end() - 1)
+            if close is None:
+                continue
+            value = _single_expression(clean[match.end():close - 1])
+            if value is None or _SWITCH.match(value):
+                continue
+            found.append({'path': path, 'name': match.group(1), 'type': match.group(2).strip(), 'value': value,
+                          'start': match.end(), 'end': close - 1, 'offset': match.start(1), 'keyword': 'var'})
+    found.sort(key=lambda item: item['start'])
+    return found
+
+
+def switch_tables(clean):
+    """Swift token tables written as a switch, at file or type level.
+
+    ``func spacing(_ token: SpacingToken) -> CGFloat { switch token { case .md: 12 } }`` gives
+    path + ['spacing'] and cases {'md': '12'}; ``var value: CGFloat { switch self { case .md: 12 } }``
+    in ``enum SpacingToken`` gives path ['SpacingToken'] (the property name is left out).
+    Yields dicts with path, type, cases [(case name, value text, offset)], start, end and
+    skipped (cases that are not a single expression, or a ``default``).
+    """
+    candidates = [(match, 'func') for match in _SWIFT_FUNC.finditer(clean)] + \
+                 [(match, 'var') for match in _SWIFT_COMPUTED.finditer(clean)]
+    candidates.sort(key=lambda pair: pair[0].start())
+    kinds = {id(match): kind for match, kind in candidates}
+    for match, path in _type_level(clean, [match for match, _ in candidates]):
+        kind = kinds[id(match)]
+        close = matching(clean, match.end() - 1)
+        if close is None:
+            continue
+        body = clean[match.end():close - 1]
+        lead = len(body) - len(body.lstrip())
+        switch = _SWITCH.match(body.strip())
+        if not switch:
+            continue
+        subject = switch.group(1)
+        if kind == 'var':
+            if subject != 'self':
+                continue
+            name, value_type, table_path = match.group(1), match.group(2).strip(), path
+        else:
+            params = [part.strip() for part in match.group(2).split(',') if part.strip()]
+            if len(params) != 1 or not re.search(r'(?<![\w])' + re.escape(subject) + r'\s*:', params[0]):
+                continue
+            name, value_type, table_path = match.group(1), match.group(3).strip(), path + [match.group(1)]
+        switch_open = match.end() + lead + switch.end() - 1
+        switch_close = matching(clean, switch_open)
+        if switch_close is None or clean[switch_close:close - 1].strip():
+            continue
+        inner = clean[switch_open + 1:switch_close - 1]
+        marks = []
+        depth, index = 0, 0
+        while index < len(inner):
+            char = inner[index]
+            if char in '"\'':
+                index = _skip_string(inner, index)
+                continue
+            if char in '([{':
+                depth += 1
+            elif char in ')]}':
+                depth -= 1
+            elif depth == 0:
+                found = _CASE.match(inner, index)
+                if found and (index == 0 or not (inner[index - 1].isalnum() or inner[index - 1] in '_.')):
+                    marks.append(found)
+                    index = found.end()
+                    continue
+            index += 1
+        cases, skipped = [], 0
+        for number, mark in enumerate(marks):
+            stop = marks[number + 1].start() if number + 1 < len(marks) else len(inner)
+            value = _single_expression(inner[mark.end():stop])
+            if mark.group(1) == 'default' or value is None:
+                skipped += 1
+                continue
+            names = [part.strip() for part in mark.group(2).split(',')]
+            if not all(re.fullmatch(r'\.[A-Za-z_]\w*', part) for part in names):
+                skipped += 1
+                continue
+            offset = switch_open + 1 + mark.start()
+            cases.extend((part[1:], value, offset) for part in names)
+        if cases:
+            yield {'path': table_path, 'name': name, 'type': value_type, 'cases': cases, 'skipped': skipped,
+                   'start': match.start(), 'end': close}
 
 
 def _words(*names):
@@ -414,49 +526,142 @@ def _call_at_start(clean_value, lang):
     return None
 
 
+_LIGHT_DARK_LABELS = (('light', 'dark'), ('lightColor', 'darkColor'), ('any', 'dark'), ('light', 'darkMode'))
+_NUMERIC_TYPES = (None, 'CGFloat', 'Double', 'Float', 'Int')
+
+
+def _reference(value, path, value_type):
+    """(target, alternatives) for a Swift reference to another constant, else None.
+
+    ``neutral900`` and ``.neutral900`` look in the same type first; ``.neutral900`` also tries
+    the declared type (``Color.neutral900``), the way Swift resolves an implicit member.
+    """
+    implicit = value.startswith('.')
+    text = value[1:] if implicit else value
+    if not _IDENTIFIER_PATH.match(text) or text in ('true', 'false', 'nil', 'null', 'self'):
+        return None
+    if implicit and '.' in text:
+        return None
+    if '.' in text:
+        return text, []
+    alternatives = []
+    if implicit and value_type and re.fullmatch(r'[A-Za-z_]\w*', value_type) and value_type not in path:
+        alternatives.append(value_type + '.' + text)
+    if path:
+        return '.'.join(path + [text]), alternatives + [text]
+    return text, alternatives
+
+
+def _swift_value(value, path, name_words, value_type, notes):
+    """(kind, value, soft, alternatives) for one Swift constant expression, or None."""
+    found = _call_at_start(value, 'swift')
+    if found:
+        return found[0], found[1], False, []
+    number = re.fullmatch(r'(-?' + NUMBER + r')', value)
+    if number:
+        if value_type not in _NUMERIC_TYPES or not DIMENSION_WORDS & name_words:
+            return None
+        if NON_UI_WORDS & name_words:
+            notes.add('Numbers named like app logic (page, limit, count, batch, pixel ...) are not read '
+                      'as dimensions')
+            return None
+        return 'dimension', '%gpt' % float(number.group(1)), False, []
+    reference = _reference(value, path, value_type)
+    if reference:
+        return 'alias', reference[0], True, reference[1]
+    return None
+
+
+def _light_dark(value):
+    """(light text, dark text) for a call such as ``.adaptive(light: a, dark: b)``, else None."""
+    match = re.match(r'(?:[A-Za-z_][\w.]*|\.[A-Za-z_]\w*)\s*\(', value)
+    if not match:
+        return None
+    end = matching(value, match.end() - 1)
+    if end is None or value[end:].strip():
+        return None
+    labels = {label: text.strip() for label, text, _ in split_args(value[match.end():end - 1]) if label}
+    for light, dark in _LIGHT_DARK_LABELS:
+        if set(labels) == {light, dark}:
+            return labels[light], labels[dark]
+    return None
+
+
+def _swift_rows(name, value, path, name_words, value_type, offset, notes):
+    """Rows for one Swift constant: one value, or a default and a dark value from a light/dark helper."""
+    parsed = _swift_value(value, path, name_words, value_type, notes)
+    if parsed:
+        kind, text, soft, alternatives = parsed
+        row = {'name': name, 'kind': kind, 'value': text, 'mode': 'default', 'offset': offset}
+        if soft:
+            row['soft'] = True
+        if alternatives:
+            row['alternatives'] = alternatives
+        return [row]
+    pair = _light_dark(value)
+    if pair:
+        rows = []
+        for mode, text in zip(('default', 'dark'), pair):
+            parsed = _swift_value(text, path, name_words, value_type or 'Color', notes)
+            if not parsed or parsed[0] == 'dimension':
+                rows = []
+                break
+            row = {'name': name, 'kind': parsed[0], 'value': parsed[1], 'mode': mode, 'offset': offset}
+            if parsed[3]:
+                row['alternatives'] = parsed[3]
+            rows.append(row)
+        if rows:
+            return rows
+        notes.add('Light/dark helpers whose two values are not colors or other indexed constants are not read')
+        return []
+    if re.match(r'(?:SwiftUI\.)?(?:Color|UIColor|NSColor)\s*\{|UIColor\s*\(\s*dynamicProvider', value):
+        notes.add('Dynamic colors written as closures (UIColor { traits in ... }, dynamicProvider) are not read')
+    return []
+
+
 def token_rows(clean, lang):
     """Reader rows (name, kind, value, mode, offset, soft) for the token declarations of one file.
 
     kind is color, dimension or alias. Soft aliases (``= otherConstant``) are dropped later
-    when they point at nothing indexed, since most constants are not tokens.
+    when they point at nothing indexed, since most constants are not tokens. Swift also reads
+    one-expression computed properties, light/dark helpers (``.adaptive(light:dark:)``,
+    ``Color(light:dark:)``) and token tables written as a ``switch``.
     """
     rows, notes = [], set()
     for item in declarations(clean, lang):
         name = '.'.join(item['path'] + [item['name']])
         value = item['value']
+        if lang == 'swift':
+            words = set(_words(*(item['path'] + [item['name']])))
+            rows.extend(_swift_rows(name, value, item['path'], words, item['type'], item['offset'], notes))
+            continue
         found = _call_at_start(value, lang)
         if found:
             rows.append({'name': name, 'kind': found[0], 'value': found[1], 'mode': 'default',
                          'offset': item['offset']})
             continue
-        if re.match(r'(?:SwiftUI\.)?(?:Color|UIColor|NSColor)\s*\{|UIColor\s*\(\s*dynamicProvider', value) or \
-                re.match(r'(?:Color|UIColor)\s*\(\s*light\s*:', value):
-            notes.add('Dynamic colors (UIColor { traits in ... }, Color(light:dark:) and similar helpers) are not read')
+        match = re.fullmatch(r'(' + NUMBER + r')\s*\.\s*(dp|sp)', value)
+        if match:
+            rows.append({'name': name, 'kind': 'dimension', 'value': '%g%s' % (float(match.group(1)), match.group(2)),
+                         'mode': 'default', 'offset': item['offset']})
             continue
-        if lang == 'kotlin':
-            match = re.fullmatch(r'(' + NUMBER + r')\s*\.\s*(dp|sp)', value)
-            if match:
-                rows.append({'name': name, 'kind': 'dimension', 'value': '%g%s' % (float(match.group(1)), match.group(2)),
-                             'mode': 'default', 'offset': item['offset']})
-                continue
-        else:
-            number = re.fullmatch(r'(-?' + NUMBER + r')', value)
-            numeric_type = item['type'] in (None, 'CGFloat', 'Double', 'Float', 'Int')
-            words = set(_words(*(item['path'] + [item['name']])))
-            if number and numeric_type and DIMENSION_WORDS & words:
-                if NON_UI_WORDS & words:
-                    notes.add('Numbers named like app logic (page, limit, count, batch, pixel ...) are not read '
-                              'as dimensions')
-                    continue
-                rows.append({'name': name, 'kind': 'dimension', 'value': '%gpt' % float(number.group(1)),
-                             'mode': 'default', 'offset': item['offset']})
-                continue
         if _IDENTIFIER_PATH.match(value) and value not in ('true', 'false', 'nil', 'null'):
             target = value if '.' in value or not item['path'] else '.'.join(item['path'] + [value])
             rows.append({'name': name, 'kind': 'alias', 'value': target, 'mode': 'default',
                          'offset': item['offset'], 'soft': True})
             if '.' not in value and item['path']:
                 rows[-1]['alternatives'] = [value]
+    if lang == 'swift':
+        for table in switch_tables(clean):
+            words = set(_words(*(table['path'] + [table['name'], table['type']])))
+            for case, value, offset in table['cases']:
+                found = _swift_rows('.'.join(table['path'] + [case]), value, table['path'], words, table['type'],
+                                    offset, notes)
+                for row in found:
+                    row.pop('soft', None)  # a switch table is a token table
+                rows.extend(found)
+            if table['skipped']:
+                notes.add('Switch cases that are not one value (default, several statements) are not read')
     if lang == 'kotlin':
         rows.extend(scheme_rows(clean))
     return rows, notes
@@ -495,6 +700,8 @@ def scheme_spans(clean):
 def definition_spans(clean, lang):
     """Spans of token definitions (type- or file-level constants, Material schemes) that conform skips."""
     spans = [(item['start'], item['end']) for item in declarations(clean, lang)]
+    if lang == 'swift':
+        spans.extend((table['start'], table['end']) for table in switch_tables(clean))
     if lang == 'kotlin':
         spans.extend(scheme_spans(clean))
     return spans
