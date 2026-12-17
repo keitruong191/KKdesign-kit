@@ -75,6 +75,37 @@ skipped too; use `$root` for the group's own token. Scanning an exported
 directory gives back the same tokens and modes. The DTCG spec recommends the
 `.tokens.json` extension; rename the file if your tool expects it.
 
+### Figma variables to DTCG
+
+`kkdesign_sources figma-to-dtcg --registry FILE --out DIR` converts Figma
+variables into a DTCG 2025.10 source: `tokens.json`, `tokens.resolver.json`
+and one `contexts/<modifier>-<context>.json` per mode. It reads the kit's own
+Figma variable data and registries whose tokens hold Figma snapshots in
+`data.records[].snapshot`, and never overwrites a file. The rules are fixed,
+so the same input always gives the same files:
+
+- The default mode of each collection is the base value. Every other mode of a
+  multi-mode collection becomes a context of a resolver modifier, holding only
+  the tokens whose value differs there. A collection with light/dark modes is
+  the modifier `theme`; others are named after the collection. Context names
+  drop a trailing "mode" (`Light mode` → `light`).
+- `VARIABLE_ALIAS` becomes `{path}`. An alias to a remote variable that has a
+  local copy of the same name points at the local one; the remote copy is
+  skipped.
+- An alias with an opacity has no DTCG form, so it becomes the resolved color
+  of that mode with `alpha`.
+- COLOR → `color` (sRGB components plus `hex`), FLOAT → `dimension` in `px`
+  (`fontWeight` with the `FONT_WEIGHT` scope, `number` with only `OPACITY`),
+  STRING with the `FONT_FAMILY` scope → `fontFamily`. Other strings and
+  booleans are skipped with a reason.
+- Names split on `/`; a trailing ` (...)` is dropped unless that would collide;
+  a token that is also a group moves to `$root`. The variable id, name and
+  collection stay in `$extensions.com.kkdesign.figma`.
+
+Declare the output directory as a local source to scan it. In any resolver
+source, a context token that only changes `$value` keeps the `$type` of the
+base token. `examples/figma-variables/` is a synthetic input with every case.
+
 Local source directories reject symlink path components and symlink source files. Paths cannot be absolute or traverse outside `base`. Git first resolves the selected ref to an immutable commit, then uses argument-vector `git show` reads from that exact commit with inherited `GIT_*` variables removed. It does not check out files or run source scripts/hooks. A Git source is still local and must remain under `base`.
 
 Example Git declaration (the repository must already exist under the config
