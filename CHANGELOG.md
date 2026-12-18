@@ -2,6 +2,9 @@
 
 ## 0.10.0 — Parallel agents for large reviews and prototypes
 
+Install commands use the release tags `v0.10.0-claude` and `v0.10.0-codex`;
+the commits are listed on the GitHub release.
+
 - **Two packaged agents.** The Claude Code plugin now ships
   `kkdesign-kit:kk-reviewer`, which reviews one flow, platform or lens and
   cannot edit files, and `kkdesign-kit:kk-designer`, which edits only the

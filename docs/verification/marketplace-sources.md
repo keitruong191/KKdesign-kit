@@ -1,5 +1,36 @@
 # Marketplace source verification
 
+## 0.10.0 — parallel agents, 2026-12-18
+
+Feature release for plan item 6.10 (PR #71: `kk-reviewer`, `kk-designer`,
+Codex agent templates, parallel agents guide); version bumped in PR #72. The
+authoritative record is the
+[`v0.10.0` GitHub release](https://github.com/keitruong191/KKdesign-kit/releases/tag/v0.10.0) and its three tags, created by
+the `Marketplace release tags` workflow; tags never move.
+
+Canonical build commit: `bd6f55875a4616ec34c178289b1eda72668e49fa` (tag
+`v0.10.0`). Both parentless generated snapshots were pushed as new refs.
+
+| Provider | Release tag | Review ref | Immutable distribution commit | Deterministic ZIP SHA-256 |
+| --- | --- | --- | --- | --- |
+| Codex | `v0.10.0-codex` | `review/codex-0.10.0` | `c9c2f20ae474a8b632f7fe142ab3b9319e534ef1` | `e3e354c06541b56896cc4aad3669d230435e4d5ee5c4790f2d3ebc4a3192490d` |
+| Claude Code | `v0.10.0-claude` | `review/claude-0.10.0` | `4404a763ae7379bc265efaec03d1d2854c721c1d` | `9307b67815927bd55741a1d232bc41ed35d62b806f46cbe80ddfe268bdaf382c` |
+
+Public provenance: [Codex](https://github.com/keitruong191/KKdesign-kit/blob/c9c2f20ae474a8b632f7fe142ab3b9319e534ef1/PROVENANCE.json),
+[Claude](https://github.com/keitruong191/KKdesign-kit/blob/4404a763ae7379bc265efaec03d1d2854c721c1d/PROVENANCE.json).
+
+| Check | Observed result |
+| --- | --- |
+| Determinism | The same builder reproduced the published `v0.9.3-claude` tree byte-for-byte from `b8dda8d` before building 0.10.0. |
+| Payload | 145 catalog/plugin files per provider plus provenance (140 in `0.9.3`); the 5 new files are `agents/kk-reviewer.md`, `agents/kk-designer.md`, `templates/codex-agents/kk_reviewer.toml`, `kk_designer.toml` and `references/parallel.md`. |
+| Tests | Full suite on the bump commit (same tree as `bd6f558`): 414 passed, 13 skipped; PR #72 CI 30/30 green. |
+| Claude Code 2.1.352 | Install from the snapshot: plugin `0.10.0`, user scope, enabled; the installed plugin has `agents/kk-reviewer.md` and `agents/kk-designer.md`. |
+| Codex CLI | Not run for this release: the snapshot layout matches `v0.9.3-codex` apart from the 5 new files. |
+| Release tags | Pending: install from `v0.10.0-claude` / `v0.10.0-codex` is checked after the workflow creates them. |
+
+Checks ran on Linux x86_64 in clean private profiles. 0.9.3 → 0.10.0 migration
+on a real profile stays pending until run and recorded here.
+
 ## 0.9.3 — drift that fits real apps, 2026-12-17
 
 Fix release for [issue #66](https://github.com/keitruong191/kkdesign-kit/issues/66)
