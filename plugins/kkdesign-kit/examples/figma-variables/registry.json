@@ -1,0 +1,1504 @@
+{
+ "kind": "source-registry",
+ "schemaVersion": "1.0.0",
+ "precedence": "later-source-wins",
+ "overrides": [],
+ "sources": [],
+ "assets": {
+  "tokens": [
+   {
+    "id": "VariableID:9:1",
+    "name": "Colors/Base/white",
+    "sourceId": "synthetic-figma-variables",
+    "data": {
+     "origin": "synthetic",
+     "records": [
+      {
+       "kind": "variable",
+       "provenance": {
+        "capturedAt": "2026-01-01T00:00:00Z",
+        "sourceFileKey": "SYNTHETICfileKey000000",
+        "verification": "synthetic"
+       },
+       "snapshot": {
+        "id": "VariableID:9:1",
+        "key": "synthetic0001",
+        "name": "Colors/Base/white",
+        "description": "",
+        "remote": false,
+        "resolvedType": "COLOR",
+        "scopes": [
+         "ALL_SCOPES"
+        ],
+        "valuesByMode": {
+         "1:0": {
+          "r": 1.0,
+          "g": 1.0,
+          "b": 1.0,
+          "a": 1
+         }
+        },
+        "variableCollectionId": "VariableCollectionId:1:100",
+        "resolvedValuesByMode": {
+         "1:0": {
+          "r": 1.0,
+          "g": 1.0,
+          "b": 1.0,
+          "a": 1
+         }
+        },
+        "codeSyntax": {},
+        "hiddenFromPublishing": false
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "VariableID:9:2",
+    "name": "Colors/Base/black",
+    "sourceId": "synthetic-figma-variables",
+    "data": {
+     "origin": "synthetic",
+     "records": [
+      {
+       "kind": "variable",
+       "provenance": {
+        "capturedAt": "2026-01-01T00:00:00Z",
+        "sourceFileKey": "SYNTHETICfileKey000000",
+        "verification": "synthetic"
+       },
+       "snapshot": {
+        "id": "VariableID:9:2",
+        "key": "synthetic0002",
+        "name": "Colors/Base/black",
+        "description": "",
+        "remote": false,
+        "resolvedType": "COLOR",
+        "scopes": [
+         "ALL_SCOPES"
+        ],
+        "valuesByMode": {
+         "1:0": {
+          "r": 0.0,
+          "g": 0.0,
+          "b": 0.0,
+          "a": 1
+         }
+        },
+        "variableCollectionId": "VariableCollectionId:1:100",
+        "resolvedValuesByMode": {
+         "1:0": {
+          "r": 0.0,
+          "g": 0.0,
+          "b": 0.0,
+          "a": 1
+         }
+        },
+        "codeSyntax": {},
+        "hiddenFromPublishing": false
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "VariableID:9:3",
+    "name": "Colors/Base/white",
+    "sourceId": "synthetic-figma-variables",
+    "data": {
+     "origin": "synthetic",
+     "records": [
+      {
+       "kind": "variable",
+       "provenance": {
+        "capturedAt": "2026-01-01T00:00:00Z",
+        "sourceFileKey": "SYNTHETICfileKey000000",
+        "verification": "synthetic"
+       },
+       "snapshot": {
+        "id": "VariableID:9:3",
+        "key": "synthetic0003",
+        "name": "Colors/Base/white",
+        "description": "",
+        "remote": true,
+        "resolvedType": "COLOR",
+        "scopes": [
+         "ALL_SCOPES"
+        ],
+        "valuesByMode": {
+         "1:0": {
+          "r": 1.0,
+          "g": 1.0,
+          "b": 1.0,
+          "a": 1
+         }
+        },
+        "variableCollectionId": "VariableCollectionId:1:100",
+        "resolvedValuesByMode": {
+         "1:0": {
+          "r": 1.0,
+          "g": 1.0,
+          "b": 1.0,
+          "a": 1
+         }
+        },
+        "codeSyntax": {},
+        "hiddenFromPublishing": false
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "VariableID:9:4",
+    "name": "Colors/Gray/50",
+    "sourceId": "synthetic-figma-variables",
+    "data": {
+     "origin": "synthetic",
+     "records": [
+      {
+       "kind": "variable",
+       "provenance": {
+        "capturedAt": "2026-01-01T00:00:00Z",
+        "sourceFileKey": "SYNTHETICfileKey000000",
+        "verification": "synthetic"
+       },
+       "snapshot": {
+        "id": "VariableID:9:4",
+        "key": "synthetic0004",
+        "name": "Colors/Gray/50",
+        "description": "",
+        "remote": false,
+        "resolvedType": "COLOR",
+        "scopes": [
+         "ALL_SCOPES"
+        ],
+        "valuesByMode": {
+         "1:0": {
+          "r": 0.9764705882352941,
+          "g": 0.9803921568627451,
+          "b": 0.984313725490196,
+          "a": 1
+         }
+        },
+        "variableCollectionId": "VariableCollectionId:1:100",
+        "resolvedValuesByMode": {
+         "1:0": {
+          "r": 0.9764705882352941,
+          "g": 0.9803921568627451,
+          "b": 0.984313725490196,
+          "a": 1
+         }
+        },
+        "codeSyntax": {},
+        "hiddenFromPublishing": false
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "VariableID:9:5",
+    "name": "Colors/Gray/500",
+    "sourceId": "synthetic-figma-variables",
+    "data": {
+     "origin": "synthetic",
+     "records": [
+      {
+       "kind": "variable",
+       "provenance": {
+        "capturedAt": "2026-01-01T00:00:00Z",
+        "sourceFileKey": "SYNTHETICfileKey000000",
+        "verification": "synthetic"
+       },
+       "snapshot": {
+        "id": "VariableID:9:5",
+        "key": "synthetic0005",
+        "name": "Colors/Gray/500",
+        "description": "",
+        "remote": false,
+        "resolvedType": "COLOR",
+        "scopes": [
+         "ALL_SCOPES"
+        ],
+        "valuesByMode": {
+         "1:0": {
+          "r": 0.4196078431372549,
+          "g": 0.4470588235294118,
+          "b": 0.5019607843137255,
+          "a": 1
+         }
+        },
+        "variableCollectionId": "VariableCollectionId:1:100",
+        "resolvedValuesByMode": {
+         "1:0": {
+          "r": 0.4196078431372549,
+          "g": 0.4470588235294118,
+          "b": 0.5019607843137255,
+          "a": 1
+         }
+        },
+        "codeSyntax": {},
+        "hiddenFromPublishing": false
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "VariableID:9:6",
+    "name": "Colors/Gray/900",
+    "sourceId": "synthetic-figma-variables",
+    "data": {
+     "origin": "synthetic",
+     "records": [
+      {
+       "kind": "variable",
+       "provenance": {
+        "capturedAt": "2026-01-01T00:00:00Z",
+        "sourceFileKey": "SYNTHETICfileKey000000",
+        "verification": "synthetic"
+       },
+       "snapshot": {
+        "id": "VariableID:9:6",
+        "key": "synthetic0006",
+        "name": "Colors/Gray/900",
+        "description": "",
+        "remote": false,
+        "resolvedType": "COLOR",
+        "scopes": [
+         "ALL_SCOPES"
+        ],
+        "valuesByMode": {
+         "1:0": {
+          "r": 0.06666666666666667,
+          "g": 0.09411764705882353,
+          "b": 0.15294117647058825,
+          "a": 1
+         }
+        },
+        "variableCollectionId": "VariableCollectionId:1:100",
+        "resolvedValuesByMode": {
+         "1:0": {
+          "r": 0.06666666666666667,
+          "g": 0.09411764705882353,
+          "b": 0.15294117647058825,
+          "a": 1
+         }
+        },
+        "codeSyntax": {},
+        "hiddenFromPublishing": false
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "VariableID:9:7",
+    "name": "Colors/Gray/950 (darkest)",
+    "sourceId": "synthetic-figma-variables",
+    "data": {
+     "origin": "synthetic",
+     "records": [
+      {
+       "kind": "variable",
+       "provenance": {
+        "capturedAt": "2026-01-01T00:00:00Z",
+        "sourceFileKey": "SYNTHETICfileKey000000",
+        "verification": "synthetic"
+       },
+       "snapshot": {
+        "id": "VariableID:9:7",
+        "key": "synthetic0007",
+        "name": "Colors/Gray/950 (darkest)",
+        "description": "",
+        "remote": false,
+        "resolvedType": "COLOR",
+        "scopes": [
+         "ALL_SCOPES"
+        ],
+        "valuesByMode": {
+         "1:0": {
+          "r": 0.011764705882352941,
+          "g": 0.027450980392156862,
+          "b": 0.07058823529411765,
+          "a": 1
+         }
+        },
+        "variableCollectionId": "VariableCollectionId:1:100",
+        "resolvedValuesByMode": {
+         "1:0": {
+          "r": 0.011764705882352941,
+          "g": 0.027450980392156862,
+          "b": 0.07058823529411765,
+          "a": 1
+         }
+        },
+        "codeSyntax": {},
+        "hiddenFromPublishing": false
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "VariableID:9:8",
+    "name": "Colors/Gray/950",
+    "sourceId": "synthetic-figma-variables",
+    "data": {
+     "origin": "synthetic",
+     "records": [
+      {
+       "kind": "variable",
+       "provenance": {
+        "capturedAt": "2026-01-01T00:00:00Z",
+        "sourceFileKey": "SYNTHETICfileKey000000",
+        "verification": "synthetic"
+       },
+       "snapshot": {
+        "id": "VariableID:9:8",
+        "key": "synthetic0008",
+        "name": "Colors/Gray/950",
+        "description": "",
+        "remote": false,
+        "resolvedType": "COLOR",
+        "scopes": [
+         "ALL_SCOPES"
+        ],
+        "valuesByMode": {
+         "1:0": {
+          "r": 0.01568627450980392,
+          "g": 0.027450980392156862,
+          "b": 0.058823529411764705,
+          "a": 1
+         }
+        },
+        "variableCollectionId": "VariableCollectionId:1:100",
+        "resolvedValuesByMode": {
+         "1:0": {
+          "r": 0.01568627450980392,
+          "g": 0.027450980392156862,
+          "b": 0.058823529411764705,
+          "a": 1
+         }
+        },
+        "codeSyntax": {},
+        "hiddenFromPublishing": false
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "VariableID:9:9",
+    "name": "Colors/Brand/500",
+    "sourceId": "synthetic-figma-variables",
+    "data": {
+     "origin": "synthetic",
+     "records": [
+      {
+       "kind": "variable",
+       "provenance": {
+        "capturedAt": "2026-01-01T00:00:00Z",
+        "sourceFileKey": "SYNTHETICfileKey000000",
+        "verification": "synthetic"
+       },
+       "snapshot": {
+        "id": "VariableID:9:9",
+        "key": "synthetic0009",
+        "name": "Colors/Brand/500",
+        "description": "",
+        "remote": false,
+        "resolvedType": "COLOR",
+        "scopes": [
+         "ALL_SCOPES"
+        ],
+        "valuesByMode": {
+         "1:0": {
+          "r": 0.23137254901960785,
+          "g": 0.5098039215686274,
+          "b": 0.9647058823529412,
+          "a": 1
+         }
+        },
+        "variableCollectionId": "VariableCollectionId:1:100",
+        "resolvedValuesByMode": {
+         "1:0": {
+          "r": 0.23137254901960785,
+          "g": 0.5098039215686274,
+          "b": 0.9647058823529412,
+          "a": 1
+         }
+        },
+        "codeSyntax": {},
+        "hiddenFromPublishing": false
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "VariableID:9:10",
+    "name": "Colors/Brand/600",
+    "sourceId": "synthetic-figma-variables",
+    "data": {
+     "origin": "synthetic",
+     "records": [
+      {
+       "kind": "variable",
+       "provenance": {
+        "capturedAt": "2026-01-01T00:00:00Z",
+        "sourceFileKey": "SYNTHETICfileKey000000",
+        "verification": "synthetic"
+       },
+       "snapshot": {
+        "id": "VariableID:9:10",
+        "key": "synthetic0010",
+        "name": "Colors/Brand/600",
+        "description": "",
+        "remote": false,
+        "resolvedType": "COLOR",
+        "scopes": [
+         "ALL_SCOPES"
+        ],
+        "valuesByMode": {
+         "1:0": {
+          "r": 0.1450980392156863,
+          "g": 0.38823529411764707,
+          "b": 0.9215686274509803,
+          "a": 1
+         }
+        },
+        "variableCollectionId": "VariableCollectionId:1:100",
+        "resolvedValuesByMode": {
+         "1:0": {
+          "r": 0.1450980392156863,
+          "g": 0.38823529411764707,
+          "b": 0.9215686274509803,
+          "a": 1
+         }
+        },
+        "codeSyntax": {},
+        "hiddenFromPublishing": false
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "VariableID:9:11",
+    "name": "Colors/Brand",
+    "sourceId": "synthetic-figma-variables",
+    "data": {
+     "origin": "synthetic",
+     "records": [
+      {
+       "kind": "variable",
+       "provenance": {
+        "capturedAt": "2026-01-01T00:00:00Z",
+        "sourceFileKey": "SYNTHETICfileKey000000",
+        "verification": "synthetic"
+       },
+       "snapshot": {
+        "id": "VariableID:9:11",
+        "key": "synthetic0011",
+        "name": "Colors/Brand",
+        "description": "",
+        "remote": false,
+        "resolvedType": "COLOR",
+        "scopes": [
+         "ALL_SCOPES"
+        ],
+        "valuesByMode": {
+         "1:0": {
+          "r": 0.23137254901960785,
+          "g": 0.5098039215686274,
+          "b": 0.9647058823529412,
+          "a": 1
+         }
+        },
+        "variableCollectionId": "VariableCollectionId:1:100",
+        "resolvedValuesByMode": {
+         "1:0": {
+          "r": 0.23137254901960785,
+          "g": 0.5098039215686274,
+          "b": 0.9647058823529412,
+          "a": 1
+         }
+        },
+        "codeSyntax": {},
+        "hiddenFromPublishing": false
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "VariableID:9:12",
+    "name": "Spacing/spacing-xs (4px)",
+    "sourceId": "synthetic-figma-variables",
+    "data": {
+     "origin": "synthetic",
+     "records": [
+      {
+       "kind": "variable",
+       "provenance": {
+        "capturedAt": "2026-01-01T00:00:00Z",
+        "sourceFileKey": "SYNTHETICfileKey000000",
+        "verification": "synthetic"
+       },
+       "snapshot": {
+        "id": "VariableID:9:12",
+        "key": "synthetic0012",
+        "name": "Spacing/spacing-xs (4px)",
+        "description": "",
+        "remote": false,
+        "resolvedType": "FLOAT",
+        "scopes": [
+         "GAP"
+        ],
+        "valuesByMode": {
+         "1:0": 4
+        },
+        "variableCollectionId": "VariableCollectionId:1:100",
+        "resolvedValuesByMode": {
+         "1:0": 4
+        },
+        "codeSyntax": {},
+        "hiddenFromPublishing": false
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "VariableID:9:13",
+    "name": "Spacing/spacing-md (8px)",
+    "sourceId": "synthetic-figma-variables",
+    "data": {
+     "origin": "synthetic",
+     "records": [
+      {
+       "kind": "variable",
+       "provenance": {
+        "capturedAt": "2026-01-01T00:00:00Z",
+        "sourceFileKey": "SYNTHETICfileKey000000",
+        "verification": "synthetic"
+       },
+       "snapshot": {
+        "id": "VariableID:9:13",
+        "key": "synthetic0013",
+        "name": "Spacing/spacing-md (8px)",
+        "description": "",
+        "remote": false,
+        "resolvedType": "FLOAT",
+        "scopes": [
+         "GAP"
+        ],
+        "valuesByMode": {
+         "1:0": 8
+        },
+        "variableCollectionId": "VariableCollectionId:1:100",
+        "resolvedValuesByMode": {
+         "1:0": 8
+        },
+        "codeSyntax": {},
+        "hiddenFromPublishing": false
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "VariableID:9:14",
+    "name": "Radius/radius-sm",
+    "sourceId": "synthetic-figma-variables",
+    "data": {
+     "origin": "synthetic",
+     "records": [
+      {
+       "kind": "variable",
+       "provenance": {
+        "capturedAt": "2026-01-01T00:00:00Z",
+        "sourceFileKey": "SYNTHETICfileKey000000",
+        "verification": "synthetic"
+       },
+       "snapshot": {
+        "id": "VariableID:9:14",
+        "key": "synthetic0014",
+        "name": "Radius/radius-sm",
+        "description": "",
+        "remote": false,
+        "resolvedType": "FLOAT",
+        "scopes": [
+         "CORNER_RADIUS"
+        ],
+        "valuesByMode": {
+         "1:0": 4
+        },
+        "variableCollectionId": "VariableCollectionId:1:100",
+        "resolvedValuesByMode": {
+         "1:0": 4
+        },
+        "codeSyntax": {},
+        "hiddenFromPublishing": false
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "VariableID:9:15",
+    "name": "Font weight/regular",
+    "sourceId": "synthetic-figma-variables",
+    "data": {
+     "origin": "synthetic",
+     "records": [
+      {
+       "kind": "variable",
+       "provenance": {
+        "capturedAt": "2026-01-01T00:00:00Z",
+        "sourceFileKey": "SYNTHETICfileKey000000",
+        "verification": "synthetic"
+       },
+       "snapshot": {
+        "id": "VariableID:9:15",
+        "key": "synthetic0015",
+        "name": "Font weight/regular",
+        "description": "",
+        "remote": false,
+        "resolvedType": "FLOAT",
+        "scopes": [
+         "FONT_WEIGHT"
+        ],
+        "valuesByMode": {
+         "1:0": 400
+        },
+        "variableCollectionId": "VariableCollectionId:1:100",
+        "resolvedValuesByMode": {
+         "1:0": 400
+        },
+        "codeSyntax": {},
+        "hiddenFromPublishing": false
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "VariableID:9:16",
+    "name": "Font weight/semibold",
+    "sourceId": "synthetic-figma-variables",
+    "data": {
+     "origin": "synthetic",
+     "records": [
+      {
+       "kind": "variable",
+       "provenance": {
+        "capturedAt": "2026-01-01T00:00:00Z",
+        "sourceFileKey": "SYNTHETICfileKey000000",
+        "verification": "synthetic"
+       },
+       "snapshot": {
+        "id": "VariableID:9:16",
+        "key": "synthetic0016",
+        "name": "Font weight/semibold",
+        "description": "",
+        "remote": false,
+        "resolvedType": "FLOAT",
+        "scopes": [
+         "FONT_WEIGHT"
+        ],
+        "valuesByMode": {
+         "1:0": 600
+        },
+        "variableCollectionId": "VariableCollectionId:1:100",
+        "resolvedValuesByMode": {
+         "1:0": 600
+        },
+        "codeSyntax": {},
+        "hiddenFromPublishing": false
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "VariableID:9:17",
+    "name": "Font family/font-family-body",
+    "sourceId": "synthetic-figma-variables",
+    "data": {
+     "origin": "synthetic",
+     "records": [
+      {
+       "kind": "variable",
+       "provenance": {
+        "capturedAt": "2026-01-01T00:00:00Z",
+        "sourceFileKey": "SYNTHETICfileKey000000",
+        "verification": "synthetic"
+       },
+       "snapshot": {
+        "id": "VariableID:9:17",
+        "key": "synthetic0017",
+        "name": "Font family/font-family-body",
+        "description": "",
+        "remote": false,
+        "resolvedType": "STRING",
+        "scopes": [
+         "FONT_FAMILY"
+        ],
+        "valuesByMode": {
+         "1:0": "Inter"
+        },
+        "variableCollectionId": "VariableCollectionId:1:100",
+        "resolvedValuesByMode": {
+         "1:0": "Inter"
+        },
+        "codeSyntax": {},
+        "hiddenFromPublishing": false
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "VariableID:9:18",
+    "name": "Meta/build-label",
+    "sourceId": "synthetic-figma-variables",
+    "data": {
+     "origin": "synthetic",
+     "records": [
+      {
+       "kind": "variable",
+       "provenance": {
+        "capturedAt": "2026-01-01T00:00:00Z",
+        "sourceFileKey": "SYNTHETICfileKey000000",
+        "verification": "synthetic"
+       },
+       "snapshot": {
+        "id": "VariableID:9:18",
+        "key": "synthetic0018",
+        "name": "Meta/build-label",
+        "description": "",
+        "remote": false,
+        "resolvedType": "STRING",
+        "scopes": [
+         "TEXT_CONTENT"
+        ],
+        "valuesByMode": {
+         "1:0": "v1.0 sample"
+        },
+        "variableCollectionId": "VariableCollectionId:1:100",
+        "resolvedValuesByMode": {
+         "1:0": "v1.0 sample"
+        },
+        "codeSyntax": {},
+        "hiddenFromPublishing": false
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "VariableID:9:19",
+    "name": "Colors/Background/bg-primary",
+    "sourceId": "synthetic-figma-variables",
+    "data": {
+     "origin": "synthetic",
+     "records": [
+      {
+       "kind": "variable",
+       "provenance": {
+        "capturedAt": "2026-01-01T00:00:00Z",
+        "sourceFileKey": "SYNTHETICfileKey000000",
+        "verification": "synthetic"
+       },
+       "snapshot": {
+        "id": "VariableID:9:19",
+        "key": "synthetic0019",
+        "name": "Colors/Background/bg-primary",
+        "description": "",
+        "remote": false,
+        "resolvedType": "COLOR",
+        "scopes": [
+         "ALL_SCOPES"
+        ],
+        "valuesByMode": {
+         "2:0": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:9:1"
+         },
+         "2:1": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:9:7"
+         }
+        },
+        "variableCollectionId": "VariableCollectionId:1:200",
+        "resolvedValuesByMode": {
+         "2:0": {
+          "r": 1.0,
+          "g": 1.0,
+          "b": 1.0,
+          "a": 1
+         },
+         "2:1": {
+          "r": 0.011764705882352941,
+          "g": 0.027450980392156862,
+          "b": 0.07058823529411765,
+          "a": 1
+         }
+        },
+        "codeSyntax": {},
+        "hiddenFromPublishing": false
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "VariableID:9:20",
+    "name": "Colors/Background/bg-secondary",
+    "sourceId": "synthetic-figma-variables",
+    "data": {
+     "origin": "synthetic",
+     "records": [
+      {
+       "kind": "variable",
+       "provenance": {
+        "capturedAt": "2026-01-01T00:00:00Z",
+        "sourceFileKey": "SYNTHETICfileKey000000",
+        "verification": "synthetic"
+       },
+       "snapshot": {
+        "id": "VariableID:9:20",
+        "key": "synthetic0020",
+        "name": "Colors/Background/bg-secondary",
+        "description": "",
+        "remote": false,
+        "resolvedType": "COLOR",
+        "scopes": [
+         "ALL_SCOPES"
+        ],
+        "valuesByMode": {
+         "2:0": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:9:4"
+         },
+         "2:1": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:9:6"
+         }
+        },
+        "variableCollectionId": "VariableCollectionId:1:200",
+        "resolvedValuesByMode": {
+         "2:0": {
+          "r": 0.9764705882352941,
+          "g": 0.9803921568627451,
+          "b": 0.984313725490196,
+          "a": 1
+         },
+         "2:1": {
+          "r": 0.06666666666666667,
+          "g": 0.09411764705882353,
+          "b": 0.15294117647058825,
+          "a": 1
+         }
+        },
+        "codeSyntax": {},
+        "hiddenFromPublishing": false
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "VariableID:9:21",
+    "name": "Colors/Text/text-primary",
+    "sourceId": "synthetic-figma-variables",
+    "data": {
+     "origin": "synthetic",
+     "records": [
+      {
+       "kind": "variable",
+       "provenance": {
+        "capturedAt": "2026-01-01T00:00:00Z",
+        "sourceFileKey": "SYNTHETICfileKey000000",
+        "verification": "synthetic"
+       },
+       "snapshot": {
+        "id": "VariableID:9:21",
+        "key": "synthetic0021",
+        "name": "Colors/Text/text-primary",
+        "description": "",
+        "remote": false,
+        "resolvedType": "COLOR",
+        "scopes": [
+         "ALL_SCOPES"
+        ],
+        "valuesByMode": {
+         "2:0": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:9:6"
+         },
+         "2:1": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:9:1"
+         }
+        },
+        "variableCollectionId": "VariableCollectionId:1:200",
+        "resolvedValuesByMode": {
+         "2:0": {
+          "r": 0.06666666666666667,
+          "g": 0.09411764705882353,
+          "b": 0.15294117647058825,
+          "a": 1
+         },
+         "2:1": {
+          "r": 1.0,
+          "g": 1.0,
+          "b": 1.0,
+          "a": 1
+         }
+        },
+        "codeSyntax": {},
+        "hiddenFromPublishing": false
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "VariableID:9:22",
+    "name": "Colors/Text/text-tertiary",
+    "sourceId": "synthetic-figma-variables",
+    "data": {
+     "origin": "synthetic",
+     "records": [
+      {
+       "kind": "variable",
+       "provenance": {
+        "capturedAt": "2026-01-01T00:00:00Z",
+        "sourceFileKey": "SYNTHETICfileKey000000",
+        "verification": "synthetic"
+       },
+       "snapshot": {
+        "id": "VariableID:9:22",
+        "key": "synthetic0022",
+        "name": "Colors/Text/text-tertiary",
+        "description": "",
+        "remote": false,
+        "resolvedType": "COLOR",
+        "scopes": [
+         "ALL_SCOPES"
+        ],
+        "valuesByMode": {
+         "2:0": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:9:5"
+         },
+         "2:1": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:9:5"
+         }
+        },
+        "variableCollectionId": "VariableCollectionId:1:200",
+        "resolvedValuesByMode": {
+         "2:0": {
+          "r": 0.4196078431372549,
+          "g": 0.4470588235294118,
+          "b": 0.5019607843137255,
+          "a": 1
+         },
+         "2:1": {
+          "r": 0.4196078431372549,
+          "g": 0.4470588235294118,
+          "b": 0.5019607843137255,
+          "a": 1
+         }
+        },
+        "codeSyntax": {},
+        "hiddenFromPublishing": false
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "VariableID:9:23",
+    "name": "Colors/Foreground/fg-brand",
+    "sourceId": "synthetic-figma-variables",
+    "data": {
+     "origin": "synthetic",
+     "records": [
+      {
+       "kind": "variable",
+       "provenance": {
+        "capturedAt": "2026-01-01T00:00:00Z",
+        "sourceFileKey": "SYNTHETICfileKey000000",
+        "verification": "synthetic"
+       },
+       "snapshot": {
+        "id": "VariableID:9:23",
+        "key": "synthetic0023",
+        "name": "Colors/Foreground/fg-brand",
+        "description": "",
+        "remote": false,
+        "resolvedType": "COLOR",
+        "scopes": [
+         "ALL_SCOPES"
+        ],
+        "valuesByMode": {
+         "2:0": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:9:10"
+         },
+         "2:1": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:9:9"
+         }
+        },
+        "variableCollectionId": "VariableCollectionId:1:200",
+        "resolvedValuesByMode": {
+         "2:0": {
+          "r": 0.1450980392156863,
+          "g": 0.38823529411764707,
+          "b": 0.9215686274509803,
+          "a": 1
+         },
+         "2:1": {
+          "r": 0.23137254901960785,
+          "g": 0.5098039215686274,
+          "b": 0.9647058823529412,
+          "a": 1
+         }
+        },
+        "codeSyntax": {},
+        "hiddenFromPublishing": false
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "VariableID:9:24",
+    "name": "Colors/Background/bg-overlay",
+    "sourceId": "synthetic-figma-variables",
+    "data": {
+     "origin": "synthetic",
+     "records": [
+      {
+       "kind": "variable",
+       "provenance": {
+        "capturedAt": "2026-01-01T00:00:00Z",
+        "sourceFileKey": "SYNTHETICfileKey000000",
+        "verification": "synthetic"
+       },
+       "snapshot": {
+        "id": "VariableID:9:24",
+        "key": "synthetic0024",
+        "name": "Colors/Background/bg-overlay",
+        "description": "Scrim behind modals",
+        "remote": false,
+        "resolvedType": "COLOR",
+        "scopes": [
+         "ALL_SCOPES"
+        ],
+        "valuesByMode": {
+         "2:0": {
+          "color": {
+           "type": "VARIABLE_ALIAS",
+           "id": "VariableID:9:7"
+          },
+          "opacity": 80
+         },
+         "2:1": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:9:1"
+         }
+        },
+        "variableCollectionId": "VariableCollectionId:1:200",
+        "resolvedValuesByMode": {
+         "2:0": {
+          "r": 0.011764705882352941,
+          "g": 0.027450980392156862,
+          "b": 0.07058823529411765,
+          "a": 0.8
+         },
+         "2:1": {
+          "r": 1.0,
+          "g": 1.0,
+          "b": 1.0,
+          "a": 1
+         }
+        },
+        "codeSyntax": {},
+        "hiddenFromPublishing": false
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "VariableID:9:25",
+    "name": "Colors/Border/border-primary",
+    "sourceId": "synthetic-figma-variables",
+    "data": {
+     "origin": "synthetic",
+     "records": [
+      {
+       "kind": "variable",
+       "provenance": {
+        "capturedAt": "2026-01-01T00:00:00Z",
+        "sourceFileKey": "SYNTHETICfileKey000000",
+        "verification": "synthetic"
+       },
+       "snapshot": {
+        "id": "VariableID:9:25",
+        "key": "synthetic0025",
+        "name": "Colors/Border/border-primary",
+        "description": "",
+        "remote": false,
+        "resolvedType": "COLOR",
+        "scopes": [
+         "ALL_SCOPES"
+        ],
+        "valuesByMode": {
+         "2:0": {
+          "r": 0.8980392156862745,
+          "g": 0.9058823529411765,
+          "b": 0.9215686274509803,
+          "a": 1
+         },
+         "2:1": {
+          "r": 0.21568627450980393,
+          "g": 0.2549019607843137,
+          "b": 0.3176470588235294,
+          "a": 1
+         }
+        },
+        "variableCollectionId": "VariableCollectionId:1:200",
+        "resolvedValuesByMode": {
+         "2:0": {
+          "r": 0.8980392156862745,
+          "g": 0.9058823529411765,
+          "b": 0.9215686274509803,
+          "a": 1
+         },
+         "2:1": {
+          "r": 0.21568627450980393,
+          "g": 0.2549019607843137,
+          "b": 0.3176470588235294,
+          "a": 1
+         }
+        },
+        "codeSyntax": {},
+        "hiddenFromPublishing": false
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "VariableID:9:26",
+    "name": "Typography/font-family-display",
+    "sourceId": "synthetic-figma-variables",
+    "data": {
+     "origin": "synthetic",
+     "records": [
+      {
+       "kind": "variable",
+       "provenance": {
+        "capturedAt": "2026-01-01T00:00:00Z",
+        "sourceFileKey": "SYNTHETICfileKey000000",
+        "verification": "synthetic"
+       },
+       "snapshot": {
+        "id": "VariableID:9:26",
+        "key": "synthetic0026",
+        "name": "Typography/font-family-display",
+        "description": "",
+        "remote": false,
+        "resolvedType": "STRING",
+        "scopes": [
+         "FONT_FAMILY"
+        ],
+        "valuesByMode": {
+         "3:0": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:9:17"
+         },
+         "3:1": "SF Pro"
+        },
+        "variableCollectionId": "VariableCollectionId:1:300",
+        "resolvedValuesByMode": {
+         "3:0": "Inter",
+         "3:1": "SF Pro"
+        },
+        "codeSyntax": {},
+        "hiddenFromPublishing": false
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "VariableID:9:27",
+    "name": "Typography/gap-paragraph",
+    "sourceId": "synthetic-figma-variables",
+    "data": {
+     "origin": "synthetic",
+     "records": [
+      {
+       "kind": "variable",
+       "provenance": {
+        "capturedAt": "2026-01-01T00:00:00Z",
+        "sourceFileKey": "SYNTHETICfileKey000000",
+        "verification": "synthetic"
+       },
+       "snapshot": {
+        "id": "VariableID:9:27",
+        "key": "synthetic0027",
+        "name": "Typography/gap-paragraph",
+        "description": "",
+        "remote": false,
+        "resolvedType": "FLOAT",
+        "scopes": [
+         "GAP"
+        ],
+        "valuesByMode": {
+         "3:0": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:9:13"
+         },
+         "3:1": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:9:12"
+         }
+        },
+        "variableCollectionId": "VariableCollectionId:1:300",
+        "resolvedValuesByMode": {
+         "3:0": 8,
+         "3:1": 4
+        },
+        "codeSyntax": {},
+        "hiddenFromPublishing": false
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "modes": [
+   {
+    "id": "VariableCollectionId:1:100/1:0",
+    "name": "Style",
+    "sourceId": "synthetic-figma-modes",
+    "data": {
+     "origin": "synthetic",
+     "records": [
+      {
+       "kind": "collection-mode",
+       "provenance": {
+        "capturedAt": "2026-01-01T00:00:00Z",
+        "sourceFileKey": "SYNTHETICfileKey000000",
+        "verification": "synthetic"
+       },
+       "snapshot": {
+        "id": "VariableCollectionId:1:100/1:0",
+        "name": "Style",
+        "mode": {
+         "modeId": "1:0",
+         "name": "Style"
+        },
+        "collection": {
+         "id": "VariableCollectionId:1:100",
+         "name": "_Primitives",
+         "defaultModeId": "1:0",
+         "modes": [
+          {
+           "modeId": "1:0",
+           "name": "Style"
+          }
+         ],
+         "variableCount": 18
+        }
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "VariableCollectionId:1:200/2:0",
+    "name": "Light mode",
+    "sourceId": "synthetic-figma-modes",
+    "data": {
+     "origin": "synthetic",
+     "records": [
+      {
+       "kind": "collection-mode",
+       "provenance": {
+        "capturedAt": "2026-01-01T00:00:00Z",
+        "sourceFileKey": "SYNTHETICfileKey000000",
+        "verification": "synthetic"
+       },
+       "snapshot": {
+        "id": "VariableCollectionId:1:200/2:0",
+        "name": "Light mode",
+        "mode": {
+         "modeId": "2:0",
+         "name": "Light mode"
+        },
+        "collection": {
+         "id": "VariableCollectionId:1:200",
+         "name": "Color modes",
+         "defaultModeId": "2:0",
+         "modes": [
+          {
+           "modeId": "2:0",
+           "name": "Light mode"
+          },
+          {
+           "modeId": "2:1",
+           "name": "Dark mode"
+          }
+         ],
+         "variableCount": 7
+        }
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "VariableCollectionId:1:200/2:1",
+    "name": "Dark mode",
+    "sourceId": "synthetic-figma-modes",
+    "data": {
+     "origin": "synthetic",
+     "records": [
+      {
+       "kind": "collection-mode",
+       "provenance": {
+        "capturedAt": "2026-01-01T00:00:00Z",
+        "sourceFileKey": "SYNTHETICfileKey000000",
+        "verification": "synthetic"
+       },
+       "snapshot": {
+        "id": "VariableCollectionId:1:200/2:1",
+        "name": "Dark mode",
+        "mode": {
+         "modeId": "2:1",
+         "name": "Dark mode"
+        },
+        "collection": {
+         "id": "VariableCollectionId:1:200",
+         "name": "Color modes",
+         "defaultModeId": "2:0",
+         "modes": [
+          {
+           "modeId": "2:0",
+           "name": "Light mode"
+          },
+          {
+           "modeId": "2:1",
+           "name": "Dark mode"
+          }
+         ],
+         "variableCount": 7
+        }
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "VariableCollectionId:1:300/3:0",
+    "name": "Inter",
+    "sourceId": "synthetic-figma-modes",
+    "data": {
+     "origin": "synthetic",
+     "records": [
+      {
+       "kind": "collection-mode",
+       "provenance": {
+        "capturedAt": "2026-01-01T00:00:00Z",
+        "sourceFileKey": "SYNTHETICfileKey000000",
+        "verification": "synthetic"
+       },
+       "snapshot": {
+        "id": "VariableCollectionId:1:300/3:0",
+        "name": "Inter",
+        "mode": {
+         "modeId": "3:0",
+         "name": "Inter"
+        },
+        "collection": {
+         "id": "VariableCollectionId:1:300",
+         "name": "Typography",
+         "defaultModeId": "3:0",
+         "modes": [
+          {
+           "modeId": "3:0",
+           "name": "Inter"
+          },
+          {
+           "modeId": "3:1",
+           "name": "SF Pro"
+          }
+         ],
+         "variableCount": 2
+        }
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "VariableCollectionId:1:300/3:1",
+    "name": "SF Pro",
+    "sourceId": "synthetic-figma-modes",
+    "data": {
+     "origin": "synthetic",
+     "records": [
+      {
+       "kind": "collection-mode",
+       "provenance": {
+        "capturedAt": "2026-01-01T00:00:00Z",
+        "sourceFileKey": "SYNTHETICfileKey000000",
+        "verification": "synthetic"
+       },
+       "snapshot": {
+        "id": "VariableCollectionId:1:300/3:1",
+        "name": "SF Pro",
+        "mode": {
+         "modeId": "3:1",
+         "name": "SF Pro"
+        },
+        "collection": {
+         "id": "VariableCollectionId:1:300",
+         "name": "Typography",
+         "defaultModeId": "3:0",
+         "modes": [
+          {
+           "modeId": "3:0",
+           "name": "Inter"
+          },
+          {
+           "modeId": "3:1",
+           "name": "SF Pro"
+          }
+         ],
+         "variableCount": 2
+        }
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "styles": [],
+  "components": [],
+  "variants": []
+ }
+}

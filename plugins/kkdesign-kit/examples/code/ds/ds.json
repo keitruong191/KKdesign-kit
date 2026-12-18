@@ -1,0 +1,24 @@
+{
+  "schemaVersion": "1.0.0",
+  "tokens": [
+    {"id": "color.brand.primary", "name": "Brand primary", "data": {"$type": "color", "$value": "#2457A6"}},
+    {"id": "color.text.primary", "name": "Text primary", "data": {"$type": "color", "$value": "#1A1A1A"}},
+    {"id": "color.surface", "name": "Surface", "data": {"$type": "color", "$value": "#FFFFFF"}},
+    {"id": "color.danger", "name": "Danger", "data": {"$type": "color", "$value": "#D92D20"}},
+    {"id": "color.info", "name": "Info", "data": {"$type": "color", "$value": "#0B6BCB"}},
+    {"id": "color.legacy.accent", "name": "Legacy accent", "data": {"$type": "color", "$value": "#FF8800"}},
+    {"id": "space.2", "name": "Space 2", "data": {"$type": "dimension", "$value": {"value": 8, "unit": "px"}}},
+    {"id": "space.4", "name": "Space 4", "data": {"$type": "dimension", "$value": {"value": 16, "unit": "px"}}},
+    {"id": "radius.md", "name": "Radius md", "data": {"$type": "dimension", "$value": {"value": 8, "unit": "px"}}}
+  ],
+  "components": [
+    {"id": "button.primary", "name": "Primary Button", "data": {"kind": "button", "synthetic": true}},
+    {"id": "text.field", "name": "Text Field", "data": {"kind": "input", "synthetic": true}}
+  ],
+  "modes": [
+    {"id": "theme/dark", "name": "dark", "data": {"modifier": "theme", "context": "dark", "default": false, "tokens": {
+      "color.brand.primary": {"$type": "color", "$value": "#5B8DEF"},
+      "color.surface": {"$type": "color", "$value": "#111111"}
+    }}}
+  ]
+}

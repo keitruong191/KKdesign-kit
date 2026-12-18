@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Synthetic Android colors with deliberate drift. -->
+<resources>
+    <color name="brand_primary">#FF2457A6</color>
+    <color name="text_primary">#1A1A1A</color>
+    <color name="warning_orange">#F79009</color>
+    <color name="link">@color/brand_primary</color>
+</resources>
