@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — Parallel agents for large reviews and prototypes
+## 0.10.0 — Parallel agents for large reviews and prototypes
 
 - **Two packaged agents.** The Claude Code plugin now ships
   `kkdesign-kit:kk-reviewer`, which reviews one flow, platform or lens and
