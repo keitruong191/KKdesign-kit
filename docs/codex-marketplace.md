@@ -20,22 +20,22 @@ Linux acquisition is implemented; [native Linux acceptance](verification/linux-r
 
 ## Fresh installation
 
-Version `0.9.3`, the current release, is available from the persistent
+Version `0.10.0`, the current release, is available from the persistent
 Git source below. It is published by the author, not through an official
 directory listing. Git and GitHub HTTPS access
 are required. For isolated testing use a clean HOME, USERPROFILE and CODEX_HOME;
 these commands otherwise affect the current native profile.
 
-The `--ref` value is the release tag `v0.9.3-codex`, which never moves. It
+The `--ref` value is the release tag `v0.10.0-codex`, which never moves. It
 points at the Codex distribution commit
-`0567e083d6282d9094ac1f4d8997016ece9c9403`, listed on the
-[`v0.9.3` GitHub release](https://github.com/keitruong191/KKdesign-kit/releases/tag/v0.9.3). Do not substitute the mutable
+`c9c2f20ae474a8b632f7fe142ab3b9319e534ef1`, listed on the
+[`v0.10.0` GitHub release](https://github.com/keitruong191/KKdesign-kit/releases/tag/v0.10.0). Do not substitute the mutable
 review branch or another snapshot. Stop if the tag does not exist. Keep registration and install in one fail-fast
 chain: if marketplace registration fails, do not run a separate plugin install;
-the previously registered source may still point at an older version such as 0.9.2.
+the previously registered source may still point at an older version such as 0.9.3.
 
 ```sh
-codex plugin marketplace add https://github.com/keitruong191/KKdesign-kit.git --ref v0.9.3-codex &&
+codex plugin marketplace add https://github.com/keitruong191/KKdesign-kit.git --ref v0.10.0-codex &&
 codex plugin add kkdesign-kit@kkdesign-kit-codex &&
 codex plugin list --json
 ```
@@ -51,14 +51,14 @@ Identify the installed plugin, its marketplace, and the registered source/ref
 before changing anything. Do not remove an entry unless it is the intended
 source and scope; retain other plugin declarations and marketplace sources.
 
-A same-source refresh keeps the registered ref. It cannot move an immutable 0.9.2
-pin to the 0.9.3 tag. After confirming this profile owns the intended plugin
+A same-source refresh keeps the registered ref. It cannot move an immutable 0.9.3
+pin to the 0.10.0 tag. After confirming this profile owns the intended plugin
 and marketplace, remove the plugin first, then replace its source:
 
 ```sh
 codex plugin remove kkdesign-kit@kkdesign-kit-codex &&
 codex plugin marketplace remove kkdesign-kit-codex &&
-codex plugin marketplace add https://github.com/keitruong191/KKdesign-kit.git --ref v0.9.3-codex &&
+codex plugin marketplace add https://github.com/keitruong191/KKdesign-kit.git --ref v0.10.0-codex &&
 codex plugin add kkdesign-kit@kkdesign-kit-codex &&
 codex plugin list --json
 ```
@@ -72,7 +72,7 @@ registration instead (the chain above would fail at its first `remove`):
 ```sh
 codex plugin remove kkdesign-kit@kkdesign-kit-marketplace &&
 codex plugin marketplace remove kkdesign-kit-marketplace &&
-codex plugin marketplace add https://github.com/keitruong191/KKdesign-kit.git --ref v0.9.3-codex &&
+codex plugin marketplace add https://github.com/keitruong191/KKdesign-kit.git --ref v0.10.0-codex &&
 codex plugin add kkdesign-kit@kkdesign-kit-codex &&
 codex plugin list --json
 ```
@@ -86,7 +86,7 @@ codex plugin remove kkdesign-kit@kkdesign-kit-marketplace &&
 codex plugin remove kkdesign-kit@kkdesign-kit-codex &&
 codex plugin marketplace remove kkdesign-kit-marketplace &&
 codex plugin marketplace remove kkdesign-kit-codex &&
-codex plugin marketplace add https://github.com/keitruong191/KKdesign-kit.git --ref v0.9.3-codex &&
+codex plugin marketplace add https://github.com/keitruong191/KKdesign-kit.git --ref v0.10.0-codex &&
 codex plugin add kkdesign-kit@kkdesign-kit-codex &&
 codex plugin list --json
 ```
@@ -94,7 +94,7 @@ codex plugin list --json
 If there is no existing plugin/registration, use the fresh-install path above
 instead. If add reports `already added from a different source`, stop: the old
 source remains registered. Never run plugin add independently after that failure.
-The final installed path must end in `kkdesign-kit/0.9.3`. Project data and
+The final installed path must end in `kkdesign-kit/0.10.0`. Project data and
 private runtimes are separate; do not delete them or provider caches manually.
 
 The immutable review source is for the Codex CLI native lifecycle. Snapshot
@@ -134,7 +134,7 @@ codex plugin marketplace remove kkdesign-kit-codex
 Project design data, lessons, task history and private user runtime/state have
 separate ownership. No uninstall hook deletes them. Native same-source refresh
 uses the registered marketplace's current snapshot and installs its current
-plugin version; source migration to the immutable 0.9.3 tag is a separate flow
+plugin version; source migration to the immutable 0.10.0 tag is a separate flow
 described above. The host controls plugin files and enable/disable settings.
 After updates, open the new session and choose Setup to verify compatibility.
 Unchanged requirements and runtime contracts reuse a verified cache; changes

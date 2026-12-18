@@ -8,8 +8,8 @@ permission to release, tag, submit a listing or merge main.
 ## Publication observation
 
 WWA-11 established historical `0.5.0a1` review availability. Current
-`0.9.3` uses the release tags in [source provenance](../marketplace-sources.md).
-Consult the [`v0.9.3` GitHub release](https://github.com/keitruong191/KKdesign-kit/releases/tag/v0.9.3)
+`0.10.0` uses the release tags in [source provenance](../marketplace-sources.md).
+Consult the [`v0.10.0` GitHub release](https://github.com/keitruong191/KKdesign-kit/releases/tag/v0.10.0)
 for the exact snapshot commits, and source provenance for commands and
 measured pin limitations. The default branch is not the built
 marketplace. Review-channel availability does not establish production release
@@ -17,7 +17,7 @@ approval, authenticated menu/Setup or observed non-dev usability.
 
 A repo marketplace, OpenAI public directory, Anthropic Directory and
 claude-plugins-official are separate publication/review states. The
-`0.9.3` release tags came from the `Marketplace release tags` workflow; no
+`0.10.0` release tags came from the `Marketplace release tags` workflow; no
 legacy release-workflow dispatch or official submission was performed.
 
 ## Available maintainer entrypoints
@@ -51,8 +51,8 @@ Actual installed-package execution probes:
 | `python -B scripts/smoke_posix_setup.py --incomplete-python '<absolute-Linux-interpreter>'` | Same native Linux smoke after independently confirming this actual system Python lacks venv or ensurepip. Do not fake the interpreter or remove system modules. |
 | `python -B scripts/smoke_windows_setup.py --inspect-artifacts` | Downloads and checks both pinned Windows archives and contents without executing Windows bytes; portable integrity only. |
 | `python -B scripts/smoke_windows_setup.py` | On each native Windows CPU: actual Windows PowerShell acquisition/helpers/reuse, spaces/CWD, trust rejection/preservation. Skips or syntax parsing on another OS are not Windows acceptance. |
-| `python -B scripts/smoke_remote_marketplaces.py --output '<new-outside-source>/remote' --codex-ref "$CODEX_DISTRIBUTION_SHA" --claude-ref v0.9.3-claude --claude-sha "$CLAUDE_DISTRIBUTION_SHA"` | Set both SHA variables from the `v0.9.3` GitHub release first; the probe needs the Codex commit, not its tag. Persistent public Git sources: separate clean profiles, exact clone revisions before install, enabled inventory/fresh discovery without model calls, real Setup/helpers and removal/preservation. |
-| `python -B scripts/smoke_remote_marketplaces.py --output '<new-outside-source>/migration' --codex-ref "$CODEX_DISTRIBUTION_SHA" --claude-ref v0.9.3-claude --claude-sha "$CLAUDE_DISTRIBUTION_SHA" --from-codex-ref c8381e2132ce33aa77989f5ceb1de89bde23bbdf --from-claude-ref v0.9.2-claude --from-claude-sha 2dd905f0426d0dd3cfdc5dafdcf8a13738ab9ae0 --from-version 0.9.2` | Set both target SHA variables from the 0.9.3 release as above. Explicit 0.9.2 → 0.9.3 migration for both providers: old/new clone checks, native removal/source replacement, Claude disabled-upgrade choice, then explicit smoke-only enable for discovery, real runtime reuse without renewed consent and private/project preservation. All four `--from-*` arguments are required together. |
+| `python -B scripts/smoke_remote_marketplaces.py --output '<new-outside-source>/remote' --codex-ref "$CODEX_DISTRIBUTION_SHA" --claude-ref v0.10.0-claude --claude-sha "$CLAUDE_DISTRIBUTION_SHA"` | Set both SHA variables from the `v0.10.0` GitHub release first; the probe needs the Codex commit, not its tag. Persistent public Git sources: separate clean profiles, exact clone revisions before install, enabled inventory/fresh discovery without model calls, real Setup/helpers and removal/preservation. |
+| `python -B scripts/smoke_remote_marketplaces.py --output '<new-outside-source>/migration' --codex-ref "$CODEX_DISTRIBUTION_SHA" --claude-ref v0.10.0-claude --claude-sha "$CLAUDE_DISTRIBUTION_SHA" --from-codex-ref 0567e083d6282d9094ac1f4d8997016ece9c9403 --from-claude-ref v0.9.3-claude --from-claude-sha aa40dc9d785789b9ce1cc118ff1e9f8a1a7c302d --from-version 0.9.3` | Set both target SHA variables from the 0.10.0 release as above. Explicit 0.9.3 → 0.10.0 migration for both providers: old/new clone checks, native removal/source replacement, Claude disabled-upgrade choice, then explicit smoke-only enable for discovery, real runtime reuse without renewed consent and private/project preservation. All four `--from-*` arguments are required together. |
 | `python -B scripts/smoke_native_lifecycle.py --output '<new-outside-source>/lifecycle'` | On native macOS/GNU Linux with both provider CLIs: isolated Git smart-HTTP marketplaces, native install/update/enable/disable/remove/reinstall, real shared runtimes and surviving consumers/project data. No model credentials or human interaction. |
 | `python -B scripts/smoke_standalone_migration.py` | POSIX relocated plugin Setup: actual synthetic managed migration, retained ledgers/backups/project data, both provider layouts. Historical copies are test fixtures, not fallback installation. |
 
@@ -62,7 +62,7 @@ adds a separately verified prior version through all four `--from-*` inputs.
 Use a matching historical checkout only when reproducing a fresh historical
 install; do not pass an old target snapshot to the current probe and infer
 a publication failure. Immutable revisions come from the
-[`v0.9.3` GitHub release](https://github.com/keitruong191/KKdesign-kit/releases/tag/v0.9.3) and its tags, not the
+[`v0.10.0` GitHub release](https://github.com/keitruong191/KKdesign-kit/releases/tag/v0.10.0) and its tags, not the
 snapshot-era copy of a verification page.
 
 For a direct project-start check after consented Setup in a disposable test home,
@@ -128,7 +128,7 @@ only with non-private facts:
 ```text
 Case: native-agent / usability / acquisition / lifecycle / migration
 Date: YYYY-MM-DD
-Plugin version: 0.9.3 (example; record actual)
+Plugin version: 0.10.0 (example; record actual)
 Catalog: approved public source + immutable revision, or "isolated review source"
 Provider: name, version, surface; user/project scope
 Platform: OS version, CPU; Linux distro/libc when applicable

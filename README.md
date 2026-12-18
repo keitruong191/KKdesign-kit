@@ -18,30 +18,29 @@ right place, designs it from your DS and checks the result before handing it bac
 
 <sub>Illustration with synthetic data, not a recording.</sub>
 
-[What's new](#whats-new-in-093) · [What you can ask](#what-you-can-ask) · [Install](#install) · [First project](#first-project) · [Commands](#commands) · [Roadmap](#roadmap) · [Changelog](CHANGELOG.md)
+[What's new](#whats-new-in-0100) · [What you can ask](#what-you-can-ask) · [Install](#install) · [First project](#first-project) · [Commands](#commands) · [Roadmap](#roadmap) · [Changelog](CHANGELOG.md)
 
-## What's new in 0.9.3
+## What's new in 0.10.0
 
-A first run of the drift report on real Swift apps made it quieter and more
-useful:
+Big reviews and prototypes can now be split across helper agents that run at
+the same time:
 
-- **Fewer false alarms.** Numbers that are app logic, such as `pageSize` or
-  `maxPixelSize`, are no longer read as spacing. `drift.exclude` in
-  `design/conformance.json` leaves out anything else you choose.
-- **Prefixed components match the DS.** With `drift.componentPrefixes` set to
-  `["XX"]`, `XXButton` matches the DS "Button"; names like `DropDownWrapper`
-  and "Forms/Dropdown" match too.
-- **Swift semantic tokens.** Computed tokens (`static var primary: Color {
-  .neutral900 }`), light/dark pairs (`.adaptive(light:dark:)`) and token
-  tables written as a `switch` are now read.
-- **Figma variables as the DS side.** `kkdesign_sources figma-to-dtcg` turns
-  exported Figma variables into a DTCG source, so `drift` can compare your code
-  with them, dark mode included.
+- **A reviewer per slice.** `kk-reviewer` reviews one flow, platform or lens
+  and cannot edit. The main agent merges every reviewer's findings into one
+  report; anything a reviewer could not check is "not assessed", never a pass.
+- **A designer per flow.** In an HTML or React prototype, `kk-designer` builds
+  one flow and touches only the files it was given. Shared parts stay with the
+  main agent.
+- **It asks first.** Each helper costs tokens, so the agent suggests a split
+  only for large jobs and waits for your yes.
+- **Codex too.** The same agents come as templates to copy into
+  `.codex/agents/`. See the [parallel agents guide](references/parallel.md).
 
-The kit never edits your code or your DS; the to-do is yours.
+Parallel editing of Figma is not supported yet. The main agent stays the only
+one that writes task records, evidence and shared files.
 
-Earlier: [0.9.2](CHANGELOG.md#092--read-swift-compose-and-js-themes-and-list-components)
-added the app code index and the drift report. Full history in the
+Earlier: [0.9.3](CHANGELOG.md#093--a-drift-report-that-fits-real-apps)
+made the drift report fit real apps. Full history in the
 [changelog](CHANGELOG.md).
 
 ## What you can ask
@@ -60,22 +59,22 @@ ask in plain words. For example:
 ## Install
 
 
-Current version: `0.9.3`, the current release. You need
+Current version: `0.10.0`, the current release. You need
 Claude Code or Codex, Git and HTTPS access to GitHub. Copy the block for your
 provider into a terminal and run it as one piece; no clone or build is needed.
 
 **Claude Code**
 
 ```sh
-claude plugin marketplace add 'https://github.com/keitruong191/KKdesign-kit.git#v0.9.3-claude' --scope user &&
-test "$(git -C "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/kkdesign-kit-marketplace" rev-parse HEAD)" = aa40dc9d785789b9ce1cc118ff1e9f8a1a7c302d &&
+claude plugin marketplace add 'https://github.com/keitruong191/KKdesign-kit.git#v0.10.0-claude' --scope user &&
+test "$(git -C "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/kkdesign-kit-marketplace" rev-parse HEAD)" = 4404a763ae7379bc265efaec03d1d2854c721c1d &&
 claude plugin install kkdesign-kit@kkdesign-kit-marketplace --scope user
 ```
 
 **Codex**
 
 ```sh
-codex plugin marketplace add https://github.com/keitruong191/KKdesign-kit.git --ref v0.9.3-codex &&
+codex plugin marketplace add https://github.com/keitruong191/KKdesign-kit.git --ref v0.10.0-codex &&
 codex plugin add kkdesign-kit@kkdesign-kit-codex
 ```
 
@@ -88,9 +87,9 @@ source means an older version is installed; follow the numbered
 Pins, checksums, scopes and troubleshooting are in
 [installation guidance](docs/installation.md).
 
-These commands use the release tags `v0.9.3-claude` and `v0.9.3-codex`,
+These commands use the release tags `v0.10.0-claude` and `v0.10.0-codex`,
 which never move. The Claude line also checks the cloned commit against the one
-listed on the [GitHub release](https://github.com/keitruong191/KKdesign-kit/releases/tag/v0.9.3).
+listed on the [GitHub release](https://github.com/keitruong191/KKdesign-kit/releases/tag/v0.10.0).
 
 ## First project
 
@@ -253,7 +252,7 @@ python3 -I -B ../kkdesign-kit-extracted/kkdesign-kit/scripts/kkdesign_install.py
 These commands build and inspect a source artifact; they do not install a plugin,
 authenticate the publisher or authorize publication. Use the
 [marketplace handoff](docs/verification/onboarding.md) for native builders and
-installed-package smoke. Published 0.9.3 snapshots remain frozen at their recorded
+installed-package smoke. Published 0.10.0 snapshots remain frozen at their recorded
 canonical build commit; do not rebuild/re-publish them from later source edits.
 
 Packaging collects reusable skill resources, not the surrounding product project,
