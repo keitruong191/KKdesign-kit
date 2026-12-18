@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased — Parallel agents for large reviews and prototypes
+
+- **Two packaged agents.** The Claude Code plugin now ships
+  `kkdesign-kit:kk-reviewer`, which reviews one flow, platform or lens and
+  cannot edit files, and `kkdesign-kit:kk-designer`, which edits only the
+  HTML/React prototype files of one flow that the main agent gives it. Both
+  return JSON that the main agent merges.
+- **Codex.** Codex plugins cannot ship agents, so the same agents come as
+  `templates/codex-agents/kk_reviewer.toml` and `kk_designer.toml` to copy
+  into `.codex/agents/`.
+- **[Parallel agents guide](references/parallel.md).** When to split (and to
+  ask the user first, since each agent costs tokens), how to brief each
+  agent, how the main agent merges findings into one report, and why the main
+  agent stays the only one that writes task records, evidence and shared
+  files. Parallel editing of Figma is not supported yet.
+- **No model is pinned.** The agents use the main agent's model or the one the
+  user set. A first check on the kit's synthetic review fixtures found the
+  same seeded defects with Haiku, Sonnet and Opus.
+
 ## 0.9.3 — A drift report that fits real apps
 
 Install commands use the release tags `v0.9.3-claude` and `v0.9.3-codex`;

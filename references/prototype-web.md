@@ -112,6 +112,10 @@ inspection, stop and re-read. Keep one writer per artifact (a single winning
 report it and the launch prerequisite; do not change runtime, retry endlessly or
 switch renderer.
 
+For several flows in one prototype, the main agent can give each flow to a
+`kk-designer` agent that owns only that flow's files, when the user agrees;
+see [parallel agents](parallel.md).
+
 Build only the shell needed to place the feature in the product, with the
 selected DS; do not clone the product or swap the DS. Implement entry, main path,
 key alternatives, result, retry/edit and back/cancel as applicable. Every
