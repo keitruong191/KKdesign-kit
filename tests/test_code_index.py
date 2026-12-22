@@ -105,6 +105,22 @@ class FixtureIndexTests(unittest.TestCase):
         self.assertFalse(reported & {'BrandPrimary', 'brand_primary', '--color-surface', '--space-4'})
         self.assertIn('Value mismatch', code.drift_text(result))
 
+    def test_oklch_custom_properties_match_oklch_tokens(self):
+        with tempfile.TemporaryDirectory() as temp:
+            project = Path(temp)
+            (project / 'design').mkdir()
+            (project / 'web').mkdir()
+            (project / 'web/theme.css').write_text(
+                ':root { --primary: oklch(0.577 0.245 27.325); --line: oklch(0.922 0 0); }\n'
+                '.dark { --primary: oklch(0.704 0.191 22.216); --line: oklch(1 0 0 / 10%); }\n', encoding='utf-8')
+            index = code.build_index(project, code.empty_index(), [('web', 'web', [], [])])[0]
+            tokens = {row['name']: row for row in index['tokens']}
+            self.assertEqual(tokens['--primary']['value'], '#e7000b')
+            self.assertEqual(tokens['--line']['modes'], {'dark': '#ffffff1a'})
+            registry = _registry([{'id': 'color.primary', 'name': 'primary', 'sourceId': 'ds', 'data': {
+                '$type': 'color', '$value': {'colorSpace': 'oklch', 'components': [0.577, 0.245, 27.325]}}}])
+            self.assertEqual(code.drift(index, registry)['summary']['dsTokens'], 1)
+
     def test_dark_value_without_ds_modes_is_a_limitation(self):
         registry = fixture_registry()
         registry['assets']['modes'] = []

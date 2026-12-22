@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- **`oklch()` and `oklab()` colors are read**
+  ([issue #75](https://github.com/keitruong191/kkdesign-kit/issues/75)). The
+  conformance check and the code index skipped them without a word, although
+  `oklch()` is the default color format of shadcn/ui and Tailwind CSS v4. Both
+  now convert them to sRGB, in CSS, Tailwind `[...]` classes, token strings and
+  DTCG `oklch`/`oklab` values, so off-palette colors are reported and matching ones name their token. An `oklch()` or `oklab()`
+  literal may differ from the token by one step per channel, because such
+  values are usually rounded. Projects that use these colors can see new
+  findings.
+- `rgb()` and `hsl()` with underscores, as in `bg-[rgb(36_87_166)]`, are
+  checked too.
+
 ## 0.10.0 — Parallel agents for large reviews and prototypes
 
 Install commands use the release tags `v0.10.0-claude` and `v0.10.0-codex`;

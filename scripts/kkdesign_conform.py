@@ -21,6 +21,7 @@ import colorsys
 import fnmatch
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -92,7 +93,7 @@ SPACING_WORDS = frozenset(('space', 'spaces', 'spacing', 'spacer', 'spacers', 'g
 MAX_FILE_BYTES = 2 * 1024 * 1024
 
 _HEX = r'#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![0-9a-zA-Z_-])'
-_FUNC = r'(?:rgba?|hsla?)\(\s*[^()]*\)'
+_FUNC = r'(?:rgba?|hsla?|oklch|oklab)\(\s*[^()]*\)'
 COLOR_LITERAL = re.compile(r'(?<![&\w$-])(?:' + _HEX + '|' + _FUNC + ')', re.I)
 NOT_COLOR_CONTEXT = re.compile(r'(?:\b(?:href|to|id|for|name|xlink:href|url|path|hash|anchor)\s*[=:]\s*'
                                r'[{(]?\s*[\'"`]?|url\(\s*[\'"]?)$', re.I)
@@ -136,8 +137,45 @@ def _channel(part, scale=255.0):
     return float(part)
 
 
+_OK_NUMBER = re.compile(r'([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(%|deg|grad|rad|turn)?')
+_HUE_UNITS = {None: 1.0, 'deg': 1.0, 'grad': 0.9, 'rad': 180 / math.pi, 'turn': 360.0}
+
+
+def _ok_number(part, percent, hue=False):
+    """One oklch()/oklab() component; percent is the value of 100%."""
+    if part == 'none':
+        return 0.0
+    match = _OK_NUMBER.fullmatch(part)
+    unit = match.group(2) if match else None
+    if not match or (unit not in _HUE_UNITS if hue else unit not in (None, '%')):
+        raise ValueError('unsupported color component: ' + part)
+    number = float(match.group(1))
+    if hue:
+        return number * _HUE_UNITS[unit]
+    return number / 100 * percent if unit == '%' else number
+
+
+def _ok_color(space, first, second, third, alpha=1.0):
+    """sRGB hex of an OKLCH (hue in degrees) or OKLab color; out-of-gamut channels are clipped, as browsers do."""
+    lightness = max(0.0, min(1.0, first))
+    if space == 'oklch':
+        chroma, angle = max(0.0, second), math.radians(third % 360)
+        second, third = chroma * math.cos(angle), chroma * math.sin(angle)
+    long = (lightness + 0.3963377774 * second + 0.2158037573 * third) ** 3
+    medium = (lightness - 0.1055613458 * second - 0.0638541728 * third) ** 3
+    short = (lightness - 0.0894841775 * second - 1.2914855480 * third) ** 3
+
+    def encode(channel):
+        channel = max(0.0, min(1.0, channel))
+        return 255 * (12.92 * channel if channel <= 0.0031308 else 1.055 * channel ** (1 / 2.4) - 0.055)
+    return _hex_color(encode(4.0767416621 * long - 3.3077115913 * medium + 0.2309699292 * short),
+                      encode(-1.2684380046 * long + 2.6097574011 * medium - 0.3413193965 * short),
+                      encode(-0.0041960863 * long - 0.7034186147 * medium + 1.7076147010 * short),
+                      max(0.0, min(1.0, alpha)))
+
+
 def normalize_color(text):
-    """Return a lowercase #rrggbb or #rrggbbaa for a hex, rgb() or hsl() color, else None."""
+    """Lowercase #rrggbb or #rrggbbaa of a hex, rgb(), hsl(), oklch() or oklab() color, else None."""
     if not isinstance(text, str):
         return None
     text = text.strip().lower()
@@ -151,13 +189,19 @@ def normalize_color(text):
         if len(digits) == 8 and digits.endswith('ff'):
             digits = digits[:6]
         return '#' + digits
-    match = re.fullmatch(r'(rgba?|hsla?)\(\s*([^()]*)\)', text)
+    match = re.fullmatch(r'(rgba?|hsla?|oklch|oklab)\(\s*([^()]*)\)', text)
     if not match:
         return None
-    parts = [part for part in re.split(r'[\s,/]+', match.group(2).strip()) if part]
+    # Tailwind arbitrary values write spaces as underscores: bg-[oklch(0.6_0.2_20)]
+    parts = [part for part in re.split(r'[\s,/_]+', match.group(2).strip()) if part]
     if len(parts) not in (3, 4):
         return None
     try:
+        space = match.group(1)
+        if space in ('oklch', 'oklab'):
+            return _ok_color(space, _ok_number(parts[0], 1.0), _ok_number(parts[1], 0.4),
+                             _ok_number(parts[2], 0.4, hue=space == 'oklch'),
+                             _ok_number(parts[3], 1.0) if len(parts) == 4 else 1.0)
         alpha = _channel(parts[3], 1.0) if len(parts) == 4 else 1.0
         if match.group(1).startswith('rgb'):
             return _hex_color(_channel(parts[0]), _channel(parts[1]), _channel(parts[2]), alpha)
@@ -186,6 +230,11 @@ def _token_color(value):
             and all(isinstance(part, (int, float)) for part in components):
         alpha = value.get('alpha', 1)
         return _hex_color(*(part * 255 for part in components), alpha if isinstance(alpha, (int, float)) else 1)
+    if value.get('colorSpace') in ('oklch', 'oklab') and isinstance(components, list) and len(components) == 3 \
+            and all(part == 'none' or isinstance(part, (int, float)) for part in components):
+        alpha = value.get('alpha', 1)
+        return _ok_color(value['colorSpace'], *(0.0 if part == 'none' else part for part in components),
+                         alpha if isinstance(alpha, (int, float)) else 1)
     if all(isinstance(value.get(key), (int, float)) for key in 'rgb'):
         alpha = value.get('a', 1)
         return _hex_color(value['r'] * 255, value['g'] * 255, value['b'] * 255,
@@ -331,7 +380,7 @@ def load_config(path):
     for item in _string_list(colors.get('allow'), 'config colors.allow'):
         color = normalize_color(item)
         if color is None:
-            raise ConformError('config colors.allow entries must be hex, rgb() or hsl() colors: ' + item)
+            raise ConformError('config colors.allow entries must be hex, rgb(), hsl(), oklch() or oklab() colors: ' + item)
         allowed_colors.append(color)
     hook = document.get('hook', {})
     if not isinstance(hook, dict) or set(hook) - {'enabled', 'level'} or \
@@ -460,7 +509,7 @@ class _Scan:
         if color is None or color in self.context['colorAllow']:
             return
         shown = literal if color == normalize_color(literal) else literal + ' (' + color + ')'
-        tokens = self.context['colors'].get(color)
+        tokens = self.context['colors'].get(color) or self._rounded_match(literal, color)
         if tokens:
             names = ', '.join(token['id'] for token in tokens[:3])
             self.add('raw-color-has-token', offset, len(literal), literal,
@@ -469,6 +518,17 @@ class _Scan:
         else:
             self.add('color-off-palette', offset, len(literal), literal,
                      'Raw color ' + shown + ' is not a value of any registry color token.')
+
+    def _rounded_match(self, literal, color):
+        """Tokens one step per channel away: an oklch()/oklab() literal is a rounded form of the same color."""
+        if not literal.lower().startswith(('oklch', 'oklab')):
+            return None
+        parts = [int(color[i:i + 2], 16) for i in range(1, len(color), 2)]
+        for known, tokens in self.context['colors'].items():
+            if len(known) == len(color) and all(
+                    abs(int(known[i:i + 2], 16) - part) <= 1 for i, part in zip(range(1, len(known), 2), parts)):
+                return tokens
+        return None
 
     def native(self, lang):
         """Swift or Kotlin: color calls and literal spacing in views, not token definitions."""
@@ -863,7 +923,8 @@ def check(paths, root, registry, config, registry_label=REGISTRY_PATH, config_la
         'limitations': [
             'Static text rules only: values built at runtime, from a theme object, through a preprocessor '
             'function or a utility class name are not resolved.',
-            'Named CSS colors (red, white) and color functions other than rgb()/hsl() are not checked.',
+            'Named CSS colors (red, white) and color functions other than rgb(), hsl(), oklch() and '
+            'oklab() are not checked.',
             'A clean report means no supported rule matched; it is not a visual, accessibility or DS review.',
         ],
     }
