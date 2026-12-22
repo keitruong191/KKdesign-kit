@@ -54,6 +54,7 @@ ask in plain words. For example:
 | *"Review this Figma link against our design system."* | `review` reports UX, accessibility and DS findings without editing. Works without Setup or `init`. |
 | *"Create an HTML prototype of the invite-a-teammate flow. Cover success, invalid email, retry and cancel."* | `prototype` builds an offline demo with synthetic data and labels simulated behavior. |
 | *"Check `src/` for colors and spacing that are not in our tokens."* | `kkdesign_conform` lists raw colors, off-palette colors, off-scale spacing and non-DS imports, as text, JSON or SARIF. |
+| *"We have no design system. Start from shadcn/ui with our brand color #2457A6."* | Lists the files, licenses and size first, downloads them from the original source after your yes, then puts your color into the foundation and shows a preview. |
 | *"Our DS package was updated. Refresh the project."* | `refresh` shows what changed and which tasks and screens it affects before applying. |
 
 ## Install
@@ -109,6 +110,7 @@ and a quick HTML prototype, work right away without Setup or `init`.
    to install Python or activate an environment yourself. Installing the plugin
    or opening its menu does not authorize a runtime download.
 2. **Run `init`.** Choose the product folder, platform and design-system sources.
+   With no design system yet, you can [start from shadcn/ui](references/design-systems.md).
    Provide a `sources.json`, or ask the agent to prepare one using the
    [local, Git or Figma source formats](docs/source-adapters.md). Review the
    staged project plan before allowing apply.
@@ -161,6 +163,7 @@ namespaced skill command.
 | `Setup` | Prepare, check or reuse the private helper runtime with consent. | [Setup](references/setup.md) |
 | `init` | Connect DS sources and stage the project-kit plan. | [Project setup](references/project-kit.md) |
 | `refresh` | Stage source updates while preserving project history. | [Project setup](references/project-kit.md) |
+| `design system` | Start from shadcn/ui with your brand color; recolor it or fetch more components later. | [Design systems](references/design-systems.md) |
 | `screens` | Index the design file's flows and screens; find a flow, the states it lacks and where a new screen goes. | [Screen index](references/figma-tools.md#indexing-screens-and-flows) |
 | `design` | Execute an agreed design task with authorized tools and inspect the result. | [Design](references/design.md) |
 | `review` | Report UX, visual, accessibility and DS findings; edit only when requested. | [Review](references/review.md) |
@@ -179,8 +182,8 @@ it after each UI edit. It is off by default and added only when you ask.
 
 Planned, in rough order. Nothing here is released yet.
 
-- **Bundled open-source design systems.** Start a project from a popular
-  open-source DS library shipped with the kit when the product has no DS of its own.
+- **More ready-made design systems.** shadcn/ui is the first one you can start
+  from. Next: moving the parts you choose into Figma, then more systems.
 - **More design tools.** Bring the same DS-consistent design and screen index
   to tools beyond Figma, starting with Pencil.dev.
 

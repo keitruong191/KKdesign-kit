@@ -18,6 +18,7 @@ External tools only after the specific tool is connected and tested.
 | Setup | Available; needs authorized local execution, no existing Python | Check, ask consent when needed, prepare and verify the runtime. | [setup.md](setup.md) |
 | init | Available | Scan declared sources and stage a project-kit plan. | [project-kit.md](project-kit.md) |
 | refresh | Available | Compare source revisions, review changes, apply a recoverable update. | [project-kit.md](project-kit.md) |
+| design system | Available; downloading needs the user's agreement and network access | Start a project from shadcn/ui: pick a brand color and components, fetch from the original source, recolor or add components later. | [design-systems.md](design-systems.md) |
 | screens | Available; scanning needs saved Figma MCP `get_metadata` output | Index the design file's flows and screens; find a flow, its reference screens, the states it lacks and where a new screen goes. | [figma-tools.md](figma-tools.md#indexing-screens-and-flows) |
 | code | Available; reads web CSS/SCSS/Less and JS/TS themes, iOS asset colors and Swift, Android resources and Kotlin/Compose, and component names | Index the tokens and components the app's code declares, report where they drift from the DS, record which side wins and show it in a comparison table. | [code-index.md](code-index.md) |
 | design | Available; canvas changes need a live design tool | Execute a scoped task; read back structure and inspect renders. | [design.md](design.md) |

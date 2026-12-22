@@ -19,6 +19,19 @@
    `## Platform` section. Operate/Read/Persuade/
    Experience belong to the surface/task, not a global product default.
 
+## Which design system
+
+On `init`, when the user has not named a source, ask once which one applies:
+
+1. They have a design system: declare it as a source, as below.
+2. They want a ready one: offer shadcn/ui (web) and follow
+   [design systems](design-systems.md). It ends with a source config for this
+   `init`.
+3. Neither yet: `init` needs at least one source, so leave it for later. Say
+   that `review` and a quick HTML prototype work without it.
+
+Do not offer option 2 unprompted when the project already has sources.
+
 ## Plan, inspect, authorize
 
 ```sh

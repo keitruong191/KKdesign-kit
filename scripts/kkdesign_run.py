@@ -12,7 +12,7 @@ import kkdesign_setup as setup
 
 HELPERS = ('kkdesign_core', 'kkdesign_project', 'kkdesign_sources', 'kkdesign_task',
            'kkdesign_review', 'kkdesign_conform', 'kkdesign_learn', 'kkdesign_screens', 'kkdesign_code',
-           'kkdesign_install',
+           'kkdesign_systems', 'kkdesign_install',
            'materialize_example')
 
 
