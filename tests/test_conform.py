@@ -81,6 +81,42 @@ class ValueTests(unittest.TestCase):
         for text in ('#12345', 'red', 'rgb(1,2)', 'var(--x)', None):
             self.assertIsNone(conform.normalize_color(text))
 
+    def test_oklch_and_oklab_convert_to_srgb_hex(self):
+        cases = {
+            'oklch(1 0 0)': '#ffffff',
+            'oklch(0 0 0)': '#000000',
+            'oklch(0.62796 0.25768 29.2339)': '#ff0000',
+            'oklch(0.86644 0.29483 142.4953)': '#00ff00',
+            'oklch(0.45201 0.31321 264.052)': '#0000ff',
+            'oklab(0.62796 0.22486 0.12585)': '#ff0000',
+            'oklch(0.145 0 0)': '#0a0a0a',               # shadcn/ui neutral foreground
+            'oklch(0.577 0.245 27.325)': '#e7000b',      # Tailwind red-600: outside sRGB, clipped
+            'oklch(54.6% 0.245 262.881)': '#155dfc',     # Tailwind blue-600
+            'OKLCH(62.796% 64.42% 29.2339deg)': '#ff0000',
+            'oklch(0.62796 0.25768 0.0812053turn)': '#ff0000',
+            'oklch(0.62796 0.25768 -330.7661)': '#ff0000',
+            'oklch(1 0 none / 10%)': '#ffffff1a',
+            'oklch(0.62796_0.25768_29.2339_/_0.5)': '#ff000080',
+        }
+        for text, expected in cases.items():
+            self.assertEqual(conform.normalize_color(text), expected, text)
+        self.assertEqual(conform.normalize_color('rgb(36_87_166)'), '#2457a6')
+        for text in ('oklch(0.6 0.2)', 'oklch(0.6 0.2 20px)', 'oklch(0.6deg 0.2 20)', 'oklch(0.6 0.2 20%)',
+                     'oklch(nan 0 0)', 'oklch(from red l c h)', 'oklch(var(--l) 0.2 20)', 'lch(50 20 20)'):
+            self.assertIsNone(conform.normalize_color(text), text)
+
+    def test_oklch_token_values(self):
+        tokens = [
+            _token('color.text', {'$type': 'color', '$value': 'oklch(0.577 0.245 27.325)'}),
+            _token('color.ink', {'$type': 'color', '$value': {'colorSpace': 'oklch', 'components': [0.145, 0, 'none']}}),
+            _token('color.line', {'$type': 'color', '$value': {'colorSpace': 'oklab', 'components': [1, 0, 0],
+                                                               'alpha': 0.1}}),
+            _token('color.hex', {'$type': 'color', '$value': {'colorSpace': 'oklch', 'components': [0.5, 0, 0],
+                                                              'hex': '#2457A6'}}),
+        ]
+        context = conform.build_context(_registry(tokens), conform.load_config(None))
+        self.assertEqual(sorted(context['colors']), ['#0a0a0a', '#2457a6', '#e7000b', '#ffffff1a'])
+
     def test_token_values_in_every_registry_shape(self):
         tokens = [
             _token('figma-1', {'resolvedType': 'COLOR', 'valuesByMode': {
@@ -128,6 +164,25 @@ class RuleTests(Base):
         spacing = report['findings'][2]
         self.assertEqual([step['value'] for step in spacing['suggestion']['nearest']], ['8px', '16px'])
         self.assertEqual(report['summary'], {'note': 1, 'warning': 3, 'error': 0, 'suppressed': 0})
+
+    def test_oklch_literals_are_checked(self):
+        tokens = BASE_TOKENS + [_token('color.danger', {'$type': 'color', '$value': 'oklch(0.577 0.245 27.325)'})]
+        report = self.run_check({
+            'src/a.css': ':root { --rogue: oklch(0.7 0.2 150); }\n'
+                         '.a { color: oklch(0.6 0.2 20); }\n'
+                         '.b { color: oklch(0.577 0.245 27.325); }\n'
+                         '.c { color: #e7000b; }\n'
+                         '.d { color: oklch(0.467 0.139 259); }\n',  # one step per channel from #2457A6
+            'src/b.tsx': 'export const B = () => <p className="bg-[oklch(0.6_0.2_20)]" />\n'}, tokens)
+        found = [(item['path'], item['line'], item['ruleId'],
+                  [token['id'] for token in item.get('suggestion', {}).get('tokens', [])])
+                 for item in report['findings']]
+        self.assertEqual(found, [
+            ('src/a.css', 2, 'color-off-palette', []),
+            ('src/a.css', 3, 'raw-color-has-token', ['color.danger']),
+            ('src/a.css', 4, 'raw-color-has-token', ['color.danger']),
+            ('src/a.css', 5, 'raw-color-has-token', ['color.brand']),
+            ('src/b.tsx', 1, 'color-off-palette', [])])
 
     def test_jsx_strings_styles_and_false_positive_guards(self):
         report = self.run_check({'src/Screen.tsx': (

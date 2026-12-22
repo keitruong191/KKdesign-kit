@@ -19,7 +19,7 @@ another file); the config is `PROJECT/design/conformance.json` when it exists
 
 | Rule | Default | Finds |
 |---|---|---|
-| `raw-color-has-token` | warning | A hex, `rgb()` or `hsl()` literal equal to a registry color token value (any mode, aliases followed). The finding names the token. |
+| `raw-color-has-token` | warning | A hex, `rgb()`, `hsl()`, `oklch()` or `oklab()` literal equal to a registry color token value (any mode, aliases followed). The finding names the token. |
 | `color-off-palette` | note | A color literal that matches no registry color token. |
 | `spacing-off-scale` | warning | A px/rem (or React unitless) `margin`, `padding` or `gap` value that is not a spacing token value. `0`, `auto`, `var()`/`calc()` and %, em, vw are not checked. |
 | `component-outside-ds` | warning | A JSX/Vue/Svelte component imported from a package that is not a declared DS module. Relative imports are the project's own components and are not flagged. Not run on Swift or Kotlin. |
@@ -139,8 +139,8 @@ out. The command holds this installed copy's absolute path, so:
 ## Reporting
 
 A finding is evidence about source text, not a visual or DS review: values set
-at runtime, through theme objects, utility classes or named colors are not
-seen, and a clean report is not a pass. In a review, cite the finding with its
-file and line and check it against the rendered target before calling it a
-defect. To keep it with a prototype task, save the JSON report outside
+at runtime, through theme objects, utility classes, named colors or color
+functions other than `rgb()`, `hsl()`, `oklch()` and `oklab()` are not seen,
+and a clean report is not a pass. In a review, cite the finding with its file
+and line and check it against the rendered target before calling it a defect. To keep it with a prototype task, save the JSON report outside
 `design/tasks` and record it as `audit` evidence.
