@@ -1,0 +1,1008 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "shadcn-ui",
+  "name": "shadcn/ui",
+  "version": "4.24.1",
+  "platforms": [
+    "web"
+  ],
+  "converter": "shadcn-tailwind-v4",
+  "directory": "shadcn",
+  "defaults": {
+    "theme": "neutral",
+    "primitives": "Radix",
+    "style": "New York"
+  },
+  "origins": {
+    "shadcn-ui": {
+      "name": "shadcn/ui",
+      "version": "4.24.1",
+      "license": "MIT",
+      "homepage": "https://ui.shadcn.com",
+      "base": "https://raw.githubusercontent.com/shadcn-ui/ui/shadcn@4.24.1/"
+    },
+    "tailwindcss": {
+      "name": "Tailwind CSS",
+      "version": "4.3.0",
+      "license": "MIT",
+      "homepage": "https://tailwindcss.com",
+      "base": "https://raw.githubusercontent.com/tailwindlabs/tailwindcss/v4.3.0/"
+    }
+  },
+  "foundation": {
+    "colors": {
+      "origin": "shadcn-ui",
+      "path": "apps/v4/registry/themes.ts",
+      "target": "source/themes.ts.txt",
+      "bytes": 44547,
+      "sha256": "60cb5ed25f7b39d9973e2280f476dd2119a4268317f45bd7ee3cac7883db8ea0"
+    },
+    "scales": {
+      "origin": "tailwindcss",
+      "path": "packages/tailwindcss/theme.css",
+      "target": "source/tailwind-theme.css.txt",
+      "bytes": 19480,
+      "sha256": "ce91efc0ca2e741e56fe263662e5282dc0a16f19a8647f0c38b60fcc4e2119b1"
+    },
+    "license-shadcn-ui": {
+      "origin": "shadcn-ui",
+      "path": "LICENSE.md",
+      "target": "licenses/shadcn-ui.md",
+      "bytes": 1063,
+      "sha256": "1564074e13439397221ffd522e2e504d56561994a23d371aa5e3ad43e4f5423f"
+    },
+    "license-tailwindcss": {
+      "origin": "tailwindcss",
+      "path": "LICENSE",
+      "target": "licenses/tailwindcss.txt",
+      "bytes": 1071,
+      "sha256": "60e0b68c0f35c078eef3a5d29419d0b03ff84ec1df9c3f9d6e39a519a5ae7985"
+    }
+  },
+  "suggested": [
+    "button",
+    "input",
+    "textarea",
+    "select",
+    "checkbox",
+    "radio-group",
+    "switch",
+    "card",
+    "dialog",
+    "tabs",
+    "badge",
+    "alert"
+  ],
+  "helpers": {
+    "use-mobile": {
+      "origin": "shadcn-ui",
+      "path": "apps/v4/registry/new-york-v4/hooks/use-mobile.ts",
+      "target": "source/hooks/use-mobile.ts.txt",
+      "bytes": 565,
+      "sha256": "ad0936f84f1df79d3697bfbff9c18f8ad58431c1cbaf2359c6a853b0fcc9f28b"
+    }
+  },
+  "components": {
+    "accordion": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/accordion.tsx",
+        "target": "source/ui/accordion.tsx.txt",
+        "bytes": 2038,
+        "sha256": "99de242681eb43121969db02bbb102aeeb1865ef52c7635672508a58c5429085"
+      },
+      "dependsOn": [],
+      "npm": [
+        "cn",
+        "lucide-react",
+        "radix-ui"
+      ]
+    },
+    "alert": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/alert.tsx",
+        "target": "source/ui/alert.tsx.txt",
+        "bytes": 1604,
+        "sha256": "d03dcae5cdb63c381c1144ca9a0c49ba0e46466967d7deb94662034042acb034"
+      },
+      "dependsOn": [],
+      "npm": [
+        "class-variance-authority",
+        "cn"
+      ]
+    },
+    "alert-dialog": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/alert-dialog.tsx",
+        "target": "source/ui/alert-dialog.tsx.txt",
+        "bytes": 5440,
+        "sha256": "b3dfb83e54ed8c82071df5289e5149628bf573458fc2da2d62f93f8380041b28"
+      },
+      "dependsOn": [
+        "button"
+      ],
+      "npm": [
+        "cn",
+        "radix-ui"
+      ]
+    },
+    "aspect-ratio": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/aspect-ratio.tsx",
+        "target": "source/ui/aspect-ratio.tsx.txt",
+        "bytes": 274,
+        "sha256": "b1c157886236782cb92d8fbcd4749532aaf6d8aabefd6e157ca40358f902f407"
+      },
+      "dependsOn": [],
+      "npm": [
+        "radix-ui"
+      ]
+    },
+    "attachment": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/attachment.tsx",
+        "target": "source/ui/attachment.tsx.txt",
+        "bytes": 6003,
+        "sha256": "243feb168430d01288586d2460822e7789ffde8ebf2d0c436fa73c59c3d764e5"
+      },
+      "dependsOn": [
+        "button"
+      ],
+      "npm": [
+        "class-variance-authority",
+        "cn",
+        "radix-ui"
+      ]
+    },
+    "avatar": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/avatar.tsx",
+        "target": "source/ui/avatar.tsx.txt",
+        "bytes": 2906,
+        "sha256": "0c5c48b8a1dff4fdc5ff9b6cb79cc9cd138682b7d86868068f571befe9675e88"
+      },
+      "dependsOn": [],
+      "npm": [
+        "cn",
+        "radix-ui"
+      ]
+    },
+    "badge": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/badge.tsx",
+        "target": "source/ui/badge.tsx.txt",
+        "bytes": 1766,
+        "sha256": "13a9380dfff853ee730c14a52df49f22aecd31f40f2998d7c1e7ec458b6e1650"
+      },
+      "dependsOn": [],
+      "npm": [
+        "class-variance-authority",
+        "cn",
+        "radix-ui"
+      ]
+    },
+    "breadcrumb": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/breadcrumb.tsx",
+        "target": "source/ui/breadcrumb.tsx.txt",
+        "bytes": 2340,
+        "sha256": "c75fcd3d9e8470188bc0dd4b27a2b26fff3ad42b9c9c534a953dc090ae2cba33"
+      },
+      "dependsOn": [],
+      "npm": [
+        "cn",
+        "lucide-react",
+        "radix-ui"
+      ]
+    },
+    "bubble": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/bubble.tsx",
+        "target": "source/ui/bubble.tsx.txt",
+        "bytes": 4689,
+        "sha256": "df1e461e33e835b7f69296939c2325e8cd76941b5ec69375d80d639793c5c4e2"
+      },
+      "dependsOn": [],
+      "npm": [
+        "class-variance-authority",
+        "cn",
+        "radix-ui"
+      ]
+    },
+    "button": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/button.tsx",
+        "target": "source/ui/button.tsx.txt",
+        "bytes": 2382,
+        "sha256": "79dd6f75f8136394442202d6b8b922fb269eaad0a5dba579397c9d5b41f893bb"
+      },
+      "dependsOn": [],
+      "npm": [
+        "class-variance-authority",
+        "cn",
+        "radix-ui"
+      ]
+    },
+    "button-group": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/button-group.tsx",
+        "target": "source/ui/button-group.tsx.txt",
+        "bytes": 2203,
+        "sha256": "a9ac862707ff8d78255f2696baf48f9a87d9e92e21eb476f8f9e9361313c1761"
+      },
+      "dependsOn": [
+        "separator"
+      ],
+      "npm": [
+        "class-variance-authority",
+        "cn",
+        "radix-ui"
+      ]
+    },
+    "calendar": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/calendar.tsx",
+        "target": "source/ui/calendar.tsx.txt",
+        "bytes": 7833,
+        "sha256": "78ed2cc49dafc5bb5df7b1d4a325e5fc314237386747362e5f0761a2c539a934"
+      },
+      "dependsOn": [
+        "button"
+      ],
+      "npm": [
+        "cn",
+        "lucide-react",
+        "react-day-picker"
+      ]
+    },
+    "card": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/card.tsx",
+        "target": "source/ui/card.tsx.txt",
+        "bytes": 1977,
+        "sha256": "ef8305b12c3112dab42a4708b41b1ebcc042fa5ab4c20f039da8d45b09ed5059"
+      },
+      "dependsOn": [],
+      "npm": [
+        "cn"
+      ]
+    },
+    "carousel": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/carousel.tsx",
+        "target": "source/ui/carousel.tsx.txt",
+        "bytes": 5557,
+        "sha256": "70ba30941a3adb448166ddcf8557c97734b7be09f6fd69512a6e444084365557"
+      },
+      "dependsOn": [
+        "button"
+      ],
+      "npm": [
+        "cn",
+        "embla-carousel-react",
+        "lucide-react"
+      ]
+    },
+    "chart": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/chart.tsx",
+        "target": "source/ui/chart.tsx.txt",
+        "bytes": 10544,
+        "sha256": "35e2fa755465ef8eb8ff8b483d493204d452152e7a8863474b1a69f5d44484db"
+      },
+      "dependsOn": [],
+      "npm": [
+        "cn",
+        "recharts"
+      ]
+    },
+    "checkbox": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/checkbox.tsx",
+        "target": "source/ui/checkbox.tsx.txt",
+        "bytes": 1204,
+        "sha256": "ba0ac64064e2d8fa7299d53e9e84b9a4772fef8dd4cf6170c56d3030a1d69941"
+      },
+      "dependsOn": [],
+      "npm": [
+        "cn",
+        "lucide-react",
+        "radix-ui"
+      ]
+    },
+    "collapsible": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/collapsible.tsx",
+        "target": "source/ui/collapsible.tsx.txt",
+        "bytes": 795,
+        "sha256": "c6598e5584f4258b5d9fefadbc5ad6a66888ad58729f4b634a0bb2d9c513188b"
+      },
+      "dependsOn": [],
+      "npm": [
+        "radix-ui"
+      ]
+    },
+    "combobox": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/combobox.tsx",
+        "target": "source/ui/combobox.tsx.txt",
+        "bytes": 9169,
+        "sha256": "4f88734887ed6928ec7f3a78dfc814a48fb0e0c3056fd5825b72b59a61da0d8a"
+      },
+      "dependsOn": [
+        "button",
+        "input-group"
+      ],
+      "npm": [
+        "@base-ui/react",
+        "cn",
+        "lucide-react"
+      ]
+    },
+    "command": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/command.tsx",
+        "target": "source/ui/command.tsx.txt",
+        "bytes": 4819,
+        "sha256": "319e9264567dd46f04d705028bc345470663ca5919f31292c4ec43ea5ceb9336"
+      },
+      "dependsOn": [
+        "dialog"
+      ],
+      "npm": [
+        "cmdk",
+        "cn",
+        "lucide-react"
+      ]
+    },
+    "context-menu": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/context-menu.tsx",
+        "target": "source/ui/context-menu.tsx.txt",
+        "bytes": 8258,
+        "sha256": "bcde5df1ed9887bb050f0badabfb5f79912eb53bdc883dbe6c003d05914d99a4"
+      },
+      "dependsOn": [],
+      "npm": [
+        "cn",
+        "lucide-react",
+        "radix-ui"
+      ]
+    },
+    "dialog": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/dialog.tsx",
+        "target": "source/ui/dialog.tsx.txt",
+        "bytes": 4304,
+        "sha256": "2ade6074e5fad0a4eb171ead44c43d3301a3c83d186d7236fb1fdbea80ee556b"
+      },
+      "dependsOn": [
+        "button"
+      ],
+      "npm": [
+        "cn",
+        "lucide-react",
+        "radix-ui"
+      ]
+    },
+    "direction": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/direction.tsx",
+        "target": "source/ui/direction.tsx.txt",
+        "bytes": 506,
+        "sha256": "84ae2ad658207f0e0f367978e5508cd8027cd00c29c41d3d13db21a708c3d1e6"
+      },
+      "dependsOn": [],
+      "npm": [
+        "radix-ui"
+      ]
+    },
+    "drawer": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/drawer.tsx",
+        "target": "source/ui/drawer.tsx.txt",
+        "bytes": 4245,
+        "sha256": "63f04fe50a4bf29b56b0f5e2944c6efe980b895f589923659cc2e8ecc90b16c6"
+      },
+      "dependsOn": [],
+      "npm": [
+        "cn",
+        "vaul"
+      ]
+    },
+    "dropdown-menu": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/dropdown-menu.tsx",
+        "target": "source/ui/dropdown-menu.tsx.txt",
+        "bytes": 8408,
+        "sha256": "d954efb735f13734751207ad22cb0cddd7f6ec53c59d16675d103dae08cb61fb"
+      },
+      "dependsOn": [],
+      "npm": [
+        "cn",
+        "lucide-react",
+        "radix-ui"
+      ]
+    },
+    "empty": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/empty.tsx",
+        "target": "source/ui/empty.tsx.txt",
+        "bytes": 2386,
+        "sha256": "54f529ccf72c18c4b5abd5586a7cf1f2a4c8d207aac366029d66ed095cb2965d"
+      },
+      "dependsOn": [],
+      "npm": [
+        "class-variance-authority",
+        "cn"
+      ]
+    },
+    "field": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/field.tsx",
+        "target": "source/ui/field.tsx.txt",
+        "bytes": 6170,
+        "sha256": "4a4d17fcb933513f637f9f7e2daf5d8348f7de086b29738337dec7e6dd1819a0"
+      },
+      "dependsOn": [
+        "label",
+        "separator"
+      ],
+      "npm": [
+        "class-variance-authority",
+        "cn"
+      ]
+    },
+    "form": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/form.tsx",
+        "target": "source/ui/form.tsx.txt",
+        "bytes": 3758,
+        "sha256": "dfa22e6614b807df60bbe7e40dd44ef74cf894b358f37c3ed356ebbeef9b4599"
+      },
+      "dependsOn": [
+        "label"
+      ],
+      "npm": [
+        "cn",
+        "radix-ui",
+        "react-hook-form"
+      ]
+    },
+    "hover-card": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/hover-card.tsx",
+        "target": "source/ui/hover-card.tsx.txt",
+        "bytes": 1516,
+        "sha256": "73f59aa759656501ed615604ac3f2c04ba564acaea4529288fe3a487ad934953"
+      },
+      "dependsOn": [],
+      "npm": [
+        "cn",
+        "radix-ui"
+      ]
+    },
+    "input": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/input.tsx",
+        "target": "source/ui/input.tsx.txt",
+        "bytes": 952,
+        "sha256": "0c9457181f6ddc80969bcf854e92c362903a55b6e889fbef3fd85343ecc4af5b"
+      },
+      "dependsOn": [],
+      "npm": [
+        "cn"
+      ]
+    },
+    "input-group": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/input-group.tsx",
+        "target": "source/ui/input-group.tsx.txt",
+        "bytes": 5086,
+        "sha256": "e379899ac50d6cabc9d9eb1668f265176951c62b1fe83a6f23ee97fe8074d526"
+      },
+      "dependsOn": [
+        "button",
+        "input",
+        "textarea"
+      ],
+      "npm": [
+        "class-variance-authority",
+        "cn"
+      ]
+    },
+    "input-otp": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/input-otp.tsx",
+        "target": "source/ui/input-otp.tsx.txt",
+        "bytes": 2244,
+        "sha256": "9f81898aeaabbb104cc22ffda551a333eb22608c543c4800412e2faaa802e311"
+      },
+      "dependsOn": [],
+      "npm": [
+        "cn",
+        "input-otp",
+        "lucide-react"
+      ]
+    },
+    "item": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/item.tsx",
+        "target": "source/ui/item.tsx.txt",
+        "bytes": 4487,
+        "sha256": "9ade8136f010284b7ec0142f52606616dd4b23798012e75a9fc6aac1fb2d792e"
+      },
+      "dependsOn": [
+        "separator"
+      ],
+      "npm": [
+        "class-variance-authority",
+        "cn",
+        "radix-ui"
+      ]
+    },
+    "kbd": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/kbd.tsx",
+        "target": "source/ui/kbd.tsx.txt",
+        "bytes": 853,
+        "sha256": "c0c0ae6a7d1adb7749b9b34cab8f4d2f5caf333e819b64c2051e77f918d3661f"
+      },
+      "dependsOn": [],
+      "npm": [
+        "cn"
+      ]
+    },
+    "label": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/label.tsx",
+        "target": "source/ui/label.tsx.txt",
+        "bytes": 596,
+        "sha256": "344bde38b8531615dbf8e14af3895517c24d8ef6ce56ddeda7e2e6fe4b5d0c00"
+      },
+      "dependsOn": [],
+      "npm": [
+        "cn",
+        "radix-ui"
+      ]
+    },
+    "marker": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/marker.tsx",
+        "target": "source/ui/marker.tsx.txt",
+        "bytes": 1854,
+        "sha256": "036277635df058b8dc6e6dbe5cb738bc595e5035b885be42c60f904263725424"
+      },
+      "dependsOn": [],
+      "npm": [
+        "class-variance-authority",
+        "cn",
+        "radix-ui"
+      ]
+    },
+    "menubar": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/menubar.tsx",
+        "target": "source/ui/menubar.tsx.txt",
+        "bytes": 8379,
+        "sha256": "ca1a7f6775f9095183d63faadc6d4ed5ee2097139b4edeeefa60210379c47092"
+      },
+      "dependsOn": [],
+      "npm": [
+        "cn",
+        "lucide-react",
+        "radix-ui"
+      ]
+    },
+    "message": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/message.tsx",
+        "target": "source/ui/message.tsx.txt",
+        "bytes": 2222,
+        "sha256": "64e9ae0f9d1e268b0ed7b738a53d374d273fe1e7e2dd7b35ad7417e50a9bbe6c"
+      },
+      "dependsOn": [],
+      "npm": [
+        "cn"
+      ]
+    },
+    "message-scroller": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/message-scroller.tsx",
+        "target": "source/ui/message-scroller.tsx.txt",
+        "bytes": 4023,
+        "sha256": "9f7580a8c9a59d28c30da4974a7d17bfe3a710ee945fc72765e8721cd1a6669a"
+      },
+      "dependsOn": [
+        "button"
+      ],
+      "npm": [
+        "@shadcn/react",
+        "cn",
+        "lucide-react"
+      ]
+    },
+    "native-select": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/native-select.tsx",
+        "target": "source/ui/native-select.tsx.txt",
+        "bytes": 1985,
+        "sha256": "4bdbce5575dce610fed747df4547a3d494713f4df8d28e09b3ccee62e4d72f93"
+      },
+      "dependsOn": [],
+      "npm": [
+        "cn",
+        "lucide-react"
+      ]
+    },
+    "navigation-menu": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/navigation-menu.tsx",
+        "target": "source/ui/navigation-menu.tsx.txt",
+        "bytes": 6648,
+        "sha256": "fbe81d7c358df0d21e49b03174ef53be7d66226a3dce1a97ff3d4a260ed833a3"
+      },
+      "dependsOn": [],
+      "npm": [
+        "class-variance-authority",
+        "cn",
+        "lucide-react",
+        "radix-ui"
+      ]
+    },
+    "pagination": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/pagination.tsx",
+        "target": "source/ui/pagination.tsx.txt",
+        "bytes": 2718,
+        "sha256": "224843c4f509e8b8c9848adefa43d1491846f0851138fa9b51cc6ba1319c5653"
+      },
+      "dependsOn": [
+        "button"
+      ],
+      "npm": [
+        "cn",
+        "lucide-react"
+      ]
+    },
+    "popover": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/popover.tsx",
+        "target": "source/ui/popover.tsx.txt",
+        "bytes": 2347,
+        "sha256": "3f99d3add6c9fa4f03721e81297ee10e1310785ee1d9d9d4c82a114d84ab0757"
+      },
+      "dependsOn": [],
+      "npm": [
+        "cn",
+        "radix-ui"
+      ]
+    },
+    "progress": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/progress.tsx",
+        "target": "source/ui/progress.tsx.txt",
+        "bytes": 725,
+        "sha256": "e012e1f7e6e66d11229d1233eccf91954edcd9179b418ff1d114dc651b86fd35"
+      },
+      "dependsOn": [],
+      "npm": [
+        "cn",
+        "radix-ui"
+      ]
+    },
+    "radio-group": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/radio-group.tsx",
+        "target": "source/ui/radio-group.tsx.txt",
+        "bytes": 1450,
+        "sha256": "cfc4f99ee68be2fbbd70de3ffad82e1462d5e8e0bb0aecfd190a4f5115325862"
+      },
+      "dependsOn": [],
+      "npm": [
+        "cn",
+        "lucide-react",
+        "radix-ui"
+      ]
+    },
+    "resizable": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/resizable.tsx",
+        "target": "source/ui/resizable.tsx.txt",
+        "bytes": 1805,
+        "sha256": "aaf3ea20e8060c75dd86e06fedfca053d49f81071123ba647b5699efcbc010ea"
+      },
+      "dependsOn": [],
+      "npm": [
+        "cn",
+        "lucide-react",
+        "react-resizable-panels"
+      ]
+    },
+    "scroll-area": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/scroll-area.tsx",
+        "target": "source/ui/scroll-area.tsx.txt",
+        "bytes": 1629,
+        "sha256": "8b73bb9be51300079c7f561bafbe43ee10f6f464cf39c8c1b25123cd4edb94dd"
+      },
+      "dependsOn": [],
+      "npm": [
+        "cn",
+        "radix-ui"
+      ]
+    },
+    "select": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/select.tsx",
+        "target": "source/ui/select.tsx.txt",
+        "bytes": 6343,
+        "sha256": "962830436bd0b7ee50e556f0747e277d6a86869ed27d167516346b15f26309d8"
+      },
+      "dependsOn": [],
+      "npm": [
+        "cn",
+        "lucide-react",
+        "radix-ui"
+      ]
+    },
+    "separator": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/separator.tsx",
+        "target": "source/ui/separator.tsx.txt",
+        "bytes": 684,
+        "sha256": "ad7d5403fe337160e41dbf04147896e448ae3a747b8d06660d627d74d60021bc"
+      },
+      "dependsOn": [],
+      "npm": [
+        "cn",
+        "radix-ui"
+      ]
+    },
+    "sheet": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/sheet.tsx",
+        "target": "source/ui/sheet.tsx.txt",
+        "bytes": 4178,
+        "sha256": "ea473d38a26a9b0b879e5a13139899ad45e9782e896b3fa205c7763a6c506876"
+      },
+      "dependsOn": [],
+      "npm": [
+        "cn",
+        "lucide-react",
+        "radix-ui"
+      ]
+    },
+    "sidebar": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/sidebar.tsx",
+        "target": "source/ui/sidebar.tsx.txt",
+        "bytes": 21713,
+        "sha256": "2ba1a9b9422f4172373f4cd0587b675d2331a41f4fa68f65dab2b23ca98fd9d2"
+      },
+      "dependsOn": [
+        "button",
+        "input",
+        "separator",
+        "sheet",
+        "skeleton",
+        "tooltip"
+      ],
+      "npm": [
+        "class-variance-authority",
+        "cn",
+        "lucide-react",
+        "radix-ui"
+      ],
+      "helpers": [
+        "use-mobile"
+      ]
+    },
+    "skeleton": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/skeleton.tsx",
+        "target": "source/ui/skeleton.tsx.txt",
+        "bytes": 267,
+        "sha256": "f51ce0fcd31e5c31437382e80ea0af94b4fc3d64221d27091d36824546780a43"
+      },
+      "dependsOn": [],
+      "npm": [
+        "cn"
+      ]
+    },
+    "slider": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/slider.tsx",
+        "target": "source/ui/slider.tsx.txt",
+        "bytes": 1981,
+        "sha256": "6a531f6182de6efec2c25d30a7626b66cbf11cf52d505e47f907124934f7188e"
+      },
+      "dependsOn": [],
+      "npm": [
+        "cn",
+        "radix-ui"
+      ]
+    },
+    "sonner": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/sonner.tsx",
+        "target": "source/ui/sonner.tsx.txt",
+        "bytes": 1034,
+        "sha256": "13ccc9b0fe4248e622f83a1d3b2f0566b72b5e04162d7d0c8db8945ecc71b55f"
+      },
+      "dependsOn": [],
+      "npm": [
+        "lucide-react",
+        "next-themes",
+        "sonner"
+      ]
+    },
+    "spinner": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/spinner.tsx",
+        "target": "source/ui/spinner.tsx.txt",
+        "bytes": 321,
+        "sha256": "5d040fc49cb54c0296070644053b5a8840ddbfca89a430546bf308df3fffad65"
+      },
+      "dependsOn": [],
+      "npm": [
+        "cn",
+        "lucide-react"
+      ]
+    },
+    "switch": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/switch.tsx",
+        "target": "source/ui/switch.tsx.txt",
+        "bytes": 1398,
+        "sha256": "743676f33f823ffa8008bbd5eb94cb68e227599447d60e132a202291a395f8e4"
+      },
+      "dependsOn": [],
+      "npm": [
+        "cn",
+        "radix-ui"
+      ]
+    },
+    "table": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/table.tsx",
+        "target": "source/ui/table.tsx.txt",
+        "bytes": 2468,
+        "sha256": "bd1a9fc83a5a2149e504038e274bb7e5a0351af59f6896df52ac4d5b439695ac"
+      },
+      "dependsOn": [],
+      "npm": [
+        "cn"
+      ]
+    },
+    "tabs": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/tabs.tsx",
+        "target": "source/ui/tabs.tsx.txt",
+        "bytes": 3772,
+        "sha256": "e1df6e2f95ece373ca909c1d54b8ba8cf4c47dd425c1784bbb9a01c38dd0936b"
+      },
+      "dependsOn": [],
+      "npm": [
+        "class-variance-authority",
+        "cn",
+        "radix-ui"
+      ]
+    },
+    "textarea": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/textarea.tsx",
+        "target": "source/ui/textarea.tsx.txt",
+        "bytes": 749,
+        "sha256": "5cafcfeeee29534f449387a16b585f5923d2faab1a0cdc50a874416b175f59ce"
+      },
+      "dependsOn": [],
+      "npm": [
+        "cn"
+      ]
+    },
+    "toggle": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/toggle.tsx",
+        "target": "source/ui/toggle.tsx.txt",
+        "bytes": 1555,
+        "sha256": "28ae7d72730890a3ba6c668fd511c63a358ad26534c2c25d5922748d47e1fa99"
+      },
+      "dependsOn": [],
+      "npm": [
+        "class-variance-authority",
+        "cn",
+        "radix-ui"
+      ]
+    },
+    "toggle-group": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/toggle-group.tsx",
+        "target": "source/ui/toggle-group.tsx.txt",
+        "bytes": 2309,
+        "sha256": "45186473eaa30a966adf16e2b0aa0d16522425fda0658e2c85b8dcb1b62956ef"
+      },
+      "dependsOn": [
+        "toggle"
+      ],
+      "npm": [
+        "class-variance-authority",
+        "cn",
+        "radix-ui"
+      ]
+    },
+    "tooltip": {
+      "file": {
+        "origin": "shadcn-ui",
+        "path": "apps/v4/registry/new-york-v4/ui/tooltip.tsx",
+        "target": "source/ui/tooltip.tsx.txt",
+        "bytes": 1820,
+        "sha256": "611e4305879b2773eafe76bf3c5caa69d8e47367fd97887a71634a27828f4433"
+      },
+      "dependsOn": [],
+      "npm": [
+        "cn",
+        "radix-ui"
+      ]
+    }
+  }
+}

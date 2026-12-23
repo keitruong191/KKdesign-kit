@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- **Start a project from shadcn/ui.** `init` now asks whether you have a
+  design system, want to start from shadcn/ui or have none yet. The new
+  `kkdesign_systems` helper fetches shadcn/ui 4.24.1 from its own repository,
+  and the type, spacing and shadow scales it builds on from Tailwind CSS
+  4.3.0, only after you agree to the listed files. The kit ships addresses and
+  checksums, not the design system. The foundation always comes whole; you
+  choose the components, and the ones they need come along.
+- **Your brand color in the foundation.** One hex color sets primary, focus
+  ring and sidebar colors in light and dark, with readable text on each, and
+  a preview page shows the result. You can change it later (`brand`) or fetch
+  more components (`add`) without losing it. See
+  [design systems](references/design-systems.md).
 - **`oklch()` and `oklab()` colors are read**
   ([issue #75](https://github.com/keitruong191/kkdesign-kit/issues/75)). The
   conformance check and the code index skipped them without a word, although

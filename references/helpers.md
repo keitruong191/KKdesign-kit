@@ -34,10 +34,14 @@ translate `$KK` into this PowerShell form and pass the
 helper arguments as an array. Do not add policy bypass flags or ask users to
 configure a terminal. `HELPER` must be one of `kkdesign_core`, `kkdesign_project`,
 `kkdesign_sources`, `kkdesign_task`, `kkdesign_review`, `kkdesign_conform`, `kkdesign_learn`, `kkdesign_screens`, `kkdesign_code`,
-`kkdesign_install`, or `materialize_example`; executable paths are rejected.
+`kkdesign_systems`, `kkdesign_install`, or `materialize_example`; executable paths are rejected.
 The packaging helper does not authorize standalone plugin installation/lifecycle.
 
-Helper mode never downloads, provisions, repairs caches or edits plugin bytes.
+Helper mode never provisions, repairs caches or edits plugin bytes, and it
+downloads nothing by itself. Two helpers read the network when asked:
+`kkdesign_sources` for a declared Figma REST source, and `kkdesign_systems
+fetch`/`add` with `--write`, after the user agreed to the listed files
+([design systems](design-systems.md)).
 It checks the pinned bootstrap artifact and full inventory before executing
 Python, then verifies the requirements-matched runtime and receipt before
 starting the requested helper. Missing bootstrap/runtime means choose Setup;
