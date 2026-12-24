@@ -23,6 +23,14 @@
   literal may differ from the token by one step per channel, because such
   values are usually rounded. Projects that use these colors can see new
   findings.
+- **Web components exported in a list are indexed**
+  ([issue #78](https://github.com/keitruong191/kkdesign-kit/issues/78)). The
+  code index skipped `export { Card, CardTitle }` and `export default Card`,
+  so an app built on shadcn/ui looked as if it used no DS component. Both are
+  read now. Parts such as `CardHeader` beside a matched `Card` are counted in
+  the drift report instead of being listed as "only in code". React contexts
+  are no longer indexed as components. Run `kkdesign_code index --write` again
+  to update an existing index.
 - `rgb()` and `hsl()` with underscores, as in `bg-[rgb(36_87_166)]`, are
   checked too.
 
