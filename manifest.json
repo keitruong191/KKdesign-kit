@@ -134,6 +134,7 @@
     "scripts/kkdesign_screens.py",
     "scripts/kkdesign_code.py",
     "scripts/kkdesign_native.py",
+    "scripts/kkdesign_relations.py",
     "scripts/kkdesign_systems.py",
     "references/design-systems.md",
     "templates/design-systems/shadcn-ui.json",

@@ -16,7 +16,8 @@ Readers, by platform (``--readers`` picks some):
   ``values-night`` as mode ``dark``; ``compose`` reads ``Color(...)``/``.dp`` constants and
   Material color schemes in Kotlin;
 - every platform: ``components`` lists UI component names (SwiftUI views, public
-  ``@Composable`` functions, exported web components).
+  ``@Composable`` functions, exported web components). For JSX/TSX it also records which
+  component uses which, and the pages and other components outside the component folders.
 
 Swift, Kotlin and JS/TS are read with patterns (``confidence: heuristic``), not compiled.
 
@@ -25,6 +26,7 @@ Swift, Kotlin and JS/TS are read with patterns (``confidence: heuristic``), not 
 ``--html`` it also rebuilds ``design/code-drift.html``, the comparison table.
 ``decide`` records which side the user says wins for one drifting token in
 ``design/drift-decisions.json`` (with ``--write``). Nothing here edits code or the DS.
+``tree`` prints what a component is made of or where it is used, from the index alone.
 ``validate`` checks the index and the decisions.
 """
 
@@ -48,12 +50,13 @@ from kkdesign_core import atomic_write_bytes, json_bytes  # noqa: E402
 from kkdesign_conform import (ConformError, _hex_color, _length_px, _token_color,  # noqa: E402
                               _token_values, load_config, load_registry, normalize_color)
 import kkdesign_native as native  # noqa: E402
+import kkdesign_relations as relations  # noqa: E402
 
 INDEX_PATH = 'design/code-index.json'
 DECISIONS_PATH = 'design/drift-decisions.json'
 HTML_PATH = 'design/code-drift.html'
-SCHEMA_VERSION = '1.1.0'
-READ_SCHEMA_VERSIONS = ('1.0.0', '1.1.0')
+SCHEMA_VERSION = '1.2.0'
+READ_SCHEMA_VERSIONS = ('1.0.0', '1.1.0', '1.2.0')
 DECISIONS_SCHEMA_VERSION = '1.0.0'
 CHOICES = ('code', 'ds', 'intentional')
 STATES = ('open', 'decided', 'stale', 'resolved', 'gone')
@@ -632,6 +635,54 @@ def read_components(entries, cache, skipped, notes, options):
     return found, files
 
 
+def read_relations(entries, cache, skipped, notes, options, prefix, components, modules):
+    """Add ``uses`` to the web components and return the rows only the tree needs.
+
+    Those are pages (components outside the component folders) and duplicates (components
+    whose name another file already gave to the index); drift compares neither with the DS.
+    """
+    listed = {(row['file'], row['name']): row for row in components}
+    parsed, texts = {}, {}
+    for rel, path in entries:
+        if not rel.lower().endswith(relations.FILE_SUFFIXES) or _TEST_PATH.search(rel):
+            continue
+        text = _load(cache, rel, path, skipped)
+        if text is None:
+            continue
+        inside = _component_file(rel, options['platform'], options)
+        parsed[rel], texts[rel] = relations.read_file(text, rel, name_default=not inside), text
+        for row in parsed[rel]['components']:
+            first = listed.get((rel, row['name']))
+            row['role'] = None if first else 'duplicate' if inside else 'page'
+            row['id'] = first['id'] if first else '%s%s:%s#%s' % (
+                prefix, 'component' if inside else 'page', rel, row['name'])
+    linked, missed = relations.link(parsed, modules)
+    if missed:
+        notes.add('%d component use(s) could not be linked to an indexed component' % missed)
+    if parsed:
+        notes.add(relations.LIMITATION)
+    used = {identifier for uses, _ in linked.values() for identifier in uses}
+    pages, files = [], []
+    for rel, data in parsed.items():
+        kept = False
+        for item in data['components']:
+            uses, packages = linked[(rel, item['name'])]
+            row = listed.get((rel, item['name']))
+            if row is None:
+                if item['role'] == 'page' and not (uses or packages or item['id'] in used):
+                    continue
+                row = {'id': item['id'], 'root': options['path'], 'name': item['name'], 'file': rel,
+                       'line': _line(texts[rel], item['offset']), 'role': item['role']}
+                pages.append(row)
+                kept = True
+            row['uses'] = uses
+            if packages:
+                row['packageUses'] = packages
+        if kept:
+            files.append((rel, texts[rel].encode('utf-8')))
+    return pages, files
+
+
 TOKEN_READERS = {'css': read_web, 'xcassets': read_ios, 'android-xml': read_android, 'swift': read_swift,
                  'compose': read_compose, 'js-theme': read_js_theme}
 
@@ -715,8 +766,12 @@ def root_options(root):
             'themeFiles': list(root.get('themeFiles') or []), 'componentDirs': list(root.get('componentDirs') or [])}
 
 
-def scan_root(project, root, platform=None, include=(), exclude=(), readers=None, theme_files=(), component_dirs=()):
-    """Scan one root; returns its root record, its tokens, its components and the skipped files."""
+def scan_root(project, root, platform=None, include=(), exclude=(), readers=None, theme_files=(), component_dirs=(),
+              modules=()):
+    """Scan one root; returns its root record, its tokens, its components and the skipped files.
+
+    ``modules`` are the DS packages (components.modules) whose components are recorded as uses.
+    """
     if isinstance(root, dict):
         options = root_options(root)
     else:
@@ -737,10 +792,23 @@ def scan_root(project, root, platform=None, include=(), exclude=(), readers=None
         found_components, read = read_components(entries, cache, skipped, notes, options)
         files.update(read)
     tokens = _resolve(rows, notes)
+    prefix = normalized + ':'
+    components, seen = [], set()
+    for item in sorted(found_components, key=lambda item: (item['name'], item['file'])):
+        if item['name'] in seen:
+            notes.add('Some component names are declared in more than one file; the first is compared with the DS')
+            continue
+        seen.add(item['name'])
+        components.append({'id': prefix + 'component:' + item['name'], 'root': normalized, 'name': item['name'],
+                           'file': item['file'], 'line': item['line']})
+    if 'components' in options['readers'] and options['platform'] == 'web':
+        pages, read = read_relations(entries, cache, skipped, notes, dict(options, path=normalized), prefix,
+                                     components, modules)
+        components.extend(pages)
+        files.update(read)
     digest = hashlib.sha256()
     for rel, data in sorted(files.items()):
         digest.update(rel.encode('utf-8') + b'\0' + hashlib.sha256(data).digest())
-    prefix = normalized + ':'
     out = []
     for token in sorted(tokens, key=lambda item: item['key']):
         row = {'id': prefix + token['key'], 'root': normalized, 'name': token['name'], 'type': token['type'],
@@ -752,14 +820,6 @@ def scan_root(project, root, platform=None, include=(), exclude=(), readers=None
             row['reader'] = token['reader']
             row['confidence'] = 'heuristic' if token['reader'] in HEURISTIC_READERS else 'exact'
         out.append(row)
-    components, seen = [], set()
-    for item in sorted(found_components, key=lambda item: (item['name'], item['file'])):
-        if item['name'] in seen:
-            notes.add('Some component names are declared in more than one file; the first is kept')
-            continue
-        seen.add(item['name'])
-        components.append({'id': prefix + 'component:' + item['name'], 'root': normalized, 'name': item['name'],
-                           'file': item['file'], 'line': item['line']})
     if not files:
         notes.add('No supported ' + options['platform'] + ' token or component files were found under this root')
     record = {'path': normalized, 'platform': options['platform'], 'include': options['include'],
@@ -820,6 +880,10 @@ def validate_index(index):
         seen.add(row['id'])
         if row.get('root') not in roots:
             errors.append('component ' + row['id'] + ' points to unknown root ' + str(row.get('root')))
+    for row in index.get('components', []):
+        for target in (row.get('uses') or []) if isinstance(row, dict) else []:
+            if target not in seen:
+                errors.append('component %s uses unknown component %s' % (row.get('id'), target))
     return errors
 
 
@@ -845,12 +909,12 @@ def _token_signature(row):
     return {key: row.get(key) for key in ('type', 'value', 'modes', 'aliasOf')}
 
 
-def build_index(project, index, roots):
+def build_index(project, index, roots, modules=()):
     """Rescan the given roots (records, dicts or (path, platform, include, exclude)); keep the other stored roots."""
     scanned_paths = []
     new_roots, new_tokens, new_components, report_roots = [], [], [], []
     for root in roots:
-        record, tokens, components, skipped = scan_root(project, root_options(root))
+        record, tokens, components, skipped = scan_root(project, root_options(root), modules=modules)
         if record['path'] in scanned_paths:
             raise CodeIndexError('Root given twice: ' + record['path'])
         scanned_paths.append(record['path'])
@@ -864,7 +928,10 @@ def build_index(project, index, roots):
                 by_reader[token['reader']] = by_reader.get(token['reader'], 0) + 1
         report_roots.append({'path': record['path'], 'platform': record['platform'], 'readers': record['readers'],
                              'files': record['files'], 'tokens': counts, 'tokensByReader': by_reader,
-                             'components': len(components), 'limitations': record['limitations'],
+                             'components': sum(1 for row in components if not row.get('role')),
+                             'pages': sum(1 for row in components if row.get('role') == 'page'),
+                             'relations': sum(len(row.get('uses') or []) + len(row.get('packageUses') or [])
+                                              for row in components), 'limitations': record['limitations'],
                              'skipped': skipped[:40], 'skippedCount': len(skipped)})
     kept_roots = [row for row in index['roots'] if row['path'] not in scanned_paths]
     kept_tokens = [row for row in index['tokens'] if row.get('root') not in scanned_paths]
@@ -1148,9 +1215,14 @@ def _is_part(item, matched_names):
         for base in matched_names.get((item.get('root'), file), ()))
 
 
+def _own_components(index):
+    """Components compared with the DS; pages and duplicates only take part in the component tree."""
+    return [row for row in index.get('components') or [] if not row.get('role')]
+
+
 def drift_components(index, registry, findings, prefixes=(), excluded=None):
     """Add componentCodeOnly and componentDsUnused findings; returns summary counts and an optional hint."""
-    code = [item for item in index.get('components') or [] if not (excluded and excluded(item))]
+    code = [item for item in _own_components(index) if not (excluded and excluded(item))]
     ds = ds_components(registry)
     by_key = {}
     for row in ds:
@@ -1258,7 +1330,7 @@ def drift(index, registry, rem_base=16.0, decisions=None, exclude=(), prefixes=(
             findings['dsUnused'].append({'ds': row['id'], 'name': row['name'], 'type': row['kind'],
                                          'dsValues': _shown(row['kind'], row['values'])})
     if excluded:
-        skipped += sum(1 for item in index.get('components') or [] if excluded(item))
+        skipped += sum(1 for item in _own_components(index) if excluded(item))
     component_counts, prefix_hint = drift_components(index, registry, findings, prefixes, excluded)
     limitations = []
     for root in index.get('roots', []):
@@ -2180,6 +2252,13 @@ def main(argv=None):
     decide_cmd.add_argument('--registry', help='source registry (default: PROJECT/design/sources.json)')
     decide_cmd.add_argument('--config', help='conformance config for spacing.remBase')
     decide_cmd.add_argument('--write', action='store_true', help='write design/drift-decisions.json (default: preview)')
+    tree_cmd = sub.add_parser('tree', help='Show what a web component is made of, or where it is used')
+    tree_cmd.add_argument('--project', required=True)
+    tree_cmd.add_argument('--component', help='name, id or file of the component or page to open up')
+    tree_cmd.add_argument('--used-by', help='name or id of the component whose users to list')
+    tree_cmd.add_argument('--depth', type=int, default=relations.DEFAULT_DEPTH,
+                          help='levels to show (default: %d)' % relations.DEFAULT_DEPTH)
+    tree_cmd.add_argument('--format', choices=('json', 'text'), default='text')
     validate = sub.add_parser('validate', help='Check design/code-index.json')
     validate.add_argument('--project', required=True)
     args = parser.parse_args(argv)
@@ -2195,6 +2274,13 @@ def main(argv=None):
                 errors += ['drift decisions: ' + error for error in validate_drift_decisions(project)]
             print(json.dumps({'status': 'fail' if errors else 'pass', 'errors': errors}, ensure_ascii=False, indent=2))
             return int(bool(errors))
+        if args.command == 'tree':
+            result = relations.query(load_index(project, required=True), args.component, args.used_by, args.depth)
+            if args.format == 'text':
+                sys.stdout.write(relations.text(result))
+            else:
+                print(json.dumps({'status': 'pass', 'index': INDEX_PATH, **result}, ensure_ascii=False, indent=2))
+            return 0
         if args.command in ('drift', 'decide'):
             index = load_index(project, required=True)
             registry_path = args.registry or project / 'design/sources.json'
@@ -2239,7 +2325,9 @@ def main(argv=None):
                                  indent=2))
             return 0
         current = load_index(project)
-        result, report = build_index(project, current, _roots_from_args(args, current))
+        config_path = project / 'design/conformance.json'
+        modules = load_config(config_path if config_path.is_file() else None)['modules']
+        result, report = build_index(project, current, _roots_from_args(args, current), modules)
         if args.write:
             atomic_write_bytes(project / INDEX_PATH, json_bytes(result))
         print(json.dumps({'status': 'written' if args.write else 'preview', 'index': INDEX_PATH, **report},
