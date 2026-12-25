@@ -515,6 +515,25 @@ struct Card: View { var body: some View { Text("x") } }
         self.assertEqual(native.pascal_from_stem('promo-card'), 'PromoCard')
         self.assertIsNone(native.pascal_from_stem('index'))
 
+    def test_web_components_exported_apart_from_their_declaration(self):
+        def names(text):
+            return [name for name, _ in native.components(text, 'js')]
+
+        listed = ('import { Slot } from "radix-ui"\nfunction Card() {}\nconst CardTitle = () => null\n'
+                  'const Base = () => null\nfunction Hidden() {}\nconst cardVariants = {}\n'
+                  'type CardProps = {}\nconst CardContext = React.createContext<string>("")\n'
+                  'export {\n  Card,\n  CardTitle, // note\n  Base as Button,\n  cardVariants,\n  Slot,\n'
+                  '  CardContext,\n  type CardProps,\n}\n')
+        self.assertEqual(names(code._js_clean(listed)), ['Card', 'CardTitle', 'Button'])
+        self.assertEqual(native.components(listed, 'js')[0][1], listed.index('Card() {}'))
+        self.assertEqual(names('function Card() {}\nexport { Card as default }\n'), ['Card'])
+        self.assertEqual(names('function Card() {}\nexport default Card'), ['Card'])
+        self.assertEqual(names('const Card = () => null;\nexport default React.memo(Card);\n'), ['Card'])
+        self.assertEqual(names('export function Card() {}\nexport { Card }\n'), ['Card'])
+        self.assertEqual(names('export { Card } from "./card"\nexport * from "./badge"\n'), [])
+        self.assertEqual(names('import { Card } from "./card"\nexport { Card }\nexport default Card\n'), [])
+        self.assertEqual(names('export const CardContext = createContext(null)\n'), [])
+
 
 class NativeIndexTests(unittest.TestCase):
     @classmethod
@@ -797,6 +816,21 @@ class DriftOptionTests(unittest.TestCase):
         self.assertEqual(code.strip_prefix('XXLabel', ['XX']), 'Label')
         self.assertEqual(code.strip_prefix('XXL', ['XX']), 'XXL')
         self.assertEqual(code.strip_prefix('Xxtra', ['XX']), 'Xxtra')
+
+    def test_parts_of_a_matched_web_component_are_not_listed(self):
+        def row(name, file):
+            return {'id': 'web:component:' + name, 'root': 'src', 'name': name, 'file': file, 'line': 1}
+
+        index = dict(self.index([]), components=[
+            row('Card', 'src/card.tsx'), row('CardHeader', 'src/card.tsx'), row('Cardinal', 'src/card.tsx'),
+            row('CardGallery', 'src/gallery.tsx'), row('AlertBox', 'src/alert.tsx')])
+        result = code.drift(index, self.registry(['Card', 'Alert']))
+        self.assertEqual(sorted(item['name'] for item in result['findings']['componentCodeOnly']),
+                         ['AlertBox', 'CardGallery', 'Cardinal'])
+        self.assertEqual((result['summary']['componentsMatched'], result['summary']['componentParts']), (1, 1))
+        self.assertIn('1 more are parts of a matched component', code.drift_text(result))
+        swift = dict(index, components=[dict(item, file='Card.swift') for item in index['components'][:2]])
+        self.assertEqual(code.drift(swift, self.registry(['Card']))['summary']['componentParts'], 0)
 
     def test_prefix_hint(self):
         index = self.index(['ABButton', 'ABToast', 'ABCard', 'ABChip', 'Spacer'])

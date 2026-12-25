@@ -763,7 +763,30 @@ _KOTLIN_COMPOSABLE = re.compile(r'((?:@[\w.]+(?:\([^)]*\))?\s+)+)((?:(?:public|i
 _JS_COMPONENT = re.compile(r'(?m)^\s*export\s+(?:default\s+)?(?:async\s+)?function\s*\*?\s*([A-Z]\w*)|'
                            r'^\s*export\s+(?:const|let)\s+([A-Z]\w*)\s*(?::[^=\n]+)?=|'
                            r'^\s*export\s+(?:default\s+)?class\s+([A-Z]\w*)')
+_JS_DECLARED = re.compile(r'(?m)^(?:export\s+(?:default\s+)?)?(?:(?:async\s+)?function\s*\*?\s*|(?:const|let|class)\s+)'
+                          r'([A-Z]\w*)')
+_JS_CONTEXT = re.compile(r'(?m)^(?:export\s+)?const\s+([A-Z]\w*)\s*(?::[^=\n]+)?=\s*(?:React\.)?createContext\b')
+_JS_EXPORT_LIST = re.compile(r'(?m)^\s*export\s*\{([^{}]*)\}(?!\s*from\b)')
+_JS_EXPORT_DEFAULT = re.compile(r'(?m)^\s*export\s+default\s+(?:[\w.]+\(\s*)*([A-Z]\w*)\s*[);\n]')
 _PASCAL = re.compile(r'^[A-Z][A-Za-z0-9]*[a-z][A-Za-z0-9]*$')
+
+
+def _js_listed_exports(clean):
+    """(exported name, declaration offset) of names exported apart from their declaration.
+
+    Covers ``export { Card, Base as Button }`` and ``export default Card``. Names that are
+    not declared in the file (re-exports, imports, types) are left out.
+    """
+    declared = {}
+    for match in _JS_DECLARED.finditer(clean):
+        declared.setdefault(match.group(1), match.start(1))
+    pairs = []
+    for match in _JS_EXPORT_LIST.finditer(clean):
+        for part in match.group(1).split(','):
+            names = re.split(r'\s+as\s+', part.strip())
+            pairs.append((names[0], names[0] if names[-1] == 'default' else names[-1]))
+    pairs.extend((match.group(1),) * 2 for match in _JS_EXPORT_DEFAULT.finditer(clean + '\n'))
+    return [(exported, declared[local]) for local, exported in pairs if local in declared]
 
 
 def components(clean, lang):
@@ -787,8 +810,10 @@ def components(clean, lang):
         for match in _JS_COMPONENT.finditer(clean):
             name = match.group(1) or match.group(2) or match.group(3)
             offset = match.start(1) if match.group(1) else (match.start(2) if match.group(2) else match.start(3))
-            if _PASCAL.match(name):
-                found.append((name, offset))
+            found.append((name, offset))
+        contexts = {match.start(1) for match in _JS_CONTEXT.finditer(clean)}
+        found = sorted((row for row in found + _js_listed_exports(clean)
+                        if _PASCAL.match(row[0]) and row[1] not in contexts), key=lambda row: row[1])
     seen, unique = set(), []
     for name, offset in found:
         if name not in seen:

@@ -1140,6 +1140,14 @@ def _prefix_hint(code, matched, prefixes):
             % (number, len(code), prefix)).replace('XX', prefix)
 
 
+def _is_part(item, matched_names):
+    """A web component declared next to a DS-matched one it is named after: CardHeader beside Card."""
+    file, name = item.get('file') or '', item['name']
+    return file.lower().endswith(('.jsx', '.tsx')) and any(
+        name.startswith(base) and name[len(base):len(base) + 1].isupper()
+        for base in matched_names.get((item.get('root'), file), ()))
+
+
 def drift_components(index, registry, findings, prefixes=(), excluded=None):
     """Add componentCodeOnly and componentDsUnused findings; returns summary counts and an optional hint."""
     code = [item for item in index.get('components') or [] if not (excluded and excluded(item))]
@@ -1148,12 +1156,18 @@ def drift_components(index, registry, findings, prefixes=(), excluded=None):
     for row in ds:
         for key in row['keys']:
             by_key.setdefault(key, []).append(row)
-    used, matched = set(), 0
+    used, unmatched, matched_names, parts = set(), [], {}, 0
     for item in code:
         hits = [row for key in _component_keys(item['name'], prefixes) for row in by_key.get(key, [])]
         if hits:
-            matched += 1
+            matched_names.setdefault((item.get('root'), item.get('file') or ''), []).append(item['name'])
             used.update(row['id'] for row in hits)
+        else:
+            unmatched.append(item)
+    matched = len(code) - len(unmatched)
+    for item in unmatched:
+        if _is_part(item, matched_names):
+            parts += 1
             continue
         findings['componentCodeOnly'].append({'code': item['id'], 'name': item['name'], 'type': 'component',
                                               'file': item.get('file'), 'line': item.get('line'),
@@ -1162,8 +1176,9 @@ def drift_components(index, registry, findings, prefixes=(), excluded=None):
         for row in ds:
             if row['id'] not in used:
                 findings['componentDsUnused'].append({'ds': row['id'], 'name': row['name'], 'type': 'component'})
-    counts = {'codeComponents': len(code), 'dsComponents': len(ds), 'componentsMatched': matched}
-    return counts, _prefix_hint(code, matched, prefixes)
+    counts = {'codeComponents': len(code), 'dsComponents': len(ds), 'componentsMatched': matched,
+              'componentParts': parts}
+    return counts, _prefix_hint(code, matched + parts, prefixes)
 
 
 def _exclusion(patterns):
@@ -1510,6 +1525,9 @@ def drift_text(result):
                      'components not seen in code.' % (summary['codeComponents'], summary['dsComponents'],
                                                        summary['componentsMatched'], summary['componentCodeOnly'],
                                                        summary['componentDsUnused']))
+    if summary.get('componentParts'):
+        lines.append('%d more are parts of a matched component (CardHeader beside Card) and are not listed.'
+                     % summary['componentParts'])
     if summary.get('excluded'):
         lines.append('%d code tokens or components left out by drift.exclude.' % summary['excluded'])
     states = summary.get('states', {})

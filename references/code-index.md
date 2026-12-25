@@ -28,7 +28,7 @@ Each platform has readers; all run by default and `--readers` picks some.
 | `ios` | `swift` | Type- and file-level constants and one-expression computed properties (`static var primary: Color { .neutral900 }`) set to `Color(red:green:blue:)`, `Color(.sRGB, ...)`, `UIColor(red:...)`, `Color(hex:)`, `Color(white:)`, `#colorLiteral`, or `Color("Asset")` (an alias of the colorset), or another constant (`.neutral900`, `Palette.blue`); light/dark helpers such as `.adaptive(light: a, dark: b)` or `Color(light:dark:)` whose two values are colors or constants; token tables written as `switch` (`func spacing(_ t: SpacingToken) -> CGFloat { switch t { case .md: 12 } }` gives `spacing.md`, `var value: CGFloat { switch self { ... } }` in `enum RadiusToken` gives `RadiusToken.md`) where a case returns one value; numbers in types or names about spacing, padding, radius, corner, size or layout, as `pt`, unless the name also speaks of app logic (page, limit, count, batch, pixel, cache, timeout ...), as in `pageSize` or `maxPixelSize` | A light/dark helper gives mode `dark` |
 | `android` | `android-xml` | `<color>` and `<dimen>` in `res/values*/*.xml` | `values-night` gives mode `dark` |
 | `android` | `compose` | File- and object-level `val`s set to `Color(0xAARRGGBB)`, `Color(red, green, blue[, alpha])`, `parseColor`/`toColorInt`, `colorResource(R.color.x)` or `16.dp`/`14.sp`; `lightColorScheme`/`darkColorScheme` (and Material 2 `lightColors`/`darkColors`) arguments as `colorScheme.<slot>` | The dark scheme gives mode `dark` |
-| all | `components` | Component names: SwiftUI `struct X: View`, public `@Composable fun X(`, exported PascalCase functions, consts and classes in `.jsx/.tsx` and `.vue/.svelte` files under a `components` folder (or `--components` globs) | None |
+| all | `components` | Component names: SwiftUI `struct X: View`, public `@Composable fun X(`, exported PascalCase functions, consts and classes in `.jsx/.tsx`, also through `export { Card }` or `export default Card` when declared in the same file (re-exports and React contexts are left out), and `.vue/.svelte` files under a `components` folder (or `--components` globs) | None |
 
 The `swift`, `compose` and `js-theme` readers use patterns, not a compiler, so
 their tokens carry `confidence: heuristic` (the others `exact`); the drift
@@ -102,7 +102,7 @@ mode carries a `delta`: ΔE (CIE76) for colors, with "barely visible" under 2,
 | `nameDiffers` | Same value as a DS token, another name: probably the same token. |
 | `codeOnly` | A value no DS token has. |
 | `dsUnused` | A DS token no code token matches by name or value. |
-| `componentCodeOnly` | A code component no DS component matches by name (`PrimaryButton` = "Primary Button" = "Primarybutton"; a trailing `View`, `Component`, `Wrapper`, `Container` or `Selector` is ignored, and a DS name `Forms/Dropdown` also matches `Dropdown`). |
+| `componentCodeOnly` | A code component no DS component matches by name (`PrimaryButton` = "Primary Button" = "Primarybutton"; a trailing `View`, `Component`, `Wrapper`, `Container` or `Selector` is ignored, and a DS name `Forms/Dropdown` also matches `Dropdown`). In `.jsx/.tsx`, a component declared beside a matched one and named after it (`CardHeader` beside `Card`) is a part of it: counted in `summary.componentParts`, not listed. |
 | `componentDsUnused` | A DS component no code component matches by name. |
 
 Two keys of `design/conformance.json` tune the report, both optional:
