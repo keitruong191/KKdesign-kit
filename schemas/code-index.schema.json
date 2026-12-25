@@ -2,14 +2,14 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://kkdesign-kit.local/schemas/code-index.schema.json",
   "title": "KKdesign-kit code index",
-  "description": "Optional index of the design tokens and UI components an app codebase declares, built by kkdesign_code from static reads (CSS custom properties, SCSS/Less variables, JS/TS theme objects, iOS asset-catalog colors and Swift constants, Android color and dimen resources and Kotlin/Compose constants, component names). It is kept apart from the DS source registry and compared with it by kkdesign_code drift. Coverage is always partial. Schema 1.0.0 files (no components, readers or confidence) are still read and are rewritten as 1.1.0 on the next index --write.",
+  "description": "Optional index of the design tokens and UI components an app codebase declares, built by kkdesign_code from static reads (CSS custom properties, SCSS/Less variables, JS/TS theme objects, iOS asset-catalog colors and Swift constants, Android color and dimen resources and Kotlin/Compose constants, component names). It is kept apart from the DS source registry and compared with it by kkdesign_code drift. Coverage is always partial. Schema 1.0.0 files (no components, readers or confidence) are still read and are rewritten as 1.2.0 on the next index --write; 1.1.0 files have no component relations or pages.",
   "type": "object",
   "required": ["kind", "schemaVersion", "roots", "tokens"],
   "additionalProperties": false,
   "properties": {
     "$schema": {"type": "string"},
     "kind": {"const": "code-index"},
-    "schemaVersion": {"enum": ["1.0.0", "1.1.0"]},
+    "schemaVersion": {"enum": ["1.0.0", "1.1.0", "1.2.0"]},
     "roots": {"type": "array", "items": {"$ref": "#/$defs/root"}},
     "tokens": {"type": "array", "items": {"$ref": "#/$defs/codeToken"}},
     "components": {"type": "array", "items": {"$ref": "#/$defs/codeComponent"}}
@@ -70,7 +70,10 @@
         "root": {"type": "string", "minLength": 1},
         "name": {"type": "string", "minLength": 1},
         "file": {"type": "string", "minLength": 1},
-        "line": {"type": ["integer", "null"], "minimum": 1}
+        "line": {"type": ["integer", "null"], "minimum": 1},
+        "role": {"enum": ["page", "duplicate"], "description": "Rows for the tree only, never compared with the DS. page: a page or other component outside the component folders. duplicate: a component whose name another file already gave to the index."},
+        "uses": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true, "description": "Ids of the components it renders. Absent when its file type is not read for relations."},
+        "packageUses": {"type": "array", "items": {"type": "string", "pattern": "^[^#]+#[^#]+$"}, "uniqueItems": true, "description": "Components from declared DS packages (components.modules), as module#Name."}
       }
     }
   }

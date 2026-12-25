@@ -31,6 +31,14 @@
   the drift report instead of being listed as "only in code". React contexts
   are no longer indexed as components. Run `kkdesign_code index --write` again
   to update an existing index.
+- **Component tree for web apps**
+  ([issue #79](https://github.com/keitruong191/kkdesign-kit/issues/79)). The
+  code index now records which JSX/TSX component uses which, pages included.
+  `kkdesign_code tree --component Page` prints what a screen is made of and
+  `--used-by Button` where a component is used. The tree is printed on demand,
+  not stored. The index schema is now `1.2.0`; older indexes are still read and
+  get the relations with the next `index --write`. See
+  [code index](references/code-index.md#component-tree).
 - `rgb()` and `hsl()` with underscores, as in `bg-[rgb(36_87_166)]`, are
   checked too.
 

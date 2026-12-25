@@ -544,7 +544,7 @@ class NativeIndexTests(unittest.TestCase):
         cls.result = code.drift(cls.index, fixture_registry())
 
     def test_index_matches_schema(self):
-        self.assertEqual(self.index['schemaVersion'], '1.1.0')
+        self.assertEqual(self.index['schemaVersion'], '1.2.0')
         self.assertEqual(schema_errors(self.index, SCHEMA), [])
         self.assertEqual(code.validate_index(self.index), [])
         roots = {row['path']: row for row in self.index['roots']}
@@ -659,7 +659,7 @@ class NativeIndexTests(unittest.TestCase):
         self.assertEqual(code.validate_index(old), [])
         self.assertTrue(code.drift(old, fixture_registry())['findings']['valueMismatch'])
         upgraded, report = code.build_index(FIXTURE, old, [row for row in old['roots']])
-        self.assertEqual((upgraded['schemaVersion'], report['upgraded']), ('1.1.0', 'schemaVersion 1.0.0 -> 1.1.0'))
+        self.assertEqual((upgraded['schemaVersion'], report['upgraded']), ('1.2.0', 'schemaVersion 1.0.0 -> 1.2.0'))
         self.assertEqual(upgraded['roots'][0]['readers'], ['android-xml', 'compose', 'components'])
         self.assertEqual(code.validate_index(dict(old, schemaVersion='2.0.0'))[0][:13], 'schemaVersion')
 
@@ -791,6 +791,157 @@ class CliTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class RelationTests(unittest.TestCase):
+    FILES = {
+        'src/components/ui/button.tsx': 'function Button() { return <button /> }\nexport { Button }\n',
+        'src/components/ui/card.tsx': 'import * as React from "react"\nexport function Card() { return <div /> }\n'
+                                      'export const CardTitle = () => <h3 />\n',
+        'src/components/ui/index.ts': 'export * from "./button"\n',
+        'src/components/table.tsx': (
+            'import { Button as Action } from "@/components/ui/button"\nimport { Card } from "./ui/card"\n'
+            'import { Star } from "icons"\nimport { Chip } from "@acme/ui"\n'
+            '// <CardTitle /> in a comment\nconst note = "Handle"\n'
+            'const columns = [{ cell: () => <Handle /> }]\n'
+            'function Handle() { const ref = useRef<CardTitle>(null); return <Action ref={ref} /> }\n'
+            'function Unused() { return <Missing /> }\n'
+            'export function Table() { return <Card icon={Star}><Star /><Chip />{render(columns)}</Card> }\n'
+            'function usePlain() { throw new Error("only within <Card />") }\n'
+            'export const Quote = () => { usePlain(); return <p>Don\'t <Card /> or you can\'t</p> }\n'
+            'export const Hint = () => { usePlain(); return <p /> }\n'
+            'export const Plain = () => <p title="columns">Handle.columns</p>\n'),
+        'src/components/loop.tsx': 'export const LoopA = () => <LoopB />\nexport const LoopB = () => <LoopA />\n',
+        'src/components/logo.vue': '<template><i /></template>\n',
+        'src/features/login/login-form.tsx': (
+            'import { Button } from "@/components/ui"\nimport * as UI from "../../components/ui/card"\n'
+            'export default () => <UI.Card><UI.CardTitle /><Button /></UI.Card>\n'),
+        'src/app/login/page.tsx': ('import Form from "../../features/login/login-form"\n'
+                                   'export default function Page() { return <Form /> }\n'),
+        'src/app/home/page.tsx': ('import { Table } from "@/components/table"\nimport { Gone } from "@/components/gone"\n'
+                                  'export default function Page() { return <><Table /><Gone /></> }\n'),
+        'src/app/team/components/table.tsx': 'export function Table() { return <CardTitle2 /> }\n'
+                                             'export const CardTitle2 = () => <b />\n',
+        'src/app/team/page.tsx': 'import { Table } from "./components/table"\n'
+                                 'export default function TeamPage() { return <Table /> }\n',
+        'src/app/icons.tsx': 'export const Dot = () => <svg />\n',
+        'src/app/home/page.test.tsx': 'import { Table } from "@/components/table"\n'
+                                      'export const TablePage = () => <Table />\n',
+    }
+
+    TABLE = 'src:component:src/components/table.tsx#Table'
+
+    @classmethod
+    def setUpClass(cls):
+        cls.temporary = tempfile.TemporaryDirectory()
+        cls.project = Path(cls.temporary.name).resolve()
+        (cls.project / 'design').mkdir()
+        for name, text in cls.FILES.items():
+            path = cls.project / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding='utf-8')
+        cls.index, cls.report = code.build_index(cls.project, code.empty_index(), [('src', 'web')], ['@acme/*'])
+        cls.rows = {row['id']: row for row in cls.index['components']}
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.temporary.cleanup()
+
+    def uses(self, identifier):
+        return self.rows[identifier]['uses']
+
+    def test_index_records_what_each_component_uses(self):
+        self.assertEqual(schema_errors(self.index, SCHEMA), [])
+        self.assertEqual(code.validate_index(self.index), [])
+        table = self.rows[self.TABLE]
+        self.assertEqual(table['uses'], ['src:component:Button', 'src:component:Card'])  # Button through a helper
+        self.assertEqual(table['packageUses'], ['@acme/ui#Chip'])
+        self.assertEqual(self.uses('src:component:Plain'), [])  # helper names in text and strings
+        self.assertEqual(self.uses('src:component:Hint'), [])  # a tag named in an error message
+        self.assertEqual(self.uses('src:component:Quote'), ['src:component:Card'])  # apostrophes are no strings
+        self.assertEqual(self.uses('src:component:LoopA'), ['src:component:LoopB'])
+        self.assertNotIn('uses', self.rows['src:component:Logo'] if 'src:component:Logo' in self.rows else {})
+        self.assertEqual(self.report['roots'][0]['pages'], 4)
+
+    def test_pages_and_import_forms(self):
+        pages = {key: row for key, row in self.rows.items() if row.get('role') == 'page'}
+        form = 'src:page:src/features/login/login-form.tsx#LoginForm'
+        self.assertEqual(sorted(pages), ['src:page:src/app/home/page.tsx#Page', 'src:page:src/app/login/page.tsx#Page',
+                                         'src:page:src/app/team/page.tsx#TeamPage', form])  # not the unused icon, not the test file
+        self.assertEqual(pages[form]['uses'], ['src:component:Button', 'src:component:Card',
+                                               'src:component:CardTitle'])  # barrel file and namespace import
+        self.assertEqual(pages['src:page:src/app/login/page.tsx#Page']['uses'], [form])
+        self.assertEqual(pages['src:page:src/app/home/page.tsx#Page']['uses'], [self.TABLE])
+        self.assertTrue(any(note.startswith('1 component use(s) could not be linked')
+                            for note in self.index['roots'][0]['limitations']))
+
+    def test_same_name_in_two_files_keeps_two_trees(self):
+        # The first file (by path) gives the name its id; the other is a tree-only row.
+        self.assertEqual(self.rows['src:component:Table']['file'], 'src/app/team/components/table.tsx')
+        other = self.rows['src:component:src/components/table.tsx#Table']
+        self.assertEqual((other['role'], other['packageUses']), ('duplicate', ['@acme/ui#Chip']))
+        self.assertEqual(self.uses('src:page:src/app/team/page.tsx#TeamPage'), ['src:component:Table'])
+
+    def test_pages_stay_out_of_drift(self):
+        registry = DriftOptionTests.registry(['Button', 'Card'])
+        result = code.drift(self.index, registry)
+        self.assertFalse(any(':page:' in row['code'] for row in result['findings']['componentCodeOnly']))
+        plain = dict(self.index, components=[row for row in self.index['components'] if not row.get('role')])
+        self.assertEqual(code.drift(plain, registry), result)
+
+    def test_validate_reports_a_use_of_an_unknown_component(self):
+        broken = dict(self.index, components=[row for row in self.index['components']
+                                              if row['id'] != 'src:component:Card'])
+        self.assertTrue(any('uses unknown component src:component:Card' in error
+                            for error in code.validate_index(broken)))
+
+    def test_tree_both_ways(self):
+        relations = code.relations
+        made = relations.text(relations.query(self.index, component='src/app/home/page.tsx'))
+        self.assertEqual(made, 'Page  src/app/home/page.tsx:3\n└─ Table  src/components/table.tsx:10\n   ├─ Button\n   ├─ Card\n'
+                               '   └─ Chip  (@acme/ui)\n')
+        used = relations.query(self.index, used_by='Button')
+        self.assertEqual((used['direct'], used['total'], len(used['pages'])), (2, 4, 3))
+        self.assertEqual([child['name'] for child in used['tree']['children']], ['LoginForm', 'Table'])
+        self.assertEqual(relations.query(self.index, used_by='Chip')['total'], 2)
+        loop = relations.text(relations.query(self.index, component='LoopA'))
+        self.assertIn('└─ LoopB\n   └─ LoopA (*)', loop)
+        cut = relations.text(relations.query(self.index, component='src/app/login/page.tsx', depth=1))
+        self.assertIn('└─ LoginForm  src/features/login/login-form.tsx:3 (+3)', cut)
+
+    def test_tree_overview_and_errors(self):
+        relations = code.relations
+        overview = relations.query(self.index)
+        self.assertEqual([row['file'] for row in overview['pages']],
+                         ['src/app/home/page.tsx', 'src/app/login/page.tsx', 'src/app/team/page.tsx'])
+        self.assertEqual([(row['name'], row['usedBy']) for row in overview['mostUsed'][:2]], [('Card', 3), ('Button', 2)])
+        self.assertIn('Used in the most places:', relations.text(overview))
+        for query, message in ((dict(component='Page'), 'fits several'), (dict(component='Buton'), 'did you mean Button'),
+                               (dict(component='A', used_by='B'), 'not both'), (dict(depth=0), 'depth')):
+            with self.assertRaisesRegex(ValueError, message):
+                relations.query(self.index, **query)
+        with self.assertRaisesRegex(ValueError, 'no component relations'):
+            relations.query(code.empty_index())
+
+    def test_command(self):
+        with tempfile.TemporaryDirectory() as directory:
+            project = Path(directory).resolve() / 'app'
+            shutil.copytree(self.project, project)
+            (project / 'design/conformance.json').write_text(
+                json.dumps({'schemaVersion': '1.0.0', 'kind': 'conformance-config',
+                            'components': {'modules': ['@acme/ui']}}), encoding='utf-8')
+
+            def run(*args):
+                return subprocess.run([sys.executable, '-I', '-B', str(ROOT / 'scripts/kkdesign_code.py'), *args,
+                                       '--project', str(project)], capture_output=True, text=True, encoding='utf-8')
+
+            written = run('index', '--root', 'src', '--platform', 'web', '--write')
+            self.assertEqual(written.returncode, 0, written.stderr)
+            self.assertIn('├─ Button', run('tree', '--component', self.TABLE).stdout)
+            found = json.loads(run('tree', '--used-by', 'Chip', '--format', 'json').stdout)
+            self.assertEqual(found['tree']['children'][0]['name'], 'Table')
+            self.assertEqual(run('tree', '--component', 'Nope').returncode, 1)
+            self.assertEqual(run('validate').returncode, 0)
 
 
 class DriftOptionTests(unittest.TestCase):

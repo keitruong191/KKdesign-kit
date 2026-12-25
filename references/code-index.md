@@ -51,8 +51,9 @@ root and recorded under `aliasOf`. Android `#AARRGGBB` and Compose
 `Color(0xAARRGGBB)` colors are stored as `#rrggbbaa`; a Compose
 `Color(0xRRGGBB)` without alpha is transparent, as on the device.
 
-Schema `1.0.0` indexes from 0.9.0/0.9.1 are still read; the next `index --write`
-rewrites them as `1.1.0` with the new readers.
+Schema `1.0.0` and `1.1.0` indexes from earlier versions are still read; the next
+`index --write` rewrites them as `1.2.0` with the current readers. Component
+relations are there only after that.
 
 ## Index
 
@@ -72,8 +73,55 @@ project-relative globs for the given roots; `--readers swift,components` limits
 the readers; `--theme-file GLOB` adds JS/TS theme files; `--components GLOB`
 says which files declare components. All are stored with the root.
 
+For web roots the output also counts `pages` and `relations`, described under
+[Component tree](#component-tree).
+
 Running `index` with no `--root` rescans the stored roots. Giving some roots
 rescans only those and keeps the others.
+
+## Component tree
+
+For `.jsx/.tsx` files the index records which component uses which. `tree`
+prints it from the index alone and writes nothing:
+
+```sh
+$KK kkdesign_code tree --project "$PROJECT" --component src/app/home/page.tsx
+$KK kkdesign_code tree --project "$PROJECT" --used-by Button
+$KK kkdesign_code tree --project "$PROJECT"
+```
+
+`--component` shows what a page or component is made of, `--used-by` where a
+component is used, and neither lists the pages and the most used components.
+Both take a name, an id or, for `--component`, a file; a name that fits several
+components is refused with their ids. `--depth` limits the levels (default 4)
+and `--format json` returns data.
+
+```
+Page  src/app/home/page.tsx:3
+├─ AppSidebar
+│  └─ NavMain
+│     └─ Button
+└─ SiteHeader
+   ├─ Button
+   └─ Chip  (@acme/ui)
+```
+
+`(*)` marks a branch shown above, `(+3)` three more below the depth limit.
+
+In `design/code-index.json`, `uses` holds the ids a component renders. What a
+private helper of the file renders counts for the exported component that uses
+it. `packageUses` holds components from packages declared as the DS in
+`components.modules` of `design/conformance.json`, as `@acme/ui#Chip`; other
+packages are not recorded. Rows with a `role` exist for the tree only and are
+never compared with the DS: `page` is a page or other component outside the
+component folders, `duplicate` a component whose name another file already gave
+to the index.
+
+The tree says which component uses which, not how elements nest or in what
+order they show. Components passed as props (`icon={Star}`), loaded with
+`lazy()` or `dynamic()`, or chosen at run time (`<Comp>`) are not read, so a
+component that `--used-by` does not list may still be used: search the code
+before calling one unused. Vue, Svelte, Swift and Compose files give names only.
 
 ## Drift
 
